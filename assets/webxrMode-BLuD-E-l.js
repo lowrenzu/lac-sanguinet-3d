@@ -1,0 +1,1 @@
+export{t as setupLakeVR}from"./webxrMode-DvDckm95.js";

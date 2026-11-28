@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Musée du Lac de Sanguinet — 3 800 ans d'histoire en 3D</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230c1829'/><text x='32' y='44' font-size='34' text-anchor='middle'>🏛️</text></svg>" />
+  <style>:root{--bg:#07101c;--glass:#0a111bb8;--glass-strong:#0a111bd6;--ring:0 0 0 1px #ffffff17;--ring-accent:0 0 0 1px #38bdf870;--ring-amber:0 0 0 1px #fbbf2473;--gold:#fbbf24;--cyan:#38bdf8;--coral:#fb7185;--emerald:#34d399;--text:#eef5fc;--muted:#cbdbecd1}*{box-sizing:border-box;margin:0;padding:0;font-weight:300}html,body{background:var(--bg);width:100%;height:100%;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;font-family:IBM Plex Sans Variable,IBM Plex Sans,-apple-system,Segoe UI,system-ui,sans-serif;overflow:hidden}canvas{outline:none;width:100%;height:100%;display:block}body:after{content:"";z-index:6;pointer-events:none;background:radial-gradient(at 50% 48%,#0000 60%,#040a1466 100%);transition:background .55s;position:fixed;inset:0}body.dive-mode:after{background:radial-gradient(#0e749014 38%,#021626b8 100%),linear-gradient(#38bdf824 0%,#0000 28%,#0212226b 100%)}#loader{z-index:70;background:radial-gradient(at 50% 42%,#112238 0%,#071019 75%);flex-direction:column;justify-content:center;align-items:center;gap:14px;transition:opacity .45s,visibility .45s;display:flex;position:fixed;inset:0}#loader.done{opacity:0;visibility:hidden;pointer-events:none}.ld-title{letter-spacing:-.01em;color:#eef5fc;font-size:20px}.ld-sub{color:var(--muted);font-size:12.5px}.ld-track{background:#ffffff1f;border-radius:2px;width:min(300px,76vw);height:4px;overflow:hidden}#ld-bar{background:var(--cyan);border-radius:2px;width:12%;height:100%;transition:width .2s}#topbar{z-index:25;pointer-events:none;justify-content:space-between;align-items:center;gap:12px;display:flex;position:fixed;top:16px;left:20px;right:20px}.tb-group{pointer-events:auto;flex-wrap:nowrap;flex-shrink:0;align-items:center;gap:8px;display:flex}.tb-brand{background:var(--glass);box-shadow:var(--ring), 0 10px 26px #00000042;-webkit-backdrop-filter:blur(14px);border-radius:6px;flex-direction:column;gap:1px;padding:6px 12px;display:flex}.tb-kicker{color:var(--muted);letter-spacing:.02em;font-size:10.5px}.tb-name{color:#eef5fc;font-size:14px}.pill-btn{background:var(--glass);height:34px;box-shadow:var(--ring), 0 8px 20px #00000042;-webkit-backdrop-filter:blur(14px);color:var(--text);font:inherit;cursor:pointer;white-space:nowrap;border:0;border-radius:3px;align-items:center;gap:6px;padding:0 12px;font-size:12px;text-decoration:none;transition:background .15s,box-shadow .15s;display:inline-flex}.pill-btn:hover{background:var(--glass-strong);box-shadow:var(--ring-accent);color:#fff}.pill-btn.active{box-shadow:inset 0 -2px 0 var(--cyan), var(--ring-accent);color:#fff;background:#38bdf82e}.pill-btn.gold{background:var(--glass-strong);box-shadow:var(--ring-amber);color:#fde68a}.pill-btn.dive.active{box-shadow:inset 0 -2px 0 #7dd3fc, var(--ring-accent);color:#fff;background:#0ea5e947}.seg{background:#ffffff0d;border-radius:3px;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:2px;display:grid}.seg button{height:28px;color:var(--muted);font:inherit;cursor:pointer;white-space:nowrap;background:0 0;border:0;border-radius:2px;padding:0 8px;font-size:11.5px;transition:background .15s,color .15s}.seg button.active{color:#fff;background:#ffffff24}#doc-banner{z-index:22;background:var(--glass-strong);-webkit-backdrop-filter:blur(18px)saturate(140%);width:min(372px,100vw - 40px);box-shadow:var(--ring), 0 18px 46px #0000005c;pointer-events:auto;border-radius:6px;flex-direction:column;gap:10px;padding:14px 16px;transition:transform .25s,opacity .25s,box-shadow .25s;display:flex;position:fixed;bottom:132px;left:20px}#doc-banner.alert{box-shadow:0 0 0 1px #fb71858c,0 18px 46px #0000006b}body.dive-mode #doc-banner{opacity:0;pointer-events:none;transform:translateY(14px)}.db-head{justify-content:space-between;align-items:baseline;gap:8px;display:flex}.db-head-left{align-items:center;gap:7px;min-width:0;display:flex}#db-step{color:#7dd3fc;white-space:nowrap;background:#38bdf829;border-radius:2px;padding:2px 7px;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10.5px}#doc-banner.alert #db-step{color:#fecdd3;background:#fb71852e}#kicker-era{color:var(--muted);white-space:nowrap;text-overflow:ellipsis;font-size:11.5px;overflow:hidden}#year-display{color:#eef5fc;white-space:nowrap;font-variant-numeric:tabular-nums;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:16px}.db-water-box{background:#ffffff0a;border-radius:4px;flex-direction:column;gap:6px;padding:9px 11px;display:flex;box-shadow:inset 0 0 0 1px #ffffff0f}.db-water-top{justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;display:flex}.db-water-top span:first-child{color:var(--muted)}#ngf-display{color:#7dd3fc;font-variant-numeric:tabular-nums;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:13px}.water-tube{background:#ffffff1a;border-radius:3px;width:100%;height:5px;position:relative;overflow:hidden}#water-tube-fill{background:linear-gradient(90deg,#58c7cb 0%,#38bdf8 55%,#126da8 100%);border-radius:3px;width:15%;height:100%;transition:width .15s linear}.db-water-foot{color:var(--muted);justify-content:space-between;align-items:center;gap:6px;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10.5px;display:flex}#ngf-delta{color:#cbd5e1}#kpi-sunk{color:#fde68a}.db-content{flex-direction:column;gap:5px;display:flex}#db-title{color:#fff;font-size:15px;line-height:1.28}#db-sub{color:#e2e8f0e6;font-size:12.2px;line-height:1.48}.db-cause-box{color:#bae6fd;border-top:1px solid #ffffff14;padding-top:6px;font-size:11.8px;line-height:1.44}.db-cause-lbl{color:var(--muted);margin-right:4px}.db-actions{justify-content:space-between;align-items:center;gap:6px;padding-top:2px;display:flex}.db-nav-grp{gap:5px;display:flex}.db-nav-btn{height:30px;color:var(--text);font:inherit;cursor:pointer;background:#ffffff0f;border:0;border-radius:3px;padding:0 10px;font-size:11.5px;transition:background .14s}.db-nav-btn:hover:not(:disabled){background:#ffffff24}.db-nav-btn:disabled{opacity:.35;cursor:default}#db-action{color:#e0f2fe;height:30px;font:inherit;cursor:pointer;white-space:nowrap;background:#38bdf82e;border:0;border-radius:3px;padding:0 11px;font-size:11.5px;box-shadow:inset 0 0 0 1px #38bdf866}#db-action:hover{color:#fff;background:#38bdf84d}.sr-meta{clip:rect(0,0,0,0);width:1px;height:1px;position:absolute;overflow:hidden}#depth-legend{z-index:23;background:var(--glass-strong);-webkit-backdrop-filter:blur(18px);width:260px;box-shadow:var(--ring), 0 16px 40px #00000057;border-radius:6px;flex-direction:column;gap:8px;padding:12px 14px;transition:transform .22s,opacity .22s;display:flex;position:fixed;top:68px;right:20px}#depth-legend.collapsed,body.dive-mode #depth-legend{opacity:0;pointer-events:none;transform:translate(calc(100% + 28px))}.dl-title{color:var(--muted);justify-content:space-between;align-items:center;font-size:11px;display:flex}#dl-ngf-mini{color:#7dd3fc;font-family:Geist Mono Variable,Geist Mono,monospace}#strat-svg{background:#050b148f;border-radius:4px;width:100%;height:136px;display:block;box-shadow:inset 0 0 0 1px #ffffff0f}.kpi-grid{grid-template-columns:1fr;gap:6px;display:grid}.kpi-box{background:#ffffff0a;border-radius:4px;justify-content:space-between;align-items:baseline;padding:7px 9px;display:flex}.kpi-lbl{color:var(--muted);font-size:11px}.kpi-val{color:#7dd3fc;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:12.5px}#history-panel{z-index:23;contain:layout style;background:var(--glass-strong);-webkit-backdrop-filter:blur(20px)saturate(140%);width:320px;box-shadow:var(--ring), 0 18px 46px #0006;border-radius:6px;flex-direction:column;transition:transform .24s,opacity .24s;display:flex;position:fixed;top:68px;bottom:132px;right:20px;overflow:hidden}#history-panel.collapsed,body.dive-mode #history-panel{opacity:0;pointer-events:none;transform:translate(calc(100% + 28px))}.hp-head{border-bottom:1px solid #ffffff14;justify-content:space-between;align-items:center;padding:12px 14px;display:flex}.hp-title{color:#eef5fc;font-size:13px}.hp-tools{border-bottom:1px solid #ffffff14;flex-direction:column;gap:8px;padding:10px 14px;display:flex}.hp-tools-row{color:var(--muted);justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;display:flex}.hp-body{scrollbar-width:thin;scrollbar-color:#94c5ff47 transparent;flex-direction:column;flex:1;gap:11px;padding:12px 14px 16px;display:flex;overflow-y:auto}.story-box{background:#ffffff0a;border-radius:4px;padding:10px 12px;box-shadow:inset 0 0 0 1px #ffffff12}.story-era{color:var(--gold);margin-bottom:3px;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10.5px}#story-headline{color:#fff;margin-bottom:4px;font-size:13px;line-height:1.3}#story-text{color:var(--muted);font-size:11.8px;line-height:1.48}.sec-hdr{color:var(--muted);justify-content:space-between;align-items:center;font-size:11px;display:flex}#sites-list{flex-direction:column;gap:6px;display:flex}.site-card{cursor:pointer;background:#ffffff0a;border-radius:4px;flex-direction:column;gap:4px;padding:8px 10px;transition:background .15s,box-shadow .15s;display:flex;box-shadow:inset 0 0 0 1px #ffffff12}.site-card:hover{box-shadow:var(--ring-accent);background:#ffffff17}.site-card.selected{box-shadow:var(--ring-amber);background:#fbbf241a}.sc-top{justify-content:space-between;align-items:center;gap:6px;display:flex}.sc-name{color:#f8fafc;font-size:12.2px}.sc-badge{white-space:nowrap;border-radius:999px;padding:2px 7px;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10px}.st-future{color:#94a3b8;background:#94a3b824}.st-active{color:#fde68a;background:#fbbf242e}.st-threat{color:#fecdd3;background:#fb718533}.st-submerged{color:#7dd3fc;background:#38bdf82e}.sc-meta{color:var(--muted);justify-content:space-between;gap:6px;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10.5px;display:flex}#site-detail{box-shadow:var(--ring-accent);background:#ffffff0d;border-radius:4px;flex-direction:column;gap:8px;padding:10px 12px;display:none}#site-detail.open{display:flex}#sd-title{color:#fde68a;font-size:12.8px}#sd-desc{color:#e2e8f0;font-size:11.5px;line-height:1.46}.sd-btn-row{grid-template-columns:1fr 1fr;gap:6px;display:grid}.sd-act-btn{color:#fef3c7;height:30px;font:inherit;cursor:pointer;background:#ffffff14;border:0;border-radius:3px;padding:0 8px;font-size:11px}.sd-act-btn:hover{background:#fbbf243d}.sd-act-btn.dive{color:#e0f2fe;background:#38bdf829}.sd-act-btn.dive:hover{background:#38bdf84d}#sd-ev{flex-direction:column;gap:5px;list-style:none;display:flex}#sd-ev li{color:#cbd5e1;font-size:10.8px;line-height:1.38}.ev-tag{border-radius:2px;margin-right:5px;padding:1px 6px;font-size:9.5px;line-height:14px;display:inline-block}.ev-A{color:#a7f3d0;background:#34d3992e}.ev-H{color:#cbd5e1;background:#94a3b824}.ev-R{color:#fde68a;background:#fbbf2429}#dive-hud{z-index:28;background:var(--glass-strong);-webkit-backdrop-filter:blur(18px);width:min(740px,100vw - 28px);box-shadow:var(--ring-accent), 0 18px 46px #00000070;opacity:0;visibility:hidden;pointer-events:none;border-radius:6px;flex-direction:column;gap:10px;padding:12px 14px;transition:all .28s;display:flex;position:fixed;bottom:20px;left:50%;transform:translate(-50%)translateY(24px)}body.dive-mode #dive-hud{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%)translateY(0)}body.dive-mode #timeline-dock{opacity:0;pointer-events:none;transform:translateY(150px)}.dh-top{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;display:flex}.dh-telemetry{color:#7dd3fc;align-items:center;gap:12px;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:12px;display:flex}.dh-badge{color:#e0f2fe;background:#38bdf82e;border-radius:3px;padding:2px 8px;font-size:11px}.dh-sites{flex-wrap:wrap;gap:6px;display:flex}.dh-site-btn{color:#bae6fd;height:30px;font:inherit;cursor:pointer;background:#ffffff0f;border:0;border-radius:3px;padding:0 10px;font-size:11.5px}.dh-site-btn:hover,.dh-site-btn.active{box-shadow:inset 0 -2px 0 var(--cyan);color:#fff;background:#38bdf83d}.dh-actions{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;display:flex}#dh-note{color:var(--muted);flex:1;min-width:200px;font-size:11.5px}#pins-layer{z-index:14;pointer-events:none;position:fixed;inset:0;overflow:hidden}.pin{will-change:translate;contain:layout style;pointer-events:auto;cursor:pointer;height:24px;font:inherit;white-space:nowrap;-webkit-backdrop-filter:blur(12px);box-shadow:var(--ring), 0 6px 18px #00000057;border:0;border-radius:999px;align-items:center;gap:6px;padding:0 10px 0 8px;font-size:11.5px;transition:background .18s,box-shadow .18s,opacity .18s;display:inline-flex;position:absolute;top:0;left:0;transform:translate(-50%,-100%)}.pin .pin-dot{background:currentColor;border-radius:50%;flex-shrink:0;width:6px;height:6px}.pin:after{content:"";background:#ffffff73;width:1px;height:8px;position:absolute;bottom:-8px;left:50%;transform:translate(-50%)}.pin.st-active{background:var(--glass-strong);box-shadow:var(--ring-amber);color:#fde68a}.pin.st-threat{background:var(--glass-strong);color:#fecdd3;box-shadow:0 0 0 1px #fb7185a6}.pin.st-submerged{background:var(--glass);box-shadow:var(--ring-accent);color:#bae6fd}.pin.st-future{box-shadow:var(--ring);color:#94a3b8;opacity:.72;background:#0a111b7a}.pin.pin-dune{background:var(--glass-strong);box-shadow:var(--ring-amber);color:#f5d896}.pin.pin-musee{background:var(--glass-strong);box-shadow:var(--ring-amber);color:#fde68a}#src{z-index:21;background:var(--glass);box-shadow:var(--ring);color:var(--muted);pointer-events:auto;border-radius:3px;padding:5px 10px;font-size:10.5px;position:fixed;bottom:118px;right:20px}#timeline-dock{z-index:25;contain:layout style;background:var(--glass-strong);-webkit-backdrop-filter:blur(18px)saturate(140%);box-shadow:var(--ring), 0 16px 40px #0000005c;border-radius:6px;flex-direction:column;gap:8px;padding:10px 14px;transition:transform .25s,opacity .25s;display:flex;position:fixed;bottom:16px;left:20px;right:20px}.tl-controls{flex-wrap:nowrap;align-items:center;gap:8px;display:flex}#btn-play{background:var(--cyan);color:#06202e;height:32px;font:inherit;cursor:pointer;border:0;border-radius:3px;flex-shrink:0;align-items:center;gap:6px;padding:0 14px;font-size:12px;display:inline-flex}#btn-play.playing{box-shadow:var(--ring-accent);color:#fff;background:#38bdf83d}.tl-slider-wrap{flex:1;align-items:center;min-width:120px;display:flex}#year-slider{appearance:none;width:100%;height:4px;accent-color:var(--cyan);cursor:pointer;background:#ffffff24;border-radius:2px;outline:none}#year-slider::-webkit-slider-thumb{appearance:none;cursor:grab;background:#fff;border:0;border-radius:50%;width:14px;height:14px;box-shadow:0 1px 4px #00000073}#year-slider::-moz-range-thumb{cursor:grab;background:#fff;border:0;border-radius:50%;width:14px;height:14px;box-shadow:0 1px 4px #00000073}.epochs-row{grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;display:grid}.ep-btn{color:var(--muted);font:inherit;text-align:left;cursor:pointer;background:#ffffff0d;border:0;border-radius:3px;flex-direction:column;gap:1px;padding:6px 8px;transition:background .14s,color .14s;display:flex;overflow:hidden}.ep-btn:hover{color:#fff;background:#ffffff1c}.ep-btn.active{box-shadow:inset 0 -2px 0 var(--cyan);color:#fff;background:#38bdf829}.ep-y{color:#7dd3fc;font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10.5px}.ep-l{white-space:nowrap;text-overflow:ellipsis;color:inherit;font-size:11px;overflow:hidden}.ep-n{color:var(--muted);font-family:Geist Mono Variable,Geist Mono,monospace;font-size:9.5px}#toast{z-index:40;background:var(--glass-strong);box-shadow:var(--ring-accent);color:#eef5fc;opacity:0;pointer-events:none;border-radius:3px;padding:7px 14px;font-size:12px;transition:opacity .2s,transform .2s;position:fixed;top:68px;left:50%;transform:translate(-50%)translateY(-8px)}#toast.show{opacity:1;transform:translate(-50%)translateY(0)}#vitrine-modal{width:min(1020px,100vw - 32px);max-width:none;height:min(660px,100vh - 32px);max-height:none;color:inherit;background:0 0;border:0;margin:auto;padding:0;overflow:visible}#vitrine-modal[open]{display:flex}#vitrine-modal::backdrop{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);background:#040a14c7}.vit-card{background:var(--glass-strong);width:100%;height:100%;box-shadow:var(--ring), 0 28px 80px #000000a6;border-radius:6px;flex-direction:column;display:flex;overflow:hidden}.vit-head{border-bottom:1px solid #ffffff14;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;display:flex}.vit-head-title{color:#eef5fc;align-items:baseline;gap:10px;font-size:15px;display:flex}.vit-head-title h1{font-size:inherit;margin:0}.vit-head-sub{color:var(--muted);font-size:11.5px}.vit-close-form{display:contents}#vit-close{width:32px;height:32px;color:var(--text);cursor:pointer;background:#ffffff0f;border:0;border-radius:3px;place-items:center;font-size:14px;display:grid}#vit-close:hover{background:#fb718538}.vit-main{flex:1;grid-template-columns:1.35fr 1fr;min-height:0;display:grid}.vit-stage-wrap{background:radial-gradient(at 50% 45%,#162944 0%,#091322 72%,#050a14 100%);border-right:1px solid #ffffff14;min-height:0;position:relative}#vit-stage{cursor:grab;width:100%;height:100%}#vit-stage:active{cursor:grabbing}.vit-hint{pointer-events:none;background:var(--glass);box-shadow:var(--ring);color:var(--muted);border-radius:3px;padding:4px 10px;font-size:10.5px;position:absolute;top:12px;left:12px}.vit-stage-tools{pointer-events:none;justify-content:space-between;align-items:center;gap:8px;display:flex;position:absolute;bottom:12px;left:12px;right:12px}.vit-stage-tools>div{pointer-events:auto;gap:6px;display:flex}.vit-mini-btn{background:var(--glass-strong);height:30px;box-shadow:var(--ring);color:#e2e8f0;font:inherit;cursor:pointer;border:0;border-radius:3px;padding:0 10px;font-size:11px}.vit-mini-btn.active{box-shadow:inset 0 -2px 0 var(--cyan);color:#fff;background:#38bdf838}.vit-info{flex-direction:column;gap:10px;padding:16px 18px;display:flex;overflow-y:auto}#vit-era{color:var(--gold);font-family:Geist Mono Variable,Geist Mono,monospace;font-size:10.5px}#vit-title{color:#fff;font-size:17px;line-height:1.25}.vit-meta-grid{color:#cbd5e1;background:#ffffff0a;border-radius:4px;grid-template-columns:1fr;gap:5px;padding:9px 11px;font-size:11.5px;display:grid}.vit-meta-row{gap:6px;display:flex}.vit-meta-row strong{color:#7dd3fc;flex-shrink:0;min-width:78px}#vit-story{color:#e2e8f0;font-size:12.2px;line-height:1.5}#vit-highlights{flex-direction:column;gap:5px;list-style:none;display:flex}#vit-highlights li{color:var(--muted);padding-left:14px;font-size:11.5px;line-height:1.4;position:relative}#vit-highlights li:before{content:"·";color:var(--cyan);position:absolute;left:2px}#vit-visit-site{background:var(--cyan);color:#06202e;height:34px;font:inherit;cursor:pointer;border:0;border-radius:3px;margin-top:auto;padding:0 14px;font-size:12px}#vit-tabs{border-top:1px solid #ffffff14;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 12px;display:grid}.vit-tab{height:34px;color:var(--muted);font:inherit;cursor:pointer;white-space:nowrap;background:#ffffff0d;border:0;border-radius:3px;justify-content:center;align-items:center;gap:5px;padding:0 8px;font-size:11px;display:flex;overflow:hidden}.vit-tab.active{box-shadow:inset 0 -2px 0 var(--cyan);color:#fff;background:#38bdf82e}@media (width<=860px){#topbar{flex-wrap:wrap;gap:6px;top:10px;left:10px;right:10px}.tb-group{scrollbar-width:none;max-width:100%;overflow-x:auto}.tb-group::-webkit-scrollbar{display:none}#doc-banner{gap:8px;width:auto;padding:11px 12px;bottom:114px;left:10px;right:10px}#history-panel,#depth-legend{width:min(320px,100vw - 20px);top:96px;bottom:114px;right:10px}#timeline-dock{padding:8px 10px;bottom:10px;left:10px;right:10px}.tl-controls{flex-wrap:wrap;gap:6px}.epochs-row{scrollbar-width:none;gap:6px;display:flex;overflow-x:auto}.epochs-row::-webkit-scrollbar{display:none}.ep-btn{flex:none;min-width:92px;padding:5px 8px}.ep-n{display:none}.vit-main{grid-template-rows:240px 1fr;grid-template-columns:1fr}.vit-stage-wrap{border-bottom:1px solid #ffffff14;border-right:0}#vit-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (width<=640px){.tb-kicker{display:none}.tb-brand{padding:6px 10px}.tb-name{font-size:12.5px}.pill-btn{height:30px;padding:0 9px;font-size:11px}#btn-camfollow,#btn-overview{display:none}#src{padding:3px 7px;font-size:9.5px;bottom:102px;right:10px}#doc-banner{bottom:132px}}</style>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/musee-BBa7msib.js"></script>
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-DgBhqksv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/environment-COuXhT9T.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/staticMerge-C_UVZsJ2.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/archaeology-CMhKFAbq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/pbrTextures-CyUV6vyh.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/buildingFilters-BtxUY4Sd.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/museeDuLacBuilding-DP0ku0B2.js">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/buttonSystem-DpYRXAxd.css">
+</head>
+<body>
+  <div id="loader">
+    <div class="ld-title">Musée du Lac · Sanguinet</div>
+    <div class="ld-sub" id="ld-sub">Reconstitution en 7 étapes (de −1800 à aujourd’hui)…</div>
+    <div class="ld-track"><div id="ld-bar"></div></div>
+  </div>
+
+  <div id="pins-layer"></div>
+
+  <header id="topbar">
+    <div class="tb-group">
+      <a class="pill-btn" href="./index.html" title="Retourner à la carte 3D du lac">← Lac 3D</a>
+      <div class="tb-brand">
+        <span class="tb-kicker">Musée du Lac · CRESS</span>
+        <span class="tb-name">Comment le lac s’est formé en 3 800 ans</span>
+      </div>
+    </div>
+
+    <div class="tb-group">
+      <button class="pill-btn" id="btn-vitrine" type="button" title="Examiner les 5 objets découverts sous l’eau">Vitrine 3D</button>
+      <button class="pill-btn dive" id="btn-dive" type="button" title="Plonger sous l’eau avec les archéologues du CRESS">Plonger</button>
+      <button class="pill-btn" id="btn-cutaway" type="button" title="Voir la coupe du terrain et le niveau de l’eau">Coupe</button>
+      <button class="pill-btn" id="btn-panel" type="button" title="Afficher les 5 sites et options d’affichage">Archives</button>
+      <button class="pill-btn" id="btn-audio" type="button" title="Activer l’ambiance sonore">Son</button>
+    </div>
+  </header>
+
+  <section id="doc-banner" aria-live="polite">
+    <div class="db-head">
+      <div class="db-head-left">
+        <span id="db-step">Étape 1 / 7</span>
+        <span id="kicker-era">Âge du Bronze</span>
+      </div>
+      <span id="year-display">1800 av. J.-C.</span>
+      <span id="db-icon" class="sr-meta" aria-hidden="true"></span>
+      <span id="epoch-name" class="sr-meta" aria-hidden="true"></span>
+      <span id="db-tag" class="sr-meta" aria-hidden="true"></span>
+    </div>
+
+    <div class="db-water-box">
+      <div class="db-water-top">
+        <span>Niveau de l’eau</span>
+        <span id="ngf-display">6,40 m NGF</span>
+      </div>
+      <div class="water-tube"><div id="water-tube-fill"></div></div>
+      <div class="db-water-foot">
+        <span id="ngf-delta">−14,3 m vs 2026</span>
+        <span id="kpi-sunk">0 / 5 noyés</span>
+      </div>
+    </div>
+
+    <div class="db-content">
+      <h2 id="db-title">La rivière Gourgue coule vers l’océan</h2>
+      <p id="db-sub">Le grand lac n’existe pas encore : le premier village, Matocq, s’installe au sec sur la berge de la rivière.</p>
+      <p class="db-cause-box"><span class="db-cause-lbl">Pourquoi :</span><span id="db-cause">Aucune dune ne bloque encore la rivière vers l’Atlantique.</span></p>
+    </div>
+
+    <div class="db-actions">
+      <div class="db-nav-grp">
+        <button id="btn-prev-ep" class="db-nav-btn" type="button">← Précédent</button>
+        <button id="btn-next-ep" class="db-nav-btn" type="button">Suivant →</button>
+      </div>
+      <button id="db-action" type="button">Voir l’objet 3D</button>
+    </div>
+  </section>
+
+  <aside id="depth-legend" class="collapsed" aria-label="Coupe du terrain">
+    <div class="dl-title">
+      <span>Coupe · Vallée → Lac</span>
+      <span id="dl-ngf-mini">6,4 m</span>
+    </div>
+    <svg id="strat-svg" viewBox="0 0 200 136" aria-label="Coupe du niveau d’eau et des 5 villages"></svg>
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <span class="kpi-lbl">Surface en eau</span>
+        <span class="kpi-val" id="kpi-area">140 ha</span>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="history-panel" class="collapsed" aria-label="Archives et réglages">
+    <div class="hp-head">
+      <div class="hp-title">Archives CRESS &amp; Sites</div>
+    </div>
+    <div class="hp-tools">
+      <div class="hp-tools-row">
+        <span>Affichage 3D</span>
+        <button class="pill-btn" id="btn-xray" type="button" style="height:26px;padding:0 9px;font-size:11px;">Eau claire</button>
+      </div>
+      <div class="seg" role="group" aria-label="Mode de restitution">
+        <button type="button" data-restit="auto" class="active">Réaliste</button>
+        <button type="button" data-restit="domaine">Domaine</button>
+        <button type="button" data-restit="strict">Élévations</button>
+        <button type="button" data-restit="vestiges">Vestiges</button>
+      </div>
+    </div>
+    <div class="hp-body">
+      <div class="story-box">
+        <div class="story-era" id="story-era">Âge du Bronze · 1800 av. J.-C.</div>
+        <div id="story-headline">Matocq : les premiers riverains de la Gourgue</div>
+        <div id="story-text">Avant la naissance du grand lac, la rivière Gourgue s’écoule librement vers l’Atlantique au fond d’une vallée boisée.</div>
+      </div>
+
+      <div class="sec-hdr">
+        <span>Les 5 villages par altitude</span>
+        <span id="active-count">1 habité</span>
+      </div>
+      <div id="sites-list"></div>
+
+      <div id="site-detail">
+        <div id="sd-title"></div>
+        <div id="sd-desc"></div>
+        <div class="sd-btn-row">
+          <button class="sd-act-btn" id="sd-vitrine-btn" type="button">Objet 3D</button>
+          <button class="sd-act-btn dive" id="sd-dive-btn" type="button">Plonger ici</button>
+        </div>
+        <ul id="sd-ev"></ul>
+      </div>
+    </div>
+  </aside>
+
+  <section id="dive-hud" aria-label="Exploration sous-marine CRESS">
+    <div class="dh-top">
+      <div class="dh-telemetry">
+        <span class="dh-badge">PLONGÉE CRESS</span>
+        <span id="dh-depth">Prof. −4,2 m</span>
+        <span>14 °C</span>
+        <span id="dh-site-name">Losa · Fanum &amp; Longs Ponts</span>
+      </div>
+      <button class="pill-btn gold" id="dh-surface" type="button" style="height:30px;padding:0 11px;">Surface</button>
+    </div>
+    <div class="dh-sites" id="dh-sites"></div>
+    <div class="dh-actions">
+      <div id="dh-note">Déplacez la caméra autour des vestiges éclairés par le phare de plongée.</div>
+      <button class="pill-btn gold" id="dh-open-vitrine" type="button" style="height:30px;padding:0 11px;">Examiner l’objet en 3D</button>
+    </div>
+  </section>
+
+  <footer id="timeline-dock">
+    <div class="tl-controls">
+      <button id="btn-play" type="button">▶ Lancer le récit</button>
+      <button id="btn-speed" class="pill-btn" type="button" style="height:32px;padding:0 10px;" title="Vitesse de défilement">×1</button>
+      <button id="btn-camfollow" class="pill-btn active" type="button" style="height:32px;padding:0 10px;" title="Suivi automatique de la caméra">Caméra auto</button>
+      <button id="btn-overview" class="pill-btn" type="button" style="height:32px;padding:0 10px;" title="Vue d’ensemble de la vallée">Vue vallée</button>
+      <div class="tl-slider-wrap">
+        <input id="year-slider" type="range" min="-1800" max="2026" step="1" value="-1800" aria-label="Année historique" />
+      </div>
+    </div>
+    <div class="epochs-row" id="epochs-row"></div>
+  </footer>
+
+  <dialog id="vitrine-modal" closedby="any" aria-labelledby="vit-modal-heading">
+    <div class="vit-card">
+      <div class="vit-head">
+        <div class="vit-head-title">
+          <h1 id="vit-modal-heading">Vitrine 3D · Collections du Musée du Lac</h1>
+          <span class="vit-head-sub">5 objets CRESS manipulables à 360°</span>
+        </div>
+        <form method="dialog" class="vit-close-form">
+          <button id="vit-close" aria-label="Fermer la vitrine" autofocus>✕</button>
+        </form>
+      </div>
+      <div class="vit-main">
+        <div class="vit-stage-wrap">
+          <div class="vit-hint">Cliquer-glisser pour tourner · Molette pour zoomer</div>
+          <div id="vit-stage"></div>
+          <div class="vit-stage-tools">
+            <div>
+              <button id="vit-prev" class="vit-mini-btn" type="button">← Précédent</button>
+              <button id="vit-next" class="vit-mini-btn" type="button">Suivant →</button>
+            </div>
+            <div>
+              <button id="vit-spin" class="vit-mini-btn active" type="button">Rotation</button>
+              <button id="vit-wire" class="vit-mini-btn" type="button">Filaire</button>
+            </div>
+          </div>
+        </div>
+        <div class="vit-info">
+          <div id="vit-era"></div>
+          <h2 id="vit-title"></h2>
+          <div class="vit-meta-grid">
+            <div class="vit-meta-row"><strong>Origine</strong><span id="vit-origin"></span></div>
+            <div class="vit-meta-row"><strong>Matériau</strong><span id="vit-mat"></span></div>
+            <div class="vit-meta-row"><strong>Dimensions</strong><span id="vit-dim"></span></div>
+          </div>
+          <p id="vit-story"></p>
+          <ul id="vit-highlights"></ul>
+          <button id="vit-visit-site" type="button">Voir le site de découverte</button>
+        </div>
+      </div>
+      <div id="vit-tabs"></div>
+    </div>
+  </dialog>
+
+  <div id="src">CRESS Sanguinet · Musée du Lac · IGN LiDAR HD</div>
+  <div id="toast"></div>
+</body>
+</html>

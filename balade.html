@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Route des Lacs 3D — expérience Endless Riding Parallax le long du lac de Cazaux-Sanguinet : défilement infini, pins maritimes recyclés et panorama 10:1." />
+  <meta name="theme-color" content="#0b1521" />
+  <title>Route des Lacs · Endless Riding Parallax — Sanguinet 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1521'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f1b36b'%3E🛣️%3C/text%3E%3C/svg%3E" />
+  <style>:root{--glass:#0a111bb8;--glass-strong:#0a111bd6;--border:#ffffff24;--text:#eef5fc;--muted:#cbdbecdb;--accent:#f1b36b;--lake:#38bdf8}*,:before,:after{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;overscroll-behavior:none;background:#0b1521;font:300 13px/1.4 IBM Plex Sans Variable,IBM Plex Sans,-apple-system,Segoe UI,system-ui,sans-serif;overflow:hidden}#ride-canvas{width:100vw;height:100vh;display:block}:where(a,button,input):focus-visible{outline:2px solid var(--accent);outline-offset:3px}#topbar{z-index:20;pointer-events:none;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;display:flex;position:fixed;top:14px;left:14px;right:14px}.cluster{pointer-events:auto;flex-wrap:wrap;align-items:center;gap:6px;display:flex}.pill{background:var(--glass);-webkit-backdrop-filter:blur(18px)saturate(150%);border:1px solid var(--border);height:36px;color:var(--text);font:inherit;cursor:pointer;border-radius:999px;align-items:center;gap:7px;padding:0 13px;font-size:12px;text-decoration:none;transition:background .16s,border-color .16s,scale .15s ease-out;display:inline-flex;scale:1}.pill:hover{background:var(--glass-strong);border-color:#f1b36ba6}.pill:active{scale:.97}.seg{background:var(--glass);-webkit-backdrop-filter:blur(18px)saturate(150%);border:1px solid var(--border);border-radius:999px;align-items:center;gap:2px;padding:3px;display:inline-flex}.seg button{height:30px;color:var(--muted);font:inherit;cursor:pointer;white-space:nowrap;background:0 0;border:none;border-radius:999px;padding:0 11px;font-size:11.5px;transition:background .16s,color .16s,scale .15s ease-out;scale:1}.seg button.active{color:#fff;background:#f1b36b42;box-shadow:inset 0 0 0 1px #f1b36ba6}.seg button:active{scale:.97}#hud-dock{z-index:20;pointer-events:none;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;display:flex;position:fixed;bottom:14px;left:14px;right:14px}.panel{pointer-events:auto;background:var(--glass-strong);-webkit-backdrop-filter:blur(20px)saturate(150%);border:1px solid var(--border);border-radius:16px;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 16px;display:flex;box-shadow:0 14px 36px #0000005c}.metric{font-variant-numeric:tabular-nums;flex-direction:column;gap:2px;min-width:78px;display:flex}.metric span{letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-size:10px}.metric strong{letter-spacing:-.02em;color:#fff;font-size:20px;font-weight:300}.metric.speed strong{color:var(--accent);font-size:26px}.speed-ctrl{flex-direction:column;gap:4px;min-width:150px;display:flex}.speed-ctrl label{letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-size:10px}.speed-ctrl input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}.hint{color:var(--muted);font-size:11px}@media (width<=720px){.hint{display:none}#hud-dock{bottom:10px;left:10px;right:10px}.panel{justify-content:space-between;width:100%;padding:10px 12px}}</style>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/balade-BhA0TFgD.js"></script>
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-DgBhqksv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/dataLoader-DHQFfJii.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/landmarks-6nCEgM_W.js">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/buttonSystem-DpYRXAxd.css">
+</head>
+<body>
+  <canvas id="ride-canvas" aria-label="Route des Lacs 3D avec parallaxe infini"></canvas>
+
+  <header id="topbar">
+    <div class="cluster">
+      <a class="pill" href="./index.html">← Lac 3D</a>
+      <a class="pill" href="./guide.html">✳ Guide de terrain</a>
+      <button type="button" class="pill" id="btn-pause">⏸ Pause</button>
+    </div>
+
+    <div class="cluster">
+      <div class="seg" role="group" aria-label="Point de vue caméra">
+        <button type="button" data-cam="0" class="active">Poursuite</button>
+        <button type="button" data-cam="1">Latérale 10:1</button>
+        <button type="button" data-cam="2">Contact Roues</button>
+      </div>
+      <div class="seg" role="group" aria-label="Ambiance lumineuse">
+        <button type="button" data-amb="golden" class="active">Dorée</button>
+        <button type="button" data-amb="day">Midi</button>
+        <button type="button" data-amb="dusk">Crépuscule</button>
+      </div>
+    </div>
+  </header>
+
+  <footer id="hud-dock">
+    <div class="panel">
+      <div class="metric speed">
+        <span>Vitesse</span>
+        <strong><b id="hud-speed" style="font-weight:300">72</b> <small style="font-size:12px;color:var(--muted)">km/h</small></strong>
+      </div>
+      <div class="metric">
+        <span>Odomètre</span>
+        <strong id="hud-odo">0,00 km</strong>
+      </div>
+      <div class="metric">
+        <span>Boucle panorama</span>
+        <strong id="hud-loop">0,0 / 140 s</strong>
+      </div>
+      <div class="speed-ctrl">
+        <label for="speed-range">Régulateur (0–130 km/h)</label>
+        <input id="speed-range" type="range" min="0" max="130" value="72" />
+      </div>
+      <button type="button" class="pill" id="btn-test-seam" title="Aller à t = 138 s pour observer la jonction fluide à 140 s">Tester jonction 140 s</button>
+    </div>
+
+    <div class="panel">
+      <div class="seg" role="group" aria-label="Choix du véhicule">
+        <button type="button" data-veh="cabrio" class="active">Cabriolet</button>
+        <button type="button" data-veh="golf">Golf R</button>
+        <button type="button" data-veh="ferrari">Testarossa</button>
+        <button type="button" data-veh="moto">Moto</button>
+      </div>
+      <span class="hint">Flèches / ZQSD · C : caméra · Espace : pause</span>
+    </div>
+  </footer>
+
+</body>
+</html>

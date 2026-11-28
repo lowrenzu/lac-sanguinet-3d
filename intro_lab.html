@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Intro Web Rapide — Lac de Cazaux-Sanguinet 3D</title>
+  <meta name="theme-color" content="#060f1a" />
+  <style>:root{--glass-bg:#0a111bb8;--glass-bg-strong:#0a111bd6;--glass-border:#ffffff1c;--accent:#38bdf8;--accent-soft:#38bdf82e;--accent-border:#7dd3fc6b;--text:#eef5fc;--muted:#cbdbecd1}*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;background:#060f1a;font-family:IBM Plex Sans Variable,IBM Plex Sans,system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block}#sim-bar{z-index:40;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-border);border-radius:11px;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;font-size:11px;display:flex;position:fixed;top:14px;left:14px}.sim-lbl{color:var(--muted);margin-right:4px}.sim-btn,.top-link{border:1px solid var(--glass-border);color:var(--muted);font:inherit;cursor:pointer;background:#ffffff0d;border-radius:999px;padding:4px 9px;font-size:11px;text-decoration:none;transition:background .15s,color .15s,border-color .15s}.sim-btn:hover,.top-link:hover{color:var(--text);border-color:var(--accent-border)}.sim-btn.active{background:var(--accent-soft);color:#e0f2fe;border-color:var(--accent-border)}#lab-right{z-index:40;align-items:center;gap:8px;display:flex;position:fixed;top:14px;right:14px}#hub{z-index:25;background:#060f1a;flex-direction:column;justify-content:space-between;align-items:center;padding:64px 16px 20px;display:flex;position:fixed;inset:0}#hub.done{pointer-events:none}#hub-canvas{z-index:0;width:100%;height:100%;position:absolute;inset:0}#hub-head{z-index:2;text-align:center;pointer-events:none;max-width:680px;position:relative}.kicker{border:1px solid var(--glass-border);letter-spacing:.08em;text-transform:uppercase;color:#bae6fd;background:#0a111b9e;border-radius:999px;align-items:center;gap:8px;margin-bottom:8px;padding:4px 12px;font-size:10.5px;display:inline-flex}.kicker i{background:var(--accent);width:6px;height:6px;box-shadow:0 0 8px var(--accent);border-radius:50%}h1{letter-spacing:-.02em;text-shadow:0 4px 24px #000000a6;font-size:clamp(22px,3vw,34px);font-weight:600}.sub{color:var(--muted);margin-top:5px;font-size:12.5px}#hub-console{z-index:2;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(22px)saturate(150%);border:1px solid var(--glass-border);border-radius:16px;flex-direction:column;gap:10px;width:min(640px,100vw - 24px);padding:14px 16px;display:flex;position:relative;box-shadow:0 24px 60px #0000008c}#zone-chips{flex-wrap:wrap;gap:5px;display:flex}.zchip{border:1px solid var(--glass-border);color:var(--muted);font:inherit;cursor:pointer;background:#ffffff0d;border-radius:999px;padding:4px 10px;font-size:11px;transition:background .15s,color .15s,border-color .15s}.zchip:hover{color:var(--text);border-color:var(--accent-border)}.zchip.active{color:#fef3c7;background:#fde68a29;border-color:#fde68a8c}#zone-card{border-top:1px solid #ffffff12;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-top:8px;display:flex}.zc-info{flex-direction:column;gap:2px;display:flex}#zc-name{color:var(--text);font-size:14px;font-weight:600}#zc-meta{color:var(--muted);font-size:11.5px}#zc-weight{color:#7dd3fc;font-variant-numeric:tabular-nums;font-size:11px}#btn-launch{border:1px solid var(--accent-border);min-height:38px;color:var(--text);font:inherit;cursor:pointer;background:linear-gradient(#38bdf847,#0ea5e929);border-radius:999px;padding:0 18px;font-size:12px;font-weight:500;transition:transform .15s,background .2s,box-shadow .2s}#btn-launch:hover:not(:disabled){background:#38bdf85c;transform:translateY(-1px);box-shadow:0 0 20px #38bdf847}#btn-launch.ready{border-color:#34d3998c}#exp-row{color:var(--muted);align-items:center;gap:10px;font-size:11px;display:flex}#exp-bar{background:#ffffff1a;border-radius:999px;flex:1;height:4px;overflow:hidden}#exp-fill{transform-origin:0;background:linear-gradient(90deg,#38bdf8,#58c7cb 60%,#fde68a);width:100%;height:100%;display:block;transform:scaleX(.05)}#exp-stat{font-variant-numeric:tabular-nums;white-space:nowrap}#stage-hud{z-index:30;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-border);color:var(--text);white-space:nowrap;border-radius:11px;padding:8px 14px;font-size:12px;position:fixed;bottom:16px;left:50%;transform:translate(-50%)}#hd-toast{z-index:30;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-border);border-radius:11px;width:268px;padding:11px 13px;font-size:11.5px;position:fixed;bottom:16px;right:14px}.hd-title{text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:7px;font-size:10px}#hd-list{flex-direction:column;gap:6px;list-style:none;display:flex}.hd-row{align-items:center;gap:7px;display:flex}.hd-dot{background:#94a3b873;border-radius:50%;flex-shrink:0;width:6px;height:6px}.hd-row[data-st=loading] .hd-dot{background:#38bdf8;box-shadow:0 0 8px #38bdf8}.hd-row[data-st=done] .hd-dot{background:#34d399}.hd-name{color:var(--text);flex:1}.hd-val{color:var(--muted);font-variant-numeric:tabular-nums;font-size:10.5px}</style>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/intro_lab-CsoPgYqC.js"></script>
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-DgBhqksv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/environment-COuXhT9T.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/lakeTerrainShaders-DaTPmYFq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/animate-KshayJdS.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/loadingWireframe-njY_euOe.js">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/buttonSystem-DpYRXAxd.css">
+</head>
+<body>
+  <div id="sim-bar" role="group" aria-label="Simulation de débit Internet">
+    <span class="sim-lbl">Débit simulé :</span>
+    <button type="button" class="sim-btn active" data-speed="0">Local / Fibre</button>
+    <button type="button" class="sim-btn" data-speed="1875000">4G (15 Mbps)</button>
+    <button type="button" class="sim-btn" data-speed="500000">4G faible (4 Mbps)</button>
+  </div>
+
+  <div id="lab-right">
+    <button type="button" id="btn-replay" class="top-link">Rejouer</button>
+    <a href="./index.html" class="top-link">Version de base →</a>
+  </div>
+
+  <section id="hub" aria-label="Sélecteur 3D des zones du lac">
+    <canvas id="hub-canvas"></canvas>
+    <div id="hub-head">
+      <div class="kicker"><i></i>Essai Web Rapide · 0 Mo au premier affichage</div>
+      <h1>Lac de Cazaux-Sanguinet</h1>
+      <p class="sub">Cliquez une zone en surbrillance sur le lac 3D ou lancez le Lac entier en mode Express</p>
+    </div>
+
+    <div id="hub-console">
+      <div id="zone-chips" role="group" aria-label="Zones accessibles"></div>
+      <div id="zone-card">
+        <div class="zc-info">
+          <span id="zc-name">Lac entier · Cazaux-Sanguinet</span>
+          <span id="zc-meta"></span>
+          <span id="zc-weight"></span>
+        </div>
+        <button type="button" id="btn-launch">Lancer le Lac entier</button>
+      </div>
+      <div id="exp-row">
+        <div id="exp-bar"><span id="exp-fill"></span></div>
+        <span id="exp-stat">Pack Express…</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="stage-hud" hidden><span id="stage-label"></span></div>
+
+  <aside id="hd-toast" hidden aria-label="Streaming HD en arrière-plan">
+    <div class="hd-title">Streaming HD post-crue</div>
+    <ul id="hd-list"></ul>
+  </aside>
+
+</body>
+</html>

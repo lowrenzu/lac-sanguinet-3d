@@ -1,0 +1,1 @@
+import{_ as e}from"./buildingFilters-BtxUY4Sd.js";import{t}from"./sanguinetCenter-CSYlXKfZ.js";export{t as createSanguinetCenter,e as isSanguinetCenterBuilding};

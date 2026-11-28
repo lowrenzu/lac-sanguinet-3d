@@ -1,0 +1,18 @@
+import{Gt as e,Ut as t,cn as n,nt as r,pn as i,tt as a}from"./three-DgBhqksv.js";var o=`/textures/rue/`,s={plaster:[2,2],roof:[4,1.44],brick:[1.38,1.2],boards:[1.12,1.12]},c=3,l={plaster:.45,roof:.8,brick:.8,boards:.8},u=async(n,r,{srgb:i=!1,repeat:a=[1,1],anisotropy:s=8}={})=>{let c=await n.loadAsync(o+r);return c.colorSpace=i?e:``,c.wrapS=c.wrapT=t,c.repeat.set(a[0],a[1]),c.anisotropy=s,c};async function d(e,{maxAniso:t=8}={}){let r=new n,i={},a=[];return await Promise.all(Object.entries(s).map(async([n,[o,s]])=>{let c={repeat:[1/o,1/s],anisotropy:Math.min(8,t)},d=(await Promise.allSettled([u(r,`${n}_color.jpg`,{...c,srgb:!0}),u(r,`${n}_normal.jpg`,c),u(r,`${n}_rough.jpg`,c)])).filter(e=>e.status===`fulfilled`).map(e=>e.value);if(d.length<3){d.forEach(e=>e.dispose()),console.warn(`[matières] ${n} : images absentes`);return}let[f,p,m]=d;a.push(...d);let h=(e[n]||(n===`boards`?e.woodh:e.plaster)||e.misc).clone();Object.assign(h,{map:f,normalMap:p,roughnessMap:m,bumpMap:null,roughness:1,metalness:0}),h.normalScale.set(l[n],l[n]),n===`brick`&&h.color.set(`#ffffff`),n===`roof`&&(h.flatShading=!1,h.normalScale.set(.52,.52),h.roughness=.88,h.color.set(`#f2e2d4`),h.onBeforeCompile=e=>{e.fragmentShader=e.fragmentShader.replace(`#include <map_fragment>`,`#include <map_fragment>
+{
+  // Cannelures fines de tuiles canal (~26 cm) & panachage terre cuite naturel sur les UV du pan
+  float uCol = vMapUv.x * 11.0;
+  float vRow = vMapUv.y * 4.5;
+  float aaU = 1.0 - smoothstep(0.25, 0.80, fwidth(uCol));
+  float aaV = 1.0 - smoothstep(0.25, 0.80, fwidth(vRow));
+  float flute = 0.88 + 0.20 * sin(fract(uCol) * 3.14159265);
+  float lip = mix(0.84, 1.04, smoothstep(0.0, 0.16, fract(vRow)));
+  float rnd = fract(sin(dot(floor(vec2(uCol, vRow)), vec2(127.1, 311.7))) * 43758.5453);
+  vec3 tint = mix(vec3(0.90, 0.84, 0.80), vec3(1.12, 1.04, 0.96), rnd);
+  diffuseColor.rgb *= mix(vec3(1.0), tint, max(aaU, aaV) * 0.65);
+  diffuseColor.rgb *= mix(1.0, flute, aaU * 0.78) * mix(1.0, lip, aaV * 0.70);
+}`)},h.customProgramCacheKey=()=>`canal-roof-surface`),h.needsUpdate=!0,i[n]=h})),{materials:i,dispose:()=>{a.forEach(e=>e.dispose()),Object.values(i).forEach(e=>e.dispose())}}}function f({maxAniso:e=8}={}){let o=new n,s={anisotropy:Math.min(8,e)},l=!1,d=[],f=Promise.all([`asphalt_detail.webp`,`asphalt_normal.webp`,`asphalt_rough.webp`].map(e=>o.loadAsync(`/textures/pbr/${e}`).then(e=>(e.colorSpace=``,e.wrapS=e.wrapT=t,e.generateMipmaps=!0,e.minFilter=r,e.magFilter=a,e.anisotropy=s.anisotropy,e)))).catch(()=>Promise.all([`asphalt_detail.jpg`,`asphalt_normal.jpg`,`asphalt_rough.jpg`].map(e=>u(o,e,s)))).then(e=>(l?e.forEach(e=>e.dispose()):d.push(...e),e));return{apply:async(e,{width:t,vScale:n,strength:r=1,relief:a=.55})=>{let o;try{o=await f}catch(e){console.warn(`[matières] asphalte : images absentes`,e);return}if(l)return;let[s,u,p]=o,m=new i(t/c,n/c),h=e=>{let t=e.clone();return t.repeat.copy(m),d.push(t),t};e.normalMap=h(u),e.normalScale.set(a,a),e.roughnessMap=h(p),e.roughness=1,e.onBeforeCompile=e=>{e.uniforms.asphaltDetail={value:s},e.uniforms.asphaltRepeat={value:m},e.uniforms.asphaltStrength={value:r},e.fragmentShader=e.fragmentShader.replace(`#include <common>`,`#include <common>
+uniform sampler2D asphaltDetail;
+uniform vec2 asphaltRepeat;
+uniform float asphaltStrength;`).replace(`#include <map_fragment>`,`#include <map_fragment>
+diffuseColor.rgb *= mix(1.0, texture2D(asphaltDetail, vMapUv * asphaltRepeat).g * 2.0, asphaltStrength);`)},e.customProgramCacheKey=()=>`asphalt-surface`,e.needsUpdate=!0},dispose:()=>{l=!0,d.forEach(e=>e.dispose()),d.length=0}}}export{d as n,f as t};

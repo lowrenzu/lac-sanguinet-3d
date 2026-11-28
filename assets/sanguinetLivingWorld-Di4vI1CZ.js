@@ -1,0 +1,1 @@
+export{t as createSanguinetLivingWorld}from"./sanguinetLivingWorld-Bhgi-FyI.js";

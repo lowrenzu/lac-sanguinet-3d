@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Maquettes 3D en bloc à parois transparentes de tous les ports du Lac de Cazaux-Sanguinet (Beaurivage, Pavillon, Estey, Navarrosse, Ispe, Cazaux)." />
+  <meta name="theme-color" content="#071019" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23071019%27/%3E%3Cpath d=%27M5 17l11-6 11 6-11 6z%27 fill=%27%2338bdf8%27 fill-opacity=%27.85%27/%3E%3Cpath d=%27M5 17v5l11 6 11-6v-5%27 fill=%27none%27 stroke=%27%23bae6fd%27 stroke-width=%271.4%27/%3E%3C/svg%3E" />
+  <title>Maquettes 3D — Tous les Ports · Lac de Cazaux-Sanguinet</title>
+  <style>:root{--glass-bg:#0a111bb3;--glass-bg-strong:#0a111bcc;--glass-bg-hover:#0f1927b8;--glass-border:#ffffff1c;--glass-highlight:#ffffff12;--accent:#38bdf8;--accent-soft:#38bdf82e;--accent-border:#7dd3fc5c;--text:#eef5fc;--muted:#cbdbecd9;--shadow:0 16px 40px #0000006b}*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;background:#08111b;font-family:IBM Plex Sans Variable,IBM Plex Sans,-apple-system,BlinkMacSystemFont,Segoe UI,system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block}canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}body.measure-mode canvas{cursor:crosshair}#load{z-index:50;letter-spacing:.02em;color:#cfe6fa;background:radial-gradient(circle at 50% 45%,#0f2438 0%,#071019 100%);flex-direction:column;justify-content:center;align-items:center;gap:12px;font-size:13px;transition:opacity .45s;display:flex;position:fixed;inset:0}#load.done{opacity:0;pointer-events:none}.spinner{border:2px solid #38bdf833;border-top-color:var(--accent);border-radius:50%;width:30px;height:30px;animation:.8s linear infinite spin}@keyframes spin{to{transform:rotate(360deg)}}#load-bar{background:#ffffff1f;border-radius:999px;width:220px;height:3px;overflow:hidden}#load-bar>span{background:var(--accent);transform-origin:0;width:100%;height:100%;transition:transform .12s linear;display:block;transform:scaleX(.05)}#pois{pointer-events:none;z-index:5;position:fixed;inset:0;overflow:hidden}.poi{will-change:translate;top:0;left:0}#depth-ticks{pointer-events:none;z-index:4;position:fixed;inset:0;overflow:hidden}.dtick{will-change:translate;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #000000d9;padding-right:6px;font-size:11px;font-weight:600;position:absolute;top:0;left:0;transform:translate(-100%,-50%)}#probe-tip{pointer-events:none;z-index:15;background:var(--glass-bg-strong);border:1px solid var(--glass-border);font-variant-numeric:tabular-nums;color:#e6f3ff;white-space:nowrap;opacity:0;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:600;transition:opacity .12s;position:fixed;transform:translate(12px,-28px)}#probe-tip.on{opacity:1}#ui{z-index:20;background:var(--glass-bg);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass-border);width:266px;max-height:calc(100vh - 88px);box-shadow:var(--shadow), inset 0 1px 0 var(--glass-highlight);border-radius:16px;flex-direction:column;display:flex;position:fixed;top:14px;left:14px;overflow:hidden}#ui-head{border-bottom:1px solid #ffffff12;justify-content:space-between;align-items:center;padding:11px 12px 10px 14px;display:flex}.brand{flex-direction:column;gap:2px;display:flex}.brand-title{letter-spacing:-.01em;color:#f6fbff;font-size:13px;font-weight:650}.brand-sub{color:var(--muted);font-variant-numeric:tabular-nums;font-size:10.5px}#ui-toggle{width:26px;height:26px;color:var(--text);cursor:pointer;background:#ffffff0d;border:1px solid #ffffff1f;border-radius:8px;font-size:14px}#ui-toggle:hover{background:#ffffff1f}#ui.collapsed #ui-body{display:none}#ui-body{flex-direction:column;gap:11px;padding:10px 12px 12px;display:flex;overflow-y:auto}.sec-label{text-transform:uppercase;letter-spacing:.07em;color:#bad2e8b8;margin-bottom:5px;font-size:10px;font-weight:650}.ports-grid{grid-template-columns:repeat(2,1fr);gap:5px;display:grid}.pbtn{color:var(--muted);cursor:pointer;text-align:left;background:#ffffff0b;border:1px solid #ffffff1a;border-radius:9px;flex-direction:column;gap:1px;padding:6px 7px;font-size:11px;font-weight:550;transition:background .15s,border-color .15s,color .15s;display:flex}.pbtn small{opacity:.72;font-size:9.5px;font-weight:450}.pbtn:hover{color:#fff;background:#ffffff1a}.pbtn.active{background:var(--accent-soft);border-color:var(--accent-border);color:#f0f9ff;box-shadow:inset 0 0 0 1px #38bdf82e}.seg{background:#00000047;border:1px solid #ffffff0f;border-radius:10px;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;display:grid}.seg button{color:var(--muted);cursor:pointer;background:0 0;border:none;border-radius:7px;padding:5px 4px;font-size:11px;font-weight:550;transition:background .14s,color .14s}.seg button.active{background:var(--accent-soft);color:#f0f9ff;box-shadow:inset 0 0 0 1px var(--accent-border)}.row{flex-direction:column;gap:5px;display:flex}.row-head{color:var(--muted);justify-content:space-between;align-items:baseline;font-size:11.5px;display:flex}.row-val{color:#f0f8ff;font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:600}.row-val.ngf-ref{color:#34d399}.row-val.ngf-low{color:#fb923c}input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;height:4px}.chips{flex-wrap:wrap;gap:5px;display:flex}.chip{color:var(--muted);cursor:pointer;background:#ffffff0d;border:1px solid #ffffff1c;border-radius:999px;padding:4px 8px;font-size:10.5px;font-weight:550}.chip:hover{color:#fff;background:#ffffff1f}.chip.active{background:var(--accent-soft);border-color:var(--accent-border);color:#e6f6ff}.chip.ngf-real{color:#6ee7b7;background:#34d3991c;border-color:#34d3996b}.views-grid{grid-template-columns:repeat(2,1fr);gap:5px;display:grid}.vbtn{color:var(--text);cursor:pointer;background:#ffffff0d;border:1px solid #ffffff1a;border-radius:8px;padding:6px 8px;font-size:11px;font-weight:550}.vbtn:hover{border-color:var(--accent-border);background:#38bdf82e}#top-tools{z-index:20;align-items:center;gap:7px;display:flex;position:fixed;top:14px;right:14px}.tool-pill{background:var(--glass-bg);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);height:34px;color:var(--text);cursor:pointer;border-radius:999px;align-items:center;gap:6px;padding:0 12px;font-size:11.5px;font-weight:550;text-decoration:none;display:inline-flex;box-shadow:0 8px 24px #00000047}.tool-pill:hover,.tool-pill.active{border-color:var(--accent-border);background:#0e2236e0}#compass{border:1px solid var(--glass-border);background:var(--glass-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#f87171;cursor:pointer;border-radius:50%;place-items:center;width:34px;height:34px;font-size:11px;font-weight:700;display:grid}#compass-needle{transition:transform 80ms linear;display:inline-block}#profile-box{z-index:22;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--glass-border);box-shadow:var(--shadow);border-radius:16px;flex-direction:column;gap:6px;padding:10px 12px;display:none;position:fixed;bottom:62px;left:50%;transform:translate(-50%)}#profile-box.on{display:flex}#profile-head{color:var(--muted);justify-content:space-between;align-items:center;gap:12px;font-size:11.5px;display:flex}#hud-bottom{z-index:15;pointer-events:none;justify-content:space-between;align-items:flex-end;gap:10px;display:flex;position:fixed;bottom:12px;left:14px;right:14px}#legend,#read,#src{pointer-events:auto;background:var(--glass-bg);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:11px;box-shadow:0 8px 24px #00000047}#legend{width:204px;padding:7px 10px 6px}#legend-title{color:var(--muted);justify-content:space-between;margin-bottom:4px;font-size:10px;display:flex}#legend-bar{border-radius:999px;height:7px}#legend-ticks{height:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px;font-size:9.5px;position:relative}#legend-ticks span{position:absolute;transform:translate(-50%)}#read{font-variant-numeric:tabular-nums;color:var(--text);align-items:center;gap:7px;padding:7px 12px;font-size:11.5px;display:inline-flex}#probe-dot{background:var(--accent);border-radius:50%;width:8px;height:8px}#src{color:var(--muted);padding:6px 10px;font-size:10px}#src .short{display:none}@media (width<=780px){#ui{width:236px}#src .full{display:none}#src .short{display:inline}#legend{width:168px}}</style>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/three-DgBhqksv.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/sceneObjects-OhrmJU6P.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/animate-KshayJdS.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/ezTreeTextures-CUmCK2lM.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/tree-CoWsaGaa.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/rangeFill-Cci7liJx.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/staticMerge-C_UVZsJ2.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/boatModels-2sovRY3O.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/pbrTextures-CyUV6vyh.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/sanguinetPortsProps-DCQg_Nck.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/roadsLayer-BJN84-iL.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/dataLoader-DHQFfJii.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/landmarks-6nCEgM_W.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/decorAssets-BDTpYtA5.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/lakeDecor-CpsKHR7-.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/catonProps-DctU2HCP.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/sanguinetForestLayer-Cz5glPWD.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/archaeology-CMhKFAbq.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/buildingFilters-BtxUY4Sd.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/stadiumStand-kUxGxP5m.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/cafeDuLac-wlUc189k.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/nauticalClubs-CENrxfAV.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/sanguinetDecors-BAG9KVJx.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/sanguinetCenter-CSYlXKfZ.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/environment-COuXhT9T.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/loadingWireframe-njY_euOe.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/maquetteBlock-MNWq0jEI.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/webxrMode-DvDckm95.js"></script>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/ports-CjZFZY7b.js"></script>
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/rangeFill-pUBMRBPp.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/buttonSystem-DpYRXAxd.css">
+</head>
+<body>
+  <h1 class="sr-only">Ports du lac de Cazaux-Sanguinet — Maquettes bathymétriques 3D</h1>
+  <div id="load">
+    <div class="spinner"></div>
+    <div id="load-msg">Chargement des maquettes des ports…</div>
+    <div id="load-bar"><span></span></div>
+  </div>
+
+  <div id="pois"></div>
+  <div id="probe-tip"></div>
+
+  <aside id="ui" aria-label="Panneau de contrôle Maquettes des Ports">
+    <div id="ui-head">
+      <div class="brand">
+        <span class="brand-row"><span class="brand-dot"></span><span id="port-title" class="brand-title">Port de Beaurivage</span></span>
+        <span id="port-sub" class="brand-sub">Maquette 3D · 680 × 420 m</span>
+      </div>
+      <button id="ui-toggle" type="button" title="Replier le panneau" aria-label="Replier le panneau">−</button>
+    </div>
+    <div id="ui-body">
+      <div>
+        <div class="sec-label">Port à afficher (6 ports)</div>
+        <div class="ports-grid" id="port-list" role="group" aria-label="Sélection du port">
+          <button type="button" class="pbtn active" data-port="beaurivage">Beaurivage<small>Sanguinet · 3 m</small></button>
+          <button type="button" class="pbtn" data-port="pavillon">Pavillon<small>Sanguinet · 3 m</small></button>
+          <button type="button" class="pbtn" data-port="estey">Port de l'Estey<small>Sanguinet · 3 m</small></button>
+          <button type="button" class="pbtn" data-port="navarrosse">Navarrosse<small>Biscarrosse · 5 m</small></button>
+          <button type="button" class="pbtn" data-port="ispe">Port d'Ispe<small>Biscarrosse · 5 m</small></button>
+          <button type="button" class="pbtn" data-port="cazaux">Port de Cazaux<small>La Teste · 5 m</small></button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">Rendu du bloc</div>
+        <div class="seg" role="group" aria-label="Mode de rendu">
+          <button type="button" data-mode="bathy" class="active">Bathymétrie</button>
+          <button type="button" data-mode="nat">Naturel</button>
+          <button type="button" data-mode="dry">Asséché</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">Relief du fond</div>
+        <div class="seg" role="group" aria-label="Style de relief">
+          <button type="button" data-relief="smooth" class="active">Lisse HD</button>
+          <button type="button" data-relief="steps05">Pas 0,5 m</button>
+          <button type="button" data-relief="steps1">Pas 1 m</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="exag">Exagération verticale</label>
+          <span id="exag-val" class="row-val">×4</span>
+        </div>
+        <input id="exag" type="range" min="1" max="20" step="1" value="4" />
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="water-alpha">Parois & eau</label>
+          <span id="water-alpha-val" class="row-val">55 %</span>
+        </div>
+        <input id="water-alpha" type="range" min="0" max="100" step="1" value="55" />
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="ngf">Niveau d'eau</label>
+          <span id="ngf-val" class="row-val ngf-ref">20,70 m NGF · réel</span>
+        </div>
+        <input id="ngf" type="range" min="17.0" max="21.5" step="0.05" value="20.70" />
+        <div class="chips">
+          <button type="button" id="btn-ngf-real" class="chip ngf-real">Réel · 20,70 m</button>
+          <button type="button" id="btn-ngf-low" class="chip">Basses eaux (−1,5 m)</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="sun-hour">Lumière</label>
+          <span id="sun-val" class="row-val">15 h 30</span>
+        </div>
+        <input id="sun-hour" type="range" min="7" max="20" step="0.25" value="15.5" />
+      </div>
+
+      <div>
+        <div class="sec-label">Couches</div>
+        <div class="chips">
+          <button type="button" id="tog-scenery" class="chip active">Décor 3D</button>
+          <button type="button" id="tog-land3d" class="chip">Sol 3D</button>
+          <button type="button" id="tog-sky" class="chip">Ciel jour</button>
+          <button type="button" id="tog-iso" class="chip active">Isobathes</button>
+          <button type="button" id="tog-bldg" class="chip active">Bâtiments</button>
+          <button type="button" id="tog-pois" class="chip active">Repères</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label">Vues rapides</div>
+        <div class="views-grid">
+          <button type="button" class="vbtn" data-view="home">Maquette 3/4</button>
+          <button type="button" class="vbtn" data-view="top">Vue dessus</button>
+          <button type="button" class="vbtn" data-view="wall">Paroi coupe</button>
+          <button type="button" class="vbtn" data-view="harbor">Bassin / Quai</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="top-tools">
+    <button type="button" id="compass" title="Réorienter plein Nord" aria-label="Réorienter plein Nord">
+      <svg id="compass-needle" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="12,3 15.5,12 12,10.5 8.5,12" fill="#f87171"/>
+        <polygon points="12,21 15.5,12 12,13.5 8.5,12" fill="rgba(226,232,240,0.45)"/>
+        <circle cx="12" cy="12" r="1.4" fill="#f8fafc"/>
+      </svg>
+    </button>
+    <button type="button" id="btn-measure" class="tool-pill" title="Tracer une coupe bathymétrique">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/>
+      </svg>
+      <span>Coupe</span>
+    </button>
+  </div>
+
+  <section id="profile-box" aria-label="Profil de coupe bathymétrique">
+    <div id="profile-head">
+      <span id="profile-stats">Cliquez deux points sur la maquette</span>
+      <button type="button" id="profile-close" class="chip">Fermer</button>
+    </div>
+    <canvas id="profile-canvas" width="480" height="110"></canvas>
+  </section>
+
+  <div id="hud-bottom">
+    <div id="legend">
+      <div id="legend-title"><span>Profondeur (m)</span><span>0 → 22 m</span></div>
+      <div id="legend-bar"></div>
+      <div id="legend-ticks"></div>
+    </div>
+    <div id="read">
+      <span id="probe-dot"></span>
+      <span id="read-txt">Survolez la maquette</span>
+    </div>
+    <div id="src">
+      <span class="full">© IGN (LiDAR HD · BD ORTHO · BD TOPO) · OpenStreetMap · i-Boating</span>
+      <span class="short">© IGN · OpenStreetMap · i-Boating</span>
+    </div>
+  </div>
+
+</body>
+</html>

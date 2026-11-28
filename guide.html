@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Station de terrain 3D de la vallée de la Gourgue et du lac de Cazaux-Sanguinet : caméras de chapitres, forêt landaise instanciée et relevé topologique filaire au scroll." />
+  <meta name="theme-color" content="#0e1d1c" />
+  <title>Station de Terrain · La Gourgue & Lac de Sanguinet 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1d1c'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23d4a853'%3E✳%3C/text%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/guide-D7p3p_B_.js"></script>
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-DgBhqksv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/dataLoader-DHQFfJii.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/landmarks-6nCEgM_W.js">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/guide-DZI4tBWa.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/buttonSystem-DpYRXAxd.css">
+</head>
+<body>
+  <canvas id="valley-canvas" aria-hidden="true"></canvas>
+
+  <main>
+    <!-- CHAPITRE I : OUVERTURE PLEIN ÉCRAN (VALLÉE DE LA GOURGUE 3D) -->
+    <section id="hero" class="stage" aria-labelledby="hero-title">
+      <div class="shell">
+        <header class="bar">
+          <a class="brand" href="./index.html">Station de la Gourgue</a>
+          <div class="nav-cluster">
+            <nav class="dock" aria-label="Chapitres du guide">
+              <a href="#hero" data-chapter="hero" aria-current="location">01 Méandre</a>
+              <a href="#releve" data-chapter="releve">02 Relevé 3D</a>
+              <a href="#clairiere" data-chapter="clairiere">03 Clairière</a>
+              <a href="#horizon" data-chapter="horizon">04 Horizon</a>
+              <button type="button" id="btn-pause-motion">⏸ Pause</button>
+            </nav>
+          </div>
+          <span class="meta">44°29′N · 01°06′O · 20,70 m NGF</span>
+        </header>
+
+        <div class="hero-body">
+          <div class="copy">
+            <span class="kicker">Carnet de terrain · Bassin de Sanguinet</span>
+            <h1 id="hero-title">La vallée avant le lac</h1>
+            <p>
+              Avant la fermeture du cordon dunaire, la rivière Gourgue serpentait sous les pins maritimes et les chênes
+              pédonculés. Faites défiler pour traverser trois points de vue de la vallée et balayer la structure 3D des
+              spécimens retrouvés sous les eaux.
+            </p>
+            <div class="hero-actions">
+              <a class="rim" href="#releve">Explorer le relevé 3D <i>↓</i></a>
+              <a class="rim" href="./balade.html">Route des Lacs · Parallaxe <i>→</i></a>
+            </div>
+          </div>
+
+          <aside class="camera-card" aria-label="Choix de caméra de chapitre">
+            <span class="meta">Caméra de chapitre (3 poses)</span>
+            <div class="cam-pills" role="group" aria-label="Poses de la vallée">
+              <button type="button" data-pose="0" class="active">Méandre</button>
+              <button type="button" data-pose="1">Clairière</button>
+              <button type="button" data-pose="2">Canopée</button>
+            </div>
+            <span class="meta" style="opacity:0.74">Défilement libre ou accès direct par pose</span>
+          </aside>
+        </div>
+
+        <div class="cap">
+          <span>FOLIO 01 / 04 · COURS D'EAU &amp; RIVES BOISÉES</span>
+          <span>FORÊT INSTANCIÉE DRACO · BROUILLARD STRATIFIÉ</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPITRE II : RELEVÉ TOPOLOGIQUE FILAIRE AU SCROLL (PAPIER CLAIR) -->
+    <section id="releve" class="paper" aria-labelledby="survey-title">
+      <div class="shell">
+        <div class="bar">
+          <span class="meta">CHAPITRE 02 · RELEVÉ TOPOLOGIQUE</span>
+          <span class="meta" id="survey-latin">Quercus robur · Site de Put-Blanc (CRESS)</span>
+        </div>
+
+        <div class="panel">
+          <div class="copy">
+            <span class="kicker">Scan de surface réversible</span>
+            <h2 id="survey-title">Lire le volume sous la patine</h2>
+            <p>
+              À mesure que vous faites défiler cette planche — vers le bas comme vers le haut — une bande étroite de
+              maillage filaire balaie le modèle 3D réel sans jamais masquer sa silhouette ombrée, puis s'efface en
+              douceur dès que le geste s'arrête.
+            </p>
+
+            <div class="survey-controls">
+              <div class="spec-tabs" role="group" aria-label="Choix du spécimen 3D">
+                <button type="button" data-spec="pirogue" class="active">Pirogue Âge du Bronze</button>
+                <button type="button" data-spec="pin">Pin maritime</button>
+                <button type="button" data-spec="rocher">Bloc d’alios</button>
+              </div>
+
+              <div class="range-row">
+                <div class="range-head">
+                  <label for="survey-range">Position du front de scan</label>
+                  <span id="survey-pct">42 %</span>
+                </div>
+                <input id="survey-range" type="range" min="0" max="100" value="42" />
+              </div>
+
+              <div class="companion-fig" id="companion-fig">
+                <div class="range-head" style="margin-bottom:6px">
+                  <span id="companion-title">Profil compagnon · Coupe longitudinale</span>
+                  <span id="companion-scale">Échelle 1:50</span>
+                </div>
+                <div class="companion-svg-wrap">
+                  <!-- Coupe pleine accessible -->
+                  <svg viewBox="0 0 360 76" role="img" aria-label="Profil du spécimen sélectionné">
+                    <path id="companion-solid-path" d="M16 52 Q92 22 180 26 Q270 30 344 50 Q282 64 180 65 Q82 64 16 52 Z" fill="rgba(26,42,34,0.12)" stroke="rgba(26,42,34,0.35)" stroke-width="1.2" />
+                    <line x1="12" y1="68" x2="348" y2="68" stroke="rgba(26,42,34,0.22)" stroke-dasharray="3 4" />
+                  </svg>
+                  <!-- Calque filaire synchronisé sur --scan-pos (aria-hidden) -->
+                  <svg class="companion-wire" viewBox="0 0 360 76" aria-hidden="true">
+                    <path id="companion-wire-outer" d="M16 52 Q92 22 180 26 Q270 30 344 50 Q282 64 180 65 Q82 64 16 52 Z" fill="none" stroke="#c49a45" stroke-width="1.8" />
+                    <path id="companion-wire-mesh" d="M56 39 L96 61 M96 31 L138 64 M138 27 L180 65 M180 26 L224 64 M224 29 L268 62 M268 35 L312 56 M40 48 L322 48" stroke="#225c4c" stroke-width="0.9" opacity="0.88" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="art" id="survey-art">
+            <canvas id="survey-canvas" aria-label="Spécimen 3D interactif de Sanguinet, glisser pour tourner"></canvas>
+            <div class="reg" aria-hidden="true"></div>
+            <span class="art-fig" id="survey-fig">FIG. 01 — PIROGUE N°20 · 6,40 M</span>
+          </div>
+        </div>
+
+        <div class="cap">
+          <span>FOLIO 02 / 04 · GÉOMÉTRIE PARTAGÉE SOLIDE + FILAIRE</span>
+          <span>GLISSER POUR ORBITER · MOLETTE OU CURSEUR POUR SCANNER</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPITRE III : INTERRUPTION PAYSAGE PLEIN ÉCRAN (LA CLAIRIÈRE) -->
+    <section id="clairiere" class="stage stage-clearing" aria-labelledby="clearing-title">
+      <div class="shell">
+        <div class="bar">
+          <span class="meta">CHAPITRE 03 · LA CLAIRIÈRE CÔTIÈRE</span>
+          <span class="meta">MÊMES MARGES · RUPTURE PLEIN ÉCRAN</span>
+        </div>
+
+        <div class="hero-body">
+          <div class="copy">
+            <span class="kicker">Dunes &amp; futaies landaises</span>
+            <h2 id="clearing-title">Entre les troncs, la brume du lac</h2>
+            <p>
+              La grille intérieure s'efface pour laisser apparaître la clairière en temps réel : une trouée volontaire
+              devant la crête boisée permet au brouillard de révéler l'étagement des plans sans alourdir la scène.
+            </p>
+          </div>
+        </div>
+
+        <div class="cap">
+          <span>FOLIO 03 / 04 · CAMÉRA INTERPOLÉE SUR LE MÊME MONDE</span>
+          <span>PINS MARITIMES · CHÊNES · FOUGÈRES AIGLES</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVENTAIRE DE LA STATION (PAPIER CLAIR) -->
+    <section class="paper" aria-labelledby="ledger-title">
+      <div class="shell">
+        <div class="bar">
+          <span class="meta">INVENTAIRE DE LA STATION</span>
+          <span class="meta">DONNÉES IGN LIDAR HD · CRESS SANGUINET</span>
+        </div>
+
+        <div style="padding-top: clamp(36px, 6vh, 64px);">
+          <span class="kicker">Trois marqueurs du territoire</span>
+          <h2 id="ledger-title">Ce que révèle le fond du lac</h2>
+        </div>
+
+        <div class="ledger-grid">
+          <article class="ledger-card">
+            <span class="ledger-num">SPÉCIMEN 01</span>
+            <h3>Pirogues monoxyles</h3>
+            <p>39 embarcations taillées dans des troncs de chêne et de pin, préservées en milieu anoxique jusqu'à 13 m de profondeur.</p>
+            <div class="ledger-meta"><span>−1800 à 1000 apr. J.-C.</span><span>Put-Blanc · Losa</span></div>
+          </article>
+
+          <article class="ledger-card">
+            <span class="ledger-num">SPÉCIMEN 02</span>
+            <h3>Pin maritime &amp; alios</h3>
+            <p>Futaies ancrées sur le sable podzolique et la garluche ferrugineuse qui fixent le cordon dunaire depuis la formation du lac.</p>
+            <div class="ledger-meta"><span>Pinus pinaster</span><span>Altitude 20,7–38 m NGF</span></div>
+          </article>
+
+          <article class="ledger-card">
+            <span class="ledger-num">SPÉCIMEN 03</span>
+            <h3>Pelouses à isoétides</h3>
+            <p>Flore amphibie patrimoniale des eaux oligotrophes claires : littorelle uniflore, isoète de Bory et lobélie de Dortmann.</p>
+            <div class="ledger-meta"><span>Natura 2000</span><span>Profondeur 0,2–2,5 m</span></div>
+          </article>
+        </div>
+
+        <div class="cap">
+          <span>ATLAS DE CAZAUX-SANGUINET</span>
+          <span>ALIGNEMENT CONTINU · LISIBILITÉ MOBILE 320 PX</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CLÔTURE / FOOTER PLEIN ÉCRAN (LA CANOPÉE) -->
+  <footer id="horizon" class="stage stage-footer" aria-labelledby="footer-title">
+    <div class="shell">
+      <div class="bar">
+        <span class="meta">CHAPITRE 04 · AU-DESSUS DE LA CANOPÉE</span>
+        <span class="meta">FIN DU RELEVÉ DE TERRAIN</span>
+      </div>
+
+      <div>
+        <span class="kicker">Poursuivre l'exploration en 3D</span>
+        <h2 class="footer-wordmark" id="footer-title">Sanguinet 3D</h2>
+        <div class="footer-links">
+          <a class="rim" href="./index.html">Carte complète du Lac 3D <i>→</i></a>
+          <a class="rim" href="./balade.html">Route des Lacs · Parallaxe <i>→</i></a>
+          <a class="rim" href="./musee.html">Musée du Lac · 3 800 ans <i>→</i></a>
+          <a class="rim" href="./gourgue.html">Maquette La Gourgue <i>→</i></a>
+          <a class="rim" href="./jeu.html">Sanguinet Drive <i>→</i></a>
+        </div>
+      </div>
+
+      <div class="cap">
+        <span>FOLIO 04 / 04 · VUE CANOPÉE &amp; HORIZON</span>
+        <span>© LAC DE CAZAUX-SANGUINET 3D</span>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

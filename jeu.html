@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07111d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest-jeu.webmanifest" />
+  <title>Sanguinet Drive 3D · GTA Edition</title>
+  <link rel="preload" as="image" href="./images/gta_sanguinet_lake.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="./images/gta_sanguinet_title.webp" />
+  <link rel="preload" as="image" href="./images/gta_sanguinet_menu.webp" />
+  <style>*{box-sizing:border-box;margin:0;padding:0}html,body{color:#f8fafc;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;background:#07111d;width:100%;height:100%;font-family:IBM Plex Sans Variable,IBM Plex Sans,system-ui,sans-serif;overflow:hidden}body>canvas{touch-action:none;filter:contrast(1.03)saturate(1.07)brightness(1.01);width:100vw;height:100vh;transition:filter .35s;display:block}body:after{content:"";z-index:8;pointer-events:none;background:radial-gradient(at 18% 12%,#ffa85629,#0000 46%),radial-gradient(#0000 58%,#060a166b 100%);position:fixed;inset:0}@keyframes kenBurns{0%{transform:scale(1)}to{transform:scale(1.07)}}@keyframes pulseBtn{0%,to{transform:scale(1);box-shadow:0 0 24px #ec48998c}50%{transform:scale(1.035);box-shadow:0 0 38px #fb923cd9}}#load-game{z-index:60;background:#070d18;flex-direction:column;justify-content:flex-end;align-items:center;gap:12px;padding-bottom:52px;transition:opacity .55s;display:flex;position:fixed;inset:0;overflow:hidden}#load-game:before{content:"";z-index:-2;background:url(./images/gta_sanguinet_lake.webp) 50%/cover no-repeat;animation:14s ease-in-out infinite alternate kenBurns;position:absolute;inset:0}#load-game:after{content:"";z-index:-1;background:linear-gradient(#070d182e 0%,#070d1859 55%,#070d18eb 100%);position:absolute;inset:0}#load-game.done{opacity:0;pointer-events:none}#load-game h1{letter-spacing:.04em;text-transform:uppercase;background:linear-gradient(135deg,#fff7ed 15%,#fb923c 55%,#f472b6 100%);color:#0000;filter:drop-shadow(0 4px 16px #000000a6);-webkit-background-clip:text;background-clip:text;font-size:clamp(24px,3.4vw,40px);font-weight:900}#load-game p{color:#f1f5f9f0;text-shadow:0 2px 8px #000c;font-size:13.5px}.lg-bar{background:#ffffff2e;border-radius:999px;width:min(340px,78vw);height:7px;overflow:hidden;box-shadow:0 4px 16px #00000080}.lg-fill{transform-origin:0;background:linear-gradient(90deg,#f97316,#ec4899,#38bdf8);width:100%;height:100%;transition:transform .25s;transform:scaleX(.15)}#gta-splash{z-index:55;cursor:pointer;opacity:0;pointer-events:none;background:#070d18;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:42px;transition:opacity .5s;display:flex;position:fixed;inset:0;overflow:hidden}#gta-splash.show{opacity:1;pointer-events:auto}#gta-splash:before{content:"";z-index:-2;background:url(./images/gta_sanguinet_title.webp) 50%/cover no-repeat;animation:18s ease-in-out infinite alternate kenBurns;position:absolute;inset:0}#gta-splash:after{content:"";z-index:-1;background:linear-gradient(#060a140d 0%,#060a141f 68%,#060a14b8 100%);position:absolute;inset:0}.splash-cta{letter-spacing:.14em;text-transform:uppercase;color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer;background:linear-gradient(135deg,#0f172ae0,#be185ddb);border:2px solid #f472b6;border-radius:999px;padding:13px 34px;font-size:15px;font-weight:900;animation:2.1s ease-in-out infinite pulseBtn}.splash-hint{color:#f8fafcd9;text-shadow:0 2px 6px #000000e6;margin-top:8px;font-size:11.5px}#gta-menu{z-index:52;opacity:0;pointer-events:none;background:#070d18;justify-content:flex-start;align-items:center;padding:0 clamp(24px,5vw,72px);transition:opacity .45s;display:flex;position:fixed;inset:0;overflow:hidden}#gta-menu.show{opacity:1;pointer-events:auto}#gta-menu:before{content:"";z-index:-2;background:url(./images/gta_sanguinet_menu.webp) 50%/cover no-repeat;animation:20s ease-in-out infinite alternate kenBurns;position:absolute;inset:0}#gta-menu:after{content:"";z-index:-1;background:linear-gradient(90deg,#070c18e0 0%,#070c1894 38%,#070c181f 72%,#070c1840 100%);position:absolute;inset:0}.gta-menu-panel{flex-direction:column;gap:10px;width:min(330px,86vw);margin-top:90px;display:flex}.gta-menu-kicker{letter-spacing:.22em;text-transform:uppercase;color:#f472b6;text-shadow:0 2px 8px #000c;margin-bottom:2px;font-size:11px;font-weight:800}.gta-menu-btn{text-align:left;letter-spacing:.02em;color:#f8fafc;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer;background:#0a101ec7;border:1px solid #ffffff29;border-radius:10px;align-items:center;gap:11px;width:100%;padding:13px 18px;font-size:15px;font-weight:800;text-decoration:none;transition:transform .16s,background .16s,border-color .16s,box-shadow .16s;display:flex}.gta-menu-btn:hover,.gta-menu-btn.primary{color:#fff;background:linear-gradient(90deg,#db2777eb,#ea580cd9);border-color:#fbcfe8;transform:translate(6px);box-shadow:0 8px 28px #db277773}.gta-menu-btn.primary:hover{transform:translate(10px)scale(1.01)}.gta-menu-foot{color:#e2e8f0cc;text-shadow:0 1px 6px #000000d9;margin-top:6px;font-size:11px}#hud{z-index:20;pointer-events:none;position:fixed;inset:0}.hud-top{z-index:26;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;display:flex;position:absolute;top:12px;left:14px;right:14px}.hud-pill{pointer-events:auto;white-space:nowrap;color:#ffedd5;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer;background:#080e1ac7;border:1px solid #fb923c73;border-radius:999px;align-items:center;gap:4px;padding:5px 9px;font-size:11px;font-weight:700;text-decoration:none;transition:all .15s;display:inline-flex;box-shadow:0 8px 24px #00000061}.hud-pill:hover{color:#fff;background:#ea580ce0;border-color:#fdba74;transform:translateY(-1px)}.hud-pill.sec{color:#e2f1fc;border-color:#94d2f042}.hud-pill.sec:hover,.hud-pill.sec.active{color:#fff;background:#f973164d;border-color:#fb923c}.hud-tools{flex-wrap:wrap;justify-content:flex-end;gap:5px;display:flex}.garage-dock{z-index:35;pointer-events:auto;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:#080e1ae0;border:1px solid #fb923c73;border-radius:16px;flex-direction:column;gap:8px;padding:11px 13px;display:none;position:absolute;top:56px;right:14px;box-shadow:0 12px 32px #0000008c}.garage-dock.open{display:flex}.garage-title{letter-spacing:.18em;text-transform:uppercase;color:#fb923c;font-size:10px;font-weight:800}.garage-cars{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-width:312px;display:grid}.car-btn{cursor:pointer;white-space:nowrap;text-overflow:ellipsis;text-align:left;color:#e2e8f0;background:#ffffff0f;border:1px solid #ffffff1f;border-radius:9px;padding:5px 7px;font-size:10.5px;font-weight:700;transition:all .15s;overflow:hidden}.car-btn:hover{background:#fb923c38;border-color:#fb923c99}.car-btn.active{color:#fff;background:linear-gradient(135deg,#f97316d9,#ec4899c7);border-color:#fed7aa;box-shadow:0 4px 14px #f973166b}.garage-paints{align-items:center;gap:7px;display:flex}.garage-paints span{color:#cbd5e1cc;margin-right:2px;font-size:10.5px}.swatch{cursor:pointer;border:2px solid #ffffff59;border-radius:50%;width:18px;height:18px;transition:transform .15s,border-color .15s}.swatch:hover{transform:scale(1.18)}.swatch.active{border-color:#fff;transform:scale(1.22);box-shadow:0 0 10px #ffffffa6}.hud-place{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:#080e1ab8;border:1px solid #ffffff1f;border-radius:14px;padding:10px 16px;position:absolute;top:62px;left:16px}.hud-place small{letter-spacing:.18em;text-transform:uppercase;color:#fb923c;font-size:10px;font-weight:800;display:block}.hud-place strong{margin-top:2px;font-size:17px;font-weight:800;display:block}.hud-gta-stats{font-variant-numeric:tabular-nums;border-top:1px solid #ffffff1f;align-items:center;gap:10px;margin-top:7px;padding-top:6px;font-size:12px;font-weight:800;display:flex}.gta-cash{color:#4ade80;text-shadow:0 0 10px #4ade8059}.gta-treasures{color:#fde047}.gta-missions-done{color:#f472b6}.gta-wanted{letter-spacing:.14em;color:#ffffff38;margin-top:5px;font-size:13px;transition:color .2s,text-shadow .2s}.gta-wanted.active{color:#facc15;text-shadow:0 0 12px #ef4444e6,0 0 4px #facc15;animation:.85s ease-in-out infinite pulseBtn}.drift-badge{letter-spacing:.04em;color:#fff;opacity:0;background:linear-gradient(135deg,#ea580ceb,#db2777e0);border:1px solid #fed7aa;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:900;transition:opacity .18s,transform .18s;position:absolute;bottom:132px;right:18px;transform:translateY(8px)scale(.92);box-shadow:0 8px 24px #ea580c7a}.drift-badge.show{opacity:1;transform:translateY(0)scale(1)}.race-hud{-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;pointer-events:none;background:#080e1adb;border:1px solid #facc159e;border-radius:16px;align-items:center;gap:16px;padding:10px 18px;transition:opacity .22s,transform .22s;display:flex;position:absolute;top:62px;left:50%;transform:translate(-50%)translateY(-8px);box-shadow:0 12px 32px #00000085}.race-hud.mission{border-color:#f472b6b8}.race-hud.mission .race-meta small{color:#f472b6}.race-hud.mission .race-compass{background:radial-gradient(circle,#ec489938,#080e1ae6);border-color:#f472b6d1}.race-hud.active{opacity:1;transform:translate(-50%)translateY(0)}.race-meta small{letter-spacing:.16em;text-transform:uppercase;color:#fde047;font-size:10px;font-weight:800;display:block}.race-meta strong{color:#fff;margin-top:2px;font-size:15px;font-weight:800;display:block}.race-meta span{color:#7dd3fc;font-size:11px;font-weight:600}.race-compass{background:radial-gradient(circle,#facc152e,#080e1ae6);border:2px solid #facc15b8;border-radius:50%;flex-shrink:0;justify-content:center;align-items:center;width:40px;height:40px;display:flex;box-shadow:0 0 14px #facc1547}.race-compass svg{width:24px;height:24px;transition:transform 80ms linear}.race-clock{text-align:right;border-left:1px solid #ffffff24;padding-left:14px}.race-clock b{font-variant-numeric:tabular-nums;background:linear-gradient(135deg,#fef08a,#38bdf8);color:#0000;-webkit-background-clip:text;background-clip:text;font-size:24px;font-weight:900;line-height:1;display:block}.race-clock small{color:#cbd5e1cc;font-variant-numeric:tabular-nums;margin-top:3px;font-size:10px;display:block}.race-last-row{font-variant-numeric:tabular-nums;color:#cbd5e1;justify-content:flex-end;align-items:center;gap:6px;margin-top:2px;font-size:10px;display:flex}.race-delta{border-radius:999px;padding:1px 5px;font-size:9.5px;font-weight:800}.race-delta.fast{color:#4ade80;background:#22c55e40;border:1px solid #4ade808c}.race-delta.slow{color:#f87171;background:#ef444440;border:1px solid #f871718c}.gta-radar{background:#080f1cd1;border:2px solid #fb923c8c;border-radius:16px;width:148px;height:148px;position:absolute;bottom:54px;left:18px;overflow:hidden;box-shadow:0 12px 30px #00000085}.gta-radar canvas{width:100%;height:100%;display:block}.gta-radar-n{color:#fed7aa;background:#080e1ac7;border-radius:4px;padding:1px 5px;font-size:9.5px;font-weight:900;position:absolute;top:5px;left:50%;transform:translate(-50%)}.hud-speed{text-align:right;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);background:#080e1ad6;border:1px solid #fb923c75;border-radius:16px;min-width:158px;padding:12px 18px;position:absolute;bottom:18px;right:18px}.speed-row{justify-content:flex-end;align-items:baseline;gap:6px;display:flex}.gear-badge{color:#fed7aa;background:#fb923c38;border:1px solid #fb923ca6;border-radius:7px;justify-content:center;align-self:center;align-items:center;width:24px;height:24px;margin-right:4px;font-size:12px;font-weight:900;display:inline-flex}.hud-speed b{font-variant-numeric:tabular-nums;background:linear-gradient(135deg,#fff7ed,#fb923c);color:#0000;-webkit-background-clip:text;background-clip:text;font-size:38px;font-weight:900;line-height:1}.hud-speed span{color:#e2f1fcd1;font-size:12px}.hud-speed small{color:#fdba74e0;margin-top:4px;font-size:11px;font-weight:600;display:block}.turbo-track{background:#ffffff1f;border-radius:999px;height:5px;margin-top:6px;overflow:hidden}.turbo-fill{transform-origin:0;background:linear-gradient(90deg,#38bdf8,#fb923c,#ef4444);width:100%;height:100%;transform:scaleX(0)}.hud-help{color:#e2f1fce0;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:#080e1ac2;border:1px solid #ffffff1f;border-radius:10px;padding:7px 12px;font-size:11px;position:absolute;bottom:18px;left:18px}#toast{color:#ffedd5;opacity:0;pointer-events:none;z-index:40;background:#0a1220eb;border:1px solid #fb923cbf;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:700;transition:opacity .25s,transform .25s;position:fixed;top:146px;left:50%;transform:translate(-50%)translateY(-10px);box-shadow:0 8px 26px #00000073}#toast.show{opacity:1;transform:translate(-50%)translateY(0)}.mobile-only,.touch-controls{display:none}@media (width<=1500px){.garage-dock,.hud-place,.race-hud{top:88px}}@media (width<=860px),(pointer:coarse){.mobile-only{display:inline-flex}.hud-help,.gta-radar{display:none}.hud-top{top:max(8px, env(safe-area-inset-top));left:max(8px, env(safe-area-inset-left));right:max(8px, env(safe-area-inset-right));scrollbar-width:none;-webkit-overflow-scrolling:touch;flex-wrap:nowrap;gap:6px;padding-bottom:2px;overflow-x:auto}.hud-top::-webkit-scrollbar{display:none}.hud-tools{flex-wrap:nowrap;gap:5px}.hud-pill{flex-shrink:0;padding:6px 10px;font-size:11px}.hud-place{top:calc(max(8px, env(safe-area-inset-top)) + 38px);left:max(8px, env(safe-area-inset-left));border-radius:12px;max-width:56vw;padding:6px 10px}.hud-place small{display:none}.hud-place strong{white-space:nowrap;text-overflow:ellipsis;margin-top:0;font-size:12px;overflow:hidden}.hud-gta-stats{gap:7px;margin-top:4px;padding-top:4px;font-size:11px}.gta-wanted{letter-spacing:.1em;margin-top:2px;font-size:11px}.hud-speed{top:calc(max(8px, env(safe-area-inset-top)) + 38px);right:max(8px, env(safe-area-inset-right));border-radius:12px;min-width:98px;padding:6px 11px;bottom:auto}.hud-speed b{font-size:24px}.hud-speed small{display:none}.gear-badge{width:20px;height:20px;font-size:10.5px}.drift-badge{top:calc(max(8px, env(safe-area-inset-top)) + 98px);bottom:auto;right:max(8px, env(safe-area-inset-right));padding:4px 10px;font-size:11px}.garage-dock{top:calc(max(8px, env(safe-area-inset-top)) + 42px);right:max(8px, env(safe-area-inset-right));left:max(8px, env(safe-area-inset-left));z-index:35;max-width:340px;margin-left:auto;display:none}.garage-dock.open{display:flex}.garage-cars{max-width:100%}.car-btn{padding:7px 8px;font-size:11px}.race-hud{top:calc(max(8px, env(safe-area-inset-top)) + 104px);gap:10px;max-width:calc(100vw - 16px);padding:6px 11px}.race-compass{width:30px;height:30px}.race-meta strong{font-size:12.5px}.race-clock b{font-size:18px}#toast{top:calc(max(8px, env(safe-area-inset-top)) + 102px);text-align:center;max-width:92vw;padding:7px 13px;font-size:11.5px}#gta-menu{align-items:flex-end;padding:16px;overflow-y:auto}.gta-menu-panel{width:min(340px,100%);padding-bottom:env(safe-area-inset-bottom);gap:7px;margin-top:0}.gta-menu-btn{padding:11px 14px;font-size:13.5px}.touch-controls{left:max(12px, env(safe-area-inset-left));right:max(12px, env(safe-area-inset-right));bottom:max(12px, env(safe-area-inset-bottom));z-index:30;pointer-events:none;touch-action:none;justify-content:space-between;align-items:flex-end;display:flex;position:fixed}.touch-cluster{pointer-events:auto;touch-action:none;align-items:flex-end;gap:10px;display:flex}.steer-pad{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#ffedd5b8;touch-action:none;cursor:pointer;background:#0a101eb8;border:1.5px solid #fb923c8c;border-radius:999px;justify-content:space-between;align-items:center;width:148px;height:68px;padding:0 16px;font-size:16px;font-weight:900;display:flex;position:relative;box-shadow:0 8px 22px #0000006b}.steer-pad.active{border-color:#fff;box-shadow:0 0 18px #fb923c8c}.steer-knob{color:#fff;pointer-events:none;background:linear-gradient(145deg,#f97316f2,#db2777e6);border:2px solid #fff;border-radius:50%;justify-content:center;align-items:center;width:48px;height:48px;font-size:18px;transition:transform 30ms linear;display:flex;position:absolute;top:calc(50% - 24px);left:calc(50% - 24px);box-shadow:0 4px 14px #00000080}.touch-pedals{grid-template-columns:auto auto;align-items:end;gap:8px;display:grid}.t-btn{color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);touch-action:none;cursor:pointer;background:#0a101ead;border:1.5px solid #fb923c8c;border-radius:18px;flex-direction:column;justify-content:center;align-items:center;width:64px;height:64px;font-size:22px;font-weight:900;transition:transform 80ms,background 80ms;display:flex;box-shadow:0 8px 22px #0000006b}.t-btn span{letter-spacing:.06em;text-transform:uppercase;opacity:.88;margin-top:2px;font-size:9px;font-weight:800}.t-btn.gas{background:linear-gradient(160deg,#f97316cc,#db2777c7);border-color:#fed7aa;width:74px;height:86px}.t-btn.nitro{background:#0e7490ad;border-color:#38bdf8bf;width:58px;height:54px}.t-btn.drift{border-color:#f472b6bf;width:58px;height:58px}.t-btn.rev{width:74px;height:44px;font-size:16px}.t-btn.pressed{background:#fb923ceb;border-color:#fff;transform:scale(.92);box-shadow:0 0 18px #fb923cbf}}@media (height<=480px) and (pointer:coarse){.t-btn{width:56px;height:56px;font-size:19px}.t-btn.gas{width:66px;height:72px}.gta-menu-btn{padding:8px 12px;font-size:12.5px}}</style>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/jeu-BQcwKHKC.js"></script>
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-DgBhqksv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/environment-COuXhT9T.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/dataLoader-DHQFfJii.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/surfaces-DnXKKeMQ.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/pbrTextures-CyUV6vyh.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/roadsLayer-BJN84-iL.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/staticMerge-C_UVZsJ2.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/cafeDuLac-wlUc189k.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/buildingFilters-BtxUY4Sd.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/museeDuLacBuilding-DP0ku0B2.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/ezTreeTextures-CUmCK2lM.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/landmarks-6nCEgM_W.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetDecors-BAG9KVJx.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetCenter-CSYlXKfZ.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/rueGrandsLacs-CrUe_WSO.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/leSherlockBuilding-DMCNzd5I.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetAssetsHD-ZvmvS8Jl.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/placeMairieHD-CVoWOZYy.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/townSidewalks-CZZSkXl_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/rueEgliseSanguinet-3t6Ggqxk.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetVilleHD-BZMAUjXA.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/tree-CoWsaGaa.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetForestLayer-Cz5glPWD.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetLivingWorld-Bhgi-FyI.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetGrass-B6VY6X6q.js">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+</head>
+<body>
+  <div id="load-game">
+    <h1>GTA VI · SANGUINET EDITION</h1>
+    <p id="lg-txt">Chargement du lac et du centre-ville de Sanguinet…</p>
+    <div class="lg-bar"><div class="lg-fill" id="lg-fill"></div></div>
+  </div>
+
+  <div id="gta-splash" role="button" tabindex="0" aria-label="Appuyer pour commencer">
+    <button class="splash-cta" id="btn-splash-start" type="button">▶ Appuyer pour commencer</button>
+    <div class="splash-hint">Touchez l'écran, cliquez ou appuyez sur Entrée</div>
+  </div>
+
+  <div id="gta-menu" aria-label="Menu GTA Sanguinet">
+    <div class="gta-menu-panel">
+      <div class="gta-menu-kicker">Centre-Ville · Les Landes</div>
+      <button class="gta-menu-btn primary" id="menu-play" type="button">▶ Conduire en Centre-Ville</button>
+      <button class="gta-menu-btn" id="menu-mission" type="button">🍕 Mission Express</button>
+      <button class="gta-menu-btn" id="menu-race" type="button">🏁 Chrono Tour de la Mairie</button>
+      <a class="gta-menu-btn" href="./index.html">← Carte 3D du Lac</a>
+      <div class="gta-menu-foot">ZQSD / Flèches · Maj Turbo · Espace Drift · Échap Menu</div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-tools" style="justify-content:flex-start">
+        <a class="hud-pill" href="./index.html">← Lac 3D</a>
+        <button class="hud-pill sec" id="btn-menu" type="button">☰ Menu</button>
+      </div>
+      <div class="hud-tools">
+        <button class="hud-pill sec" id="btn-mission" type="button">🍕 Mission</button>
+        <button class="hud-pill sec" id="btn-race" type="button">🏁 Chrono</button>
+        <button class="hud-pill sec" id="btn-garage-toggle" type="button">🚗 Voiture</button>
+        <button class="hud-pill sec" id="btn-time" type="button">🌇 Vice City</button>
+        <button class="hud-pill sec active" id="btn-sound" type="button" title="Son ON/OFF">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud-place">
+      <small>Centre-Ville de Sanguinet</small>
+      <strong id="place-name">☕ Café du Lac · Place de la Mairie</strong>
+      <div class="hud-gta-stats">
+        <span class="gta-cash" id="gta-cash">0 €</span>
+        <span class="gta-treasures" id="gta-treasures" title="Trésors à ramasser en Centre-Ville">🏄 0/10</span>
+        <span class="gta-missions-done" id="gta-missions-done" title="Missions terminées">📦 0</span>
+      </div>
+      <div class="gta-wanted" id="wanted-stars" title="Indice de recherche">☆☆☆☆☆</div>
+    </div>
+
+    <div class="race-hud" id="race-hud">
+      <div class="race-compass" title="Direction du prochain checkpoint">
+        <svg id="race-compass-arrow" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L20 20L12 15.5L4 20L12 2Z" fill="#facc15" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="race-meta">
+        <small id="race-step">🏁 TOUR DE LA MAIRIE · TOUR 1 · 1/6</small>
+        <strong id="race-target">💊 Carrefour Pharmacie</strong>
+        <span id="race-dist">0 m</span>
+      </div>
+      <div class="race-clock">
+        <b id="race-timer">00:00.0</b>
+        <small id="race-best">Record : --:--.-</small>
+        <div class="race-last-row" id="race-last-row" style="display:none">
+          <span id="race-last">Dernier : --:--.-</span>
+          <span class="race-delta" id="race-delta"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="garage-dock" id="garage-dock">
+      <div class="garage-title">Garage · 10 voitures (G ou 1–9)</div>
+      <div class="garage-cars">
+        <button class="car-btn active" data-car="0" type="button">🏄 Cabrio 40</button>
+        <button class="car-btn" data-car="1" type="button">🏎️ Golf R</button>
+        <button class="car-btn" data-car="2" type="button">🔴 Testarossa</button>
+        <button class="car-btn" data-car="3" type="button">🐎 308 GTS</button>
+        <button class="car-btn" data-car="4" type="button">💎 Vanquish</button>
+        <button class="car-btn" data-car="5" type="button">🚘 Roadster</button>
+        <button class="car-btn" data-car="6" type="button">⭐ C-Class</button>
+        <button class="car-btn" data-car="7" type="button">💙 Golf R32</button>
+        <button class="car-btn" data-car="8" type="button">🚐 Crafter</button>
+        <button class="car-btn" data-car="9" type="button">⛳ Golf Cart</button>
+      </div>
+      <div class="garage-paints">
+        <span>Peinture</span>
+        <button class="swatch active" data-paint="" title="Origine" style="background:linear-gradient(135deg,#1d4ed8,#93c5fd)"></button>
+        <button class="swatch" data-paint="#dc2626" title="Rouge Sport" style="background:#dc2626"></button>
+        <button class="swatch" data-paint="#facc15" title="Jaune Miami" style="background:#facc15"></button>
+        <button class="swatch" data-paint="#06b6d4" title="Cyan Vice" style="background:#06b6d4"></button>
+        <button class="swatch" data-paint="#18181b" title="Noir Carbone" style="background:#18181b"></button>
+        <button class="swatch" data-paint="#f8fafc" title="Blanc Nacré" style="background:#f8fafc"></button>
+      </div>
+    </div>
+
+    <div class="gta-radar">
+      <canvas id="radar-cv" width="220" height="220"></canvas>
+      <div class="gta-radar-n">N</div>
+    </div>
+
+    <div class="hud-help">
+      <b>ZQSD / Flèches</b> : conduire · <b>Maj</b> : turbo · <b>Espace</b> : drift · <b>G</b> : voiture · <b>R</b> : Café du Lac
+    </div>
+
+    <div class="drift-badge" id="drift-badge">🔥 DRIFT +0 €</div>
+
+    <div class="hud-speed">
+      <div class="speed-row">
+        <i class="gear-badge" id="gear-el">N</i>
+        <b id="spd">0</b><span>km/h</span>
+      </div>
+      <small id="car-name">Sanguinet Cabrio 40 (HD)</small>
+      <div class="turbo-track"><div class="turbo-fill" id="turbo-fill"></div></div>
+    </div>
+
+    <div class="touch-controls" id="touch-controls" aria-label="Commandes tactiles de conduite">
+      <div class="touch-cluster">
+        <div class="steer-pad" id="steer-pad" role="slider" aria-label="Volant analogique gauche droite">
+          <span>◀</span>
+          <div class="steer-knob" id="steer-knob">🛞</div>
+          <span>▶</span>
+        </div>
+      </div>
+      <div class="touch-cluster touch-pedals">
+        <button class="t-btn nitro" data-touch="boost" type="button" aria-label="Turbo Nitro">🔥<span>Nitro</span></button>
+        <button class="t-btn gas" data-touch="up" type="button" aria-label="Accélérer">▲<span>Gaz</span></button>
+        <button class="t-btn drift" data-touch="brake" type="button" aria-label="Frein à main et Drift">🛑<span>Drift</span></button>
+        <button class="t-btn rev" data-touch="down" type="button" aria-label="Marche arrière">▼<span>Recul</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+</body>
+</html>

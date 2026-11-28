@@ -1,0 +1,1 @@
+export{t as createRueGrandsLacs,n as isRueGrandsLacsBuilding}from"./rueGrandsLacs-CrUe_WSO.js";

@@ -1,0 +1,1 @@
+export{t as createPlaceMairieHD}from"./placeMairieHD-CVoWOZYy.js";

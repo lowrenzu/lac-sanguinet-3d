@@ -1,0 +1,23 @@
+function e(){let e=document.getElementById(`ui`);if(!e||!document.getElementById(`water-styles`)||document.getElementById(`ui-c-dock`))return;if(!document.getElementById(`ui-c-title`)){let e=document.createElement(`div`);e.id=`ui-c-title`,e.innerHTML=`<span id="ui-c-sub">Landes · 20,70 m NGF</span><span class="uct-name">Lac de Cazaux-Sanguinet</span>`,document.body.appendChild(e)}let t=document.getElementById(`ui-body`),n=document.getElementById(`water-styles`)?.closest(`.block`),r=document.getElementById(`ngf`)?.closest(`.sliders`),i=t?.querySelector(`details[data-sec="lumiere"]`),a=t?.querySelector(`details[data-sec="affichage"]`),o=t?.querySelector(`details[data-sec="couches"]`),s=t?.querySelector(`details[data-sec="donnees"]`),c=t?.querySelector(`.quick-actions`),l=new Map([[r,[`niveau`]],[a,[`niveau`,`rendu`]],[n,[`rendu`]],[i,[`rendu`]],[o,[`couches`]],[s,[`couches`]],[c,[`couches`]]]);for(let[e,t]of l)e&&(e.classList.add(`c-item`),e.dataset.cKeys=t.join(` `));let u=document.createElement(`nav`);u.id=`ui-c-dock`,u.setAttribute(`aria-label`,`Commandes principales`),u.innerHTML=`
+    <div class="ucd-seg" role="group" aria-label="Vues">
+      <button type="button" data-c-view="home" class="active">Ensemble</button>
+      <button type="button" data-c-view="bay">Sanguinet</button>
+      <button type="button" data-c-view="deep">Fosse</button>
+    </div>
+    <span class="ucd-sep" aria-hidden="true"></span>
+    <button type="button" class="ucd-btn" data-c-pop="niveau"><span class="ucd-muted">Niveau</span><span id="ui-c-ngf">20,70</span></button>
+    <button type="button" class="ucd-btn" data-c-pop="rendu"><span class="ucd-muted">Rendu</span><span id="ui-c-style">Hybride</span></button>
+    <button type="button" class="ucd-btn" data-c-pop="couches">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+      <span>Couches</span>
+    </button>
+    <span class="ucd-sep" aria-hidden="true"></span>
+    <button type="button" class="ucd-btn" id="ui-c-cut">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg>
+      <span>Coupe</span>
+    </button>
+    <button type="button" id="ui-c-tour">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg>
+      <span>Visite guidée</span>
+    </button>
+  `,document.body.appendChild(u);let d=n=>{let r=e.getAttribute(`data-c-panel`)===n;if(!n||r){e.removeAttribute(`data-c-panel`);for(let e of u.querySelectorAll(`button[data-c-pop]`))e.classList.remove(`active`)}else{e.classList.remove(`collapsed`),e.setAttribute(`data-c-panel`,n);for(let e of u.querySelectorAll(`button[data-c-pop]`))e.classList.toggle(`active`,e.dataset.cPop===n);if(t)for(let e of t.querySelectorAll(`.c-item`)){let t=(e.dataset.cKeys||``).split(` `).includes(n);e.classList.toggle(`c-show`,t),t&&e.tagName===`DETAILS`&&(e.open=!0)}}},f=()=>{let e=document.getElementById(`ngfv`)?.textContent?.trim()||`20,70 m NGF`,t=document.getElementById(`ui-c-sub`),n=document.getElementById(`ui-c-ngf`);t&&(t.textContent=`Landes · ${e}`),n&&(n.textContent=e.replace(/\s*m\s*NGF$/i,``));let r=document.querySelector(`#water-styles .pill.active`)?.textContent?.trim()||`Hybride`,i=document.getElementById(`ui-c-style`);i&&(i.textContent=r);let a=document.getElementById(`btn-cut`),o=document.getElementById(`ui-c-cut`);a&&o&&o.classList.toggle(`active`,a.classList.contains(`active`))};u.addEventListener(`click`,e=>{let t=e.target.closest(`button[data-c-view]`);if(t){document.getElementById(t.dataset.cView)?.click();for(let e of u.querySelectorAll(`button[data-c-view]`))e.classList.toggle(`active`,e===t);return}let n=e.target.closest(`button[data-c-pop]`);n?d(n.dataset.cPop):e.target.closest(`#ui-c-cut`)?(document.getElementById(`btn-cut`)?.click(),f()):e.target.closest(`#ui-c-tour`)&&(d(null),document.getElementById(`btn-tour`)?.click())}),document.addEventListener(`click`,t=>{e.hasAttribute(`data-c-panel`)&&(e.contains(t.target)||u.contains(t.target)||d(null))}),document.addEventListener(`keydown`,t=>{t.key===`Escape`&&e.hasAttribute(`data-c-panel`)&&d(null)});let p=document.getElementById(`ngfv`);p&&new MutationObserver(f).observe(p,{childList:!0,characterData:!0,subtree:!0}),document.getElementById(`water-styles`)?.addEventListener(`click`,()=>setTimeout(f,0)),document.getElementById(`btn-cut`)?.addEventListener(`click`,()=>setTimeout(f,0)),f()}export{e as initUiC};

@@ -1,0 +1,1 @@
+export{t as XRControllerModelFactory}from"./three-addons-CkT9BcGo.js";

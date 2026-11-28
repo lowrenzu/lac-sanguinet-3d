@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <script>(()=>{const B=new URL(".",location.href).pathname.replace(/\/$/,"");if(!B)return;const O=location.origin;const rw=u=>{if(typeof u!=="string")return u;if(u.startsWith(O+"/"))u=u.slice(O.length);return /^\/(data|models|textures|draco|images)\//.test(u)?B+u:u;};const f0=window.fetch.bind(window);window.fetch=(u,o)=>{if(u&&typeof u==="object"&&typeof u.url==="string"){const nu=rw(u.url);if(nu!==u.url)u=new Request(nu,u);}else{u=rw(u);}return f0(u,o);};const x0=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...r){return x0.call(this,m,rw(u),...r);};const d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");if(d&&d.set)Object.defineProperty(HTMLImageElement.prototype,"src",{...d,set(v){d.set.call(this,rw(v));}});})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Maquette 3D en bloc à parois transparentes de la Baie de Sanguinet et de la vallée engloutie de la Gourgue." />
+  <meta name="theme-color" content="#071019" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23071019%27/%3E%3Cpath d=%27M5 17l11-6 11 6-11 6z%27 fill=%27%2338bdf8%27 fill-opacity=%27.85%27/%3E%3Cpath d=%27M5 17v5l11 6 11-6v-5%27 fill=%27none%27 stroke=%27%23bae6fd%27 stroke-width=%271.4%27/%3E%3C/svg%3E" />
+  <title>Maquette 3D — Vallée engloutie de la Gourgue · Sanguinet</title>
+  <style>:root{--glass-bg:#0a111bb3;--glass-bg-strong:#0a111bcc;--glass-bg-hover:#0f1927b8;--glass-border:#ffffff1c;--glass-highlight:#ffffff12;--accent:#38bdf8;--accent-soft:#38bdf82e;--accent-border:#7dd3fc5c;--text:#eef5fc;--muted:#cbdbecd9;--shadow:0 16px 40px #0000006b}*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;color:var(--text);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;background:#08111b;font-family:IBM Plex Sans Variable,IBM Plex Sans,-apple-system,BlinkMacSystemFont,Segoe UI,system-ui,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block}canvas:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}body.measure-mode canvas{cursor:crosshair}#load{z-index:50;letter-spacing:.02em;color:#cfe6fa;background:radial-gradient(circle at 50% 45%,#0f2438 0%,#071019 100%);flex-direction:column;justify-content:center;align-items:center;gap:12px;font-size:13px;transition:opacity .45s;display:flex;position:fixed;inset:0}#load.done{opacity:0;pointer-events:none}.spinner{border:2px solid #38bdf833;border-top-color:var(--accent);border-radius:50%;width:30px;height:30px;animation:.8s linear infinite spin}@keyframes spin{to{transform:rotate(360deg)}}#load-bar{background:#ffffff1f;border-radius:999px;width:210px;height:3px;overflow:hidden}#load-bar>span{background:var(--accent);transform-origin:0;width:100%;height:100%;transition:transform .12s linear;display:block;transform:scaleX(.05)}#pois{pointer-events:none;z-index:5;position:fixed;inset:0;overflow:hidden}.poi{will-change:translate;top:0;left:0}#ui{z-index:20;background:var(--glass-bg);-webkit-backdrop-filter:blur(22px)saturate(155%);border:1px solid var(--glass-border);width:252px;max-height:calc(100vh - 28px);box-shadow:var(--shadow), inset 0 1px 0 var(--glass-highlight);border-radius:16px;flex-direction:column;display:flex;position:fixed;top:14px;left:14px;overflow:hidden}#ui.collapsed{border-radius:999px;width:auto}#ui.collapsed #ui-body{display:none}#ui-head{border-bottom:1px solid #ffffff0f;flex-shrink:0;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;display:flex}#ui.collapsed #ui-head{border-bottom:none;padding:7px 10px 7px 12px}.brand{flex-direction:column;gap:1px;display:flex}.brand-title{letter-spacing:-.01em;color:var(--text);font-size:13px;font-weight:600}.brand-sub{color:var(--muted);font-size:10.5px}#ui-toggle{border:1px solid var(--glass-border);width:26px;height:26px;color:var(--text);cursor:pointer;background:#ffffff0d;border-radius:999px;flex-shrink:0;place-items:center;font-size:12px;display:grid}#ui-toggle:hover{background:var(--glass-bg-hover);border-color:var(--accent-border)}#ui-body{flex-direction:column;gap:11px;padding:10px 12px 12px;display:flex;overflow-y:auto}.sec-label{text-transform:uppercase;letter-spacing:.08em;color:var(--muted);justify-content:space-between;align-items:center;margin-bottom:5px;font-size:10px;font-weight:600;display:flex}.seg{background:#ffffff0d;border:1px solid #ffffff12;border-radius:10px;grid-auto-columns:1fr;grid-auto-flow:column;gap:3px;padding:3px;display:grid}.seg button{min-height:25px;color:var(--muted);cursor:pointer;background:0 0;border:none;border-radius:7px;font-family:inherit;font-size:11px;font-weight:500;transition:background .15s,color .15s}.seg button:hover{color:var(--text)}.seg button.active{background:var(--accent-soft);color:#e0f2fe;box-shadow:inset 0 0 0 1px var(--accent-border)}.row{flex-direction:column;gap:4px;display:flex}.row-head{color:var(--text);justify-content:space-between;align-items:center;font-size:11.5px;display:flex}.row-val{font-variant-numeric:tabular-nums;color:var(--muted);font-size:11px}.row-val.ngf-ref{color:#34d399}.row-val.ngf-low{color:#fcd34d}input[type=range]{width:100%;height:18px;accent-color:var(--accent);cursor:pointer}.chips{flex-wrap:wrap;gap:5px;display:flex}.chip,.vbtn{border:1px solid var(--glass-border);min-height:26px;color:var(--muted);cursor:pointer;background:#ffffff0d;border-radius:9px;padding:4px 8px;font-family:inherit;font-size:11px;font-weight:500;transition:background .15s,color .15s,border-color .15s}.chip:hover,.vbtn:hover{background:var(--glass-bg-hover);color:var(--text);border-color:var(--accent-border)}.chip.active{background:var(--accent-soft);color:#e0f2fe;border-color:var(--accent-border)}.chip.archeo.active{color:#fef3c7;background:#fbbf242e;border-color:#fbbf2480}.chip.ngf-real{color:#6ee7b7;border-color:#34d3996b}.views-grid{grid-template-columns:1fr 1fr;gap:5px;display:grid}#top-tools{z-index:20;align-items:center;gap:8px;display:flex;position:fixed;top:14px;right:14px}.tool-pill{border:1px solid var(--glass-border);background:var(--glass-bg);-webkit-backdrop-filter:blur(18px);min-height:32px;color:var(--text);cursor:pointer;border-radius:999px;align-items:center;gap:6px;padding:0 12px;font-family:inherit;font-size:11.5px;font-weight:500;text-decoration:none;display:inline-flex;box-shadow:0 6px 20px #0000004d}.tool-pill:hover{background:var(--glass-bg-hover);border-color:var(--accent-border)}.tool-pill.active{color:#ffd166;border-color:#ffd166a6}#compass{border:1px solid var(--glass-border);background:var(--glass-bg);-webkit-backdrop-filter:blur(18px);width:32px;height:32px;color:var(--text);cursor:pointer;border-radius:999px;place-items:center;display:grid;box-shadow:0 6px 20px #0000004d}#compass-needle{color:var(--accent);font-size:11px;font-weight:700;display:inline-block}#archeo-card{z-index:20;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(20px)saturate(150%);width:282px;box-shadow:var(--shadow);opacity:0;pointer-events:none;border:1px solid #fbbf2457;border-radius:16px;padding:11px 13px;transition:opacity .18s,transform .18s;position:fixed;top:56px;right:14px;transform:translateY(-6px)}#archeo-card.open{opacity:1;pointer-events:auto;transform:translateY(0)}#archeo-head{justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;display:flex}#archeo-title{color:#fef3c7;font-size:12.5px;font-weight:600;line-height:1.25}#archeo-close{width:24px;height:24px;color:var(--muted);cursor:pointer;background:#ffffff0f;border:1px solid #ffffff24;border-radius:999px;flex-shrink:0;place-items:center;font-size:11px;display:grid}#archeo-meta{color:#fbbf24;margin-bottom:6px;font-size:10.5px;font-weight:500}#archeo-desc{color:#e8f0f9e0;font-size:11.2px;line-height:1.45}#hud-bottom{z-index:15;pointer-events:none;justify-content:space-between;align-items:flex-end;gap:10px;display:flex;position:fixed;bottom:14px;left:14px;right:14px}#hud-bottom>*{pointer-events:auto}#legend{background:var(--glass-bg);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-border);border-radius:11px;width:240px;padding:8px 11px 7px;box-shadow:0 8px 24px #0000004d}#legend-title{color:var(--muted);justify-content:space-between;margin-bottom:5px;font-size:10px;display:flex}#legend-bar{border:1px solid #ffffff24;border-radius:999px;height:8px}#legend-ticks{height:14px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px;font-size:9.5px;position:relative}#legend-ticks span{position:absolute;transform:translate(-50%)}#legend-ticks span:first-child{transform:translate(0)}#legend-ticks span:last-child{transform:translate(-100%)}#read{background:var(--glass-bg);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-border);color:var(--text);font-variant-numeric:tabular-nums;border-radius:11px;align-items:center;gap:8px;padding:7px 12px;font-size:11.5px;display:inline-flex;box-shadow:0 8px 24px #0000004d}#probe-dot{background:var(--accent);border:1px solid #e0f2fe8c;border-radius:50%;flex-shrink:0;width:9px;height:9px}#src{background:var(--glass-bg);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-border);color:var(--muted);border-radius:11px;padding:6px 10px;font-size:10px}#src .short{display:none}#probe-tip{z-index:30;pointer-events:none;background:var(--glass-bg-strong);border:1px solid var(--glass-border);color:var(--text);font-variant-numeric:tabular-nums;opacity:0;border-radius:10px;padding:4px 8px;font-size:11px;font-weight:600;transition:opacity .1s;position:fixed;transform:translate(12px,-120%)}#probe-tip.show{opacity:1}#profile-box{z-index:25;background:var(--glass-bg-strong);-webkit-backdrop-filter:blur(20px);width:min(500px,100vw - 28px);box-shadow:var(--shadow);border:1px solid #ffd1665c;border-radius:16px;padding:10px 12px;display:none;position:fixed;bottom:66px;left:50%;transform:translate(-50%)}#profile-box.open{display:block}#profile-head{color:#ffd166;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:11.5px;display:flex}#profile-canvas{width:100%;height:110px;display:block}@media (width<=640px){#legend,#src .full{display:none}#src .short{display:inline}}html.reduced-motion *,html.reduced-motion :before,html.reduced-motion :after{transition-duration:.01ms!important}</style>
+  <script type="module" crossorigin src="/lac-sanguinet-3d/assets/gourgue-CB8GMuDV.js"></script>
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/preload-helper-DStbiGu_.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/uiTest-C3v90Bzv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-DgBhqksv.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/three-addons-CkT9BcGo.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/environment-COuXhT9T.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sceneObjects-OhrmJU6P.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/staticMerge-C_UVZsJ2.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/archaeology-CMhKFAbq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/animate-KshayJdS.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/ezTreeTextures-CUmCK2lM.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/tree-CoWsaGaa.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/rangeFill-Cci7liJx.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/boatModels-2sovRY3O.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/pbrTextures-CyUV6vyh.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/sanguinetPortsProps-DCQg_Nck.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/roadsLayer-BJN84-iL.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/surfaces-DnXKKeMQ.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquettePerf-nvP8yJDq.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/loadingWireframe-njY_euOe.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/maquetteBlock-MNWq0jEI.js">
+  <link rel="modulepreload" crossorigin href="/lac-sanguinet-3d/assets/webxrMode-DvDckm95.js">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/uiTest-FArgYSi4.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/rangeFill-pUBMRBPp.css">
+  <link rel="stylesheet" crossorigin href="/lac-sanguinet-3d/assets/buttonSystem-DpYRXAxd.css">
+</head>
+<body>
+  <h1 class="sr-only">Vallée engloutie de la Gourgue — Maquette bathymétrique et archéologique 3D</h1>
+  <div id="load">
+    <div class="spinner"></div>
+    <div id="load-msg">Chargement de la maquette de la Gourgue…</div>
+    <div id="load-bar"><span></span></div>
+  </div>
+
+  <div id="pois"></div>
+  <div id="probe-tip"></div>
+
+  <aside id="ui" aria-label="Panneau de contrôle de la maquette">
+    <div id="ui-head">
+      <div class="brand">
+        <span class="brand-row"><span class="brand-dot"></span><span class="brand-title">Vallée de la Gourgue</span></span>
+        <span class="brand-sub">Maquette 3D · 4,2 × 1,68 km</span>
+      </div>
+      <button id="ui-toggle" type="button" title="Replier le panneau" aria-label="Replier le panneau">−</button>
+    </div>
+    <div id="ui-body">
+      <div>
+        <div class="sec-label"><span>Rendu du bloc</span></div>
+        <div class="seg" role="group" aria-label="Mode de rendu">
+          <button type="button" data-mode="bathy" class="active">Bathymétrie</button>
+          <button type="button" data-mode="nat">Naturel</button>
+          <button type="button" data-mode="dry">Asséché</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label"><span>Relief du fond</span></div>
+        <div class="seg" role="group" aria-label="Style de relief">
+          <button type="button" data-relief="smooth" class="active">Lisse 3 m</button>
+          <button type="button" data-relief="steps1">Gradins 1 m</button>
+          <button type="button" data-relief="steps2">Gradins 2 m</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="exag">Exagération verticale</label>
+          <span id="exag-val" class="row-val">×16</span>
+        </div>
+        <input id="exag" type="range" min="1" max="45" step="1" value="16" />
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="water-alpha">Parois & eau</label>
+          <span id="water-alpha-val" class="row-val">55 %</span>
+        </div>
+        <input id="water-alpha" type="range" min="0" max="100" step="1" value="55" />
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="ngf">Niveau d'eau</label>
+          <span id="ngf-val" class="row-val ngf-ref">20,70 m NGF · réel</span>
+        </div>
+        <input id="ngf" type="range" min="16.0" max="21.5" step="0.05" value="20.70" />
+        <div class="chips">
+          <button type="button" id="btn-ngf-real" class="chip ngf-real">Réel · 20,70 m</button>
+          <button type="button" id="btn-ngf-iron" class="chip">Âge du Fer (−7 m)</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="sun-hour">Lumière</label>
+          <span id="sun-val" class="row-val">15 h 30</span>
+        </div>
+        <input id="sun-hour" type="range" min="7" max="20" step="0.25" value="15.5" />
+      </div>
+
+      <div>
+        <div class="sec-label"><span>Couches</span></div>
+        <div class="chips">
+          <button type="button" id="tog-iso" class="chip active">Isobathes</button>
+          <button type="button" id="tog-archeo" class="chip archeo active">Archéologie</button>
+          <button type="button" id="tog-bldg" class="chip active">Bâtiments</button>
+          <button type="button" id="tog-pois" class="chip active">Repères</button>
+        </div>
+      </div>
+
+      <div id="archeo-mode-wrap">
+        <div class="sec-label"><span>Restitution archéologique</span></div>
+        <div class="seg" role="group" aria-label="Mode de restitution archéologique">
+          <button type="button" data-amode="vestiges" class="active">Vestiges</button>
+          <button type="button" data-amode="strict">Élévations</button>
+          <button type="button" data-amode="domaine">Domaine</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label"><span>Vues rapides</span></div>
+        <div class="views-grid">
+          <button type="button" class="vbtn" data-view="home">Maquette 3/4</button>
+          <button type="button" class="vbtn" data-view="top">Vue dessus</button>
+          <button type="button" class="vbtn" data-view="wall">Paroi coupe</button>
+          <button type="button" class="vbtn" data-view="sanguinet">Sanguinet</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="top-tools">
+    <button type="button" id="compass" title="Réorienter plein Nord" aria-label="Réorienter plein Nord">
+      <svg id="compass-needle" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="12,3 15.5,12 12,10.5 8.5,12" fill="#f87171"/>
+        <polygon points="12,21 15.5,12 12,13.5 8.5,12" fill="rgba(226,232,240,0.45)"/>
+        <circle cx="12" cy="12" r="1.4" fill="#f8fafc"/>
+      </svg>
+    </button>
+    <button type="button" id="btn-measure" class="tool-pill" title="Tracer une coupe bathymétrique">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/>
+      </svg>
+      <span>Coupe</span>
+    </button>
+  </div>
+
+  <section id="archeo-card" aria-live="polite">
+    <div id="archeo-head">
+      <div id="archeo-title"></div>
+      <button type="button" id="archeo-close" aria-label="Fermer la fiche">✕</button>
+    </div>
+    <div id="archeo-meta"></div>
+    <div id="archeo-desc"></div>
+  </section>
+
+  <section id="profile-box" aria-label="Profil de coupe bathymétrique">
+    <div id="profile-head">
+      <span id="profile-stats">Cliquez deux points sur la maquette</span>
+      <button type="button" id="profile-close" class="chip">Fermer</button>
+    </div>
+    <canvas id="profile-canvas" width="480" height="110"></canvas>
+  </section>
+
+  <div id="hud-bottom">
+    <div id="legend">
+      <div id="legend-title"><span>Profondeur (m)</span><span>0 → 22 m</span></div>
+      <div id="legend-bar"></div>
+      <div id="legend-ticks"></div>
+    </div>
+    <div id="read">
+      <span id="probe-dot"></span>
+      <span id="read-txt">Survolez la maquette</span>
+    </div>
+    <div id="src">
+      <span class="full">© IGN (LiDAR HD · BD ORTHO · BD TOPO) · OpenStreetMap · i-Boating · CRESS Sanguinet</span>
+      <span class="short">© IGN · OpenStreetMap · i-Boating</span>
+    </div>
+  </div>
+
+</body>
+</html>

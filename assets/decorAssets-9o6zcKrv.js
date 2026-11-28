@@ -1,0 +1,1 @@
+export{t as USED_DECOR_MODELS,n as loadDecorModels}from"./decorAssets-BDTpYtA5.js";
