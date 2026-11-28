@@ -1,0 +1,435 @@
+{
+  "version": 2,
+  "description": "Grille r\u00e9guli\u00e8re 3 km \u00d7 3 km filtr\u00e9e sur l\u2019eau (12 tuiles carr\u00e9es sans recouvrement ni case vide)",
+  "tileSizeM": 3000,
+  "lodThresholds": {
+    "hd10m": 3600,
+    "md20m": 7200
+  },
+  "zones": [
+    {
+      "id": "tile_n1",
+      "name": "Tuile N1",
+      "short": "N1",
+      "color": "#38bdf8",
+      "gridBounds": {
+        "i0": 0,
+        "i1": 300,
+        "j0": 0,
+        "j1": 300
+      },
+      "bounds": {
+        "xmin": -5243,
+        "xmax": -2243,
+        "zmin": -5682,
+        "zmax": -2682
+      },
+      "camera": {
+        "pos": [
+          -2736,
+          2100,
+          -976
+        ],
+        "target": [
+          -3136,
+          -240,
+          -3576
+        ]
+      },
+      "wetCells": 35918,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_n2",
+      "name": "Tuile N2",
+      "short": "N2",
+      "color": "#a78bfa",
+      "gridBounds": {
+        "i0": 300,
+        "i1": 600,
+        "j0": 0,
+        "j1": 300
+      },
+      "bounds": {
+        "xmin": -2243,
+        "xmax": 757,
+        "zmin": -5682,
+        "zmax": -2682
+      },
+      "camera": {
+        "pos": [
+          -596,
+          2100,
+          -1107
+        ],
+        "target": [
+          -996,
+          -240,
+          -3707
+        ]
+      },
+      "wetCells": 56780,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_n3",
+      "name": "Tuile N3",
+      "short": "N3",
+      "color": "#34d399",
+      "gridBounds": {
+        "i0": 600,
+        "i1": 900,
+        "j0": 0,
+        "j1": 300
+      },
+      "bounds": {
+        "xmin": 757,
+        "xmax": 3757,
+        "zmin": -5682,
+        "zmax": -2682
+      },
+      "camera": {
+        "pos": [
+          1550,
+          2100,
+          -442
+        ],
+        "target": [
+          1150,
+          -240,
+          -3042
+        ]
+      },
+      "wetCells": 6437,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_c1",
+      "name": "Tuile C1",
+      "short": "C1",
+      "color": "#60a5fa",
+      "gridBounds": {
+        "i0": 0,
+        "i1": 300,
+        "j0": 300,
+        "j1": 600
+      },
+      "bounds": {
+        "xmin": -5243,
+        "xmax": -2243,
+        "zmin": -2682,
+        "zmax": 318
+      },
+      "camera": {
+        "pos": [
+          -3164,
+          2100,
+          1414
+        ],
+        "target": [
+          -3564,
+          -240,
+          -1186
+        ]
+      },
+      "wetCells": 79717,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_c2",
+      "name": "Tuile C2",
+      "short": "C2",
+      "color": "#fbbf24",
+      "gridBounds": {
+        "i0": 300,
+        "i1": 600,
+        "j0": 300,
+        "j1": 600
+      },
+      "bounds": {
+        "xmin": -2243,
+        "xmax": 757,
+        "zmin": -2682,
+        "zmax": 318
+      },
+      "camera": {
+        "pos": [
+          -343,
+          2100,
+          1418
+        ],
+        "target": [
+          -743,
+          -240,
+          -1182
+        ]
+      },
+      "wetCells": 90601,
+      "z17": {
+        "status": "done",
+        "soundingsFile": "tools/zones/tile_c2_soundings.json",
+        "count": 575,
+        "shots": 30
+      }
+    },
+    {
+      "id": "tile_c3",
+      "name": "Tuile C3",
+      "short": "C3",
+      "color": "#fb7185",
+      "gridBounds": {
+        "i0": 600,
+        "i1": 900,
+        "j0": 300,
+        "j1": 600
+      },
+      "bounds": {
+        "xmin": 757,
+        "xmax": 3757,
+        "zmin": -2682,
+        "zmax": 318
+      },
+      "camera": {
+        "pos": [
+          2443,
+          2100,
+          1406
+        ],
+        "target": [
+          2043,
+          -240,
+          -1194
+        ]
+      },
+      "wetCells": 71899,
+      "z17": {
+        "status": "done",
+        "soundingsFile": "tools/gourgue_z17_soundings.json",
+        "count": 477
+      }
+    },
+    {
+      "id": "tile_c4",
+      "name": "Tuile C4",
+      "short": "C4",
+      "color": "#2dd4bf",
+      "gridBounds": {
+        "i0": 900,
+        "i1": 1047,
+        "j0": 300,
+        "j1": 600
+      },
+      "bounds": {
+        "xmin": 3757,
+        "xmax": 5227,
+        "zmin": -2682,
+        "zmax": 318
+      },
+      "camera": {
+        "pos": [
+          4686,
+          2100,
+          1506
+        ],
+        "target": [
+          4286,
+          -240,
+          -1094
+        ]
+      },
+      "wetCells": 11030,
+      "z17": {
+        "status": "done",
+        "soundingsFile": "tools/gourgue_z17_soundings.json",
+        "count": 185
+      }
+    },
+    {
+      "id": "tile_m1",
+      "name": "Tuile M1",
+      "short": "M1",
+      "color": "#818cf8",
+      "gridBounds": {
+        "i0": 0,
+        "i1": 300,
+        "j0": 600,
+        "j1": 900
+      },
+      "bounds": {
+        "xmin": -5243,
+        "xmax": -2243,
+        "zmin": 318,
+        "zmax": 3318
+      },
+      "camera": {
+        "pos": [
+          -3094,
+          2100,
+          4449
+        ],
+        "target": [
+          -3494,
+          -240,
+          1849
+        ]
+      },
+      "wetCells": 75501,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_m2",
+      "name": "Tuile M2",
+      "short": "M2",
+      "color": "#f472b6",
+      "gridBounds": {
+        "i0": 300,
+        "i1": 600,
+        "j0": 600,
+        "j1": 900
+      },
+      "bounds": {
+        "xmin": -2243,
+        "xmax": 757,
+        "zmin": 318,
+        "zmax": 3318
+      },
+      "camera": {
+        "pos": [
+          -534,
+          2100,
+          4239
+        ],
+        "target": [
+          -934,
+          -240,
+          1639
+        ]
+      },
+      "wetCells": 75434,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_m3",
+      "name": "Tuile M3",
+      "short": "M3",
+      "color": "#facc15",
+      "gridBounds": {
+        "i0": 600,
+        "i1": 900,
+        "j0": 600,
+        "j1": 900
+      },
+      "bounds": {
+        "xmin": 757,
+        "xmax": 3757,
+        "zmin": 318,
+        "zmax": 3318
+      },
+      "camera": {
+        "pos": [
+          1517,
+          2100,
+          3294
+        ],
+        "target": [
+          1117,
+          -240,
+          694
+        ]
+      },
+      "wetCells": 6171,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_s1",
+      "name": "Tuile S1",
+      "short": "S1",
+      "color": "#4ade80",
+      "gridBounds": {
+        "i0": 0,
+        "i1": 300,
+        "j0": 900,
+        "j1": 1135
+      },
+      "bounds": {
+        "xmin": -5243,
+        "xmax": -2243,
+        "zmin": 3318,
+        "zmax": 5668
+      },
+      "camera": {
+        "pos": [
+          -2849,
+          2100,
+          6846
+        ],
+        "target": [
+          -3249,
+          -240,
+          4246
+        ]
+      },
+      "wetCells": 40322,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    },
+    {
+      "id": "tile_s2",
+      "name": "Tuile S2",
+      "short": "S2",
+      "color": "#f97316",
+      "gridBounds": {
+        "i0": 300,
+        "i1": 600,
+        "j0": 900,
+        "j1": 1135
+      },
+      "bounds": {
+        "xmin": -2243,
+        "xmax": 757,
+        "zmin": 3318,
+        "zmax": 5668
+      },
+      "camera": {
+        "pos": [
+          -1429,
+          2100,
+          6538
+        ],
+        "target": [
+          -1829,
+          -240,
+          3938
+        ]
+      },
+      "wetCells": 11685,
+      "z17": {
+        "status": "pending",
+        "count": 0
+      }
+    }
+  ]
+}

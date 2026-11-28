@@ -1,0 +1,1234 @@
+[
+ {
+  "id": "monument_aux_morts",
+  "label": "Monument aux morts (îlot de la mairie)",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.geneanet.org/cimetieres/view/2715328",
+  "geo": [
+   44.4842,
+   -1.0742
+  ],
+  "note": "Reproduit d'après les photos Geneanet (déposant dc86300). Cotes estimées sur photo ; position des listes de noms sur les faces supposée.",
+  "releve": true,
+  "fichier": "models/sanguinet/monument_aux_morts.glb",
+  "dimensions_m": [
+   4.6,
+   5.22,
+   4.6
+  ],
+  "y_min": -0.2,
+  "triangles": 3984,
+  "materiaux": [
+   "granite",
+   "ground",
+   "metal",
+   "text_1939",
+   "text_dedicace",
+   "text_noms_d",
+   "text_noms_g"
+  ],
+  "octets": 282076
+ },
+ {
+  "id": "gisant_poilu_eglise",
+  "label": "Monument 1914-1918 au gisant (église Saint-Sauveur)",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.saintpierredesgrandslacs.fr/index.php/paroisse/l-eglise-saint-sauveur",
+  "geo": null,
+  "note": "La source décrit un poilu grandeur nature couché sur un massif en forme d'autel.",
+  "fichier": "models/sanguinet/gisant_poilu_eglise.glb",
+  "dimensions_m": [
+   2.8,
+   1.58,
+   1.3
+  ],
+  "y_min": -0.1,
+  "triangles": 614,
+  "materiaux": [
+   "metal",
+   "misc",
+   "stone"
+  ],
+  "octets": 46904
+ },
+ {
+  "id": "borne_sentier_decouverte",
+  "label": "Borne du sentier de découverte (QR codes)",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/borne_sentier_decouverte.glb",
+  "dimensions_m": [
+   0.46,
+   2.05,
+   0.16
+  ],
+  "y_min": -0.3,
+  "triangles": 852,
+  "materiaux": [
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 53944
+ },
+ {
+  "id": "etal_marche_producteur",
+  "label": "Étal du marché (place du marché, samedi)",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/etal_marche_producteur.glb",
+  "dimensions_m": [
+   3.01,
+   2.57,
+   2.06
+  ],
+  "y_min": -0.05,
+  "triangles": 2718,
+  "materiaux": [
+   "metal",
+   "misc",
+   "woodh"
+  ],
+  "octets": 219124
+ },
+ {
+  "id": "etal_marche_nocturne",
+  "label": "Étal du marché nocturne artisanal",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/etal_marche_nocturne.glb",
+  "dimensions_m": [
+   3.0,
+   2.57,
+   2.06
+  ],
+  "y_min": -0.05,
+  "triangles": 982,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 77072
+ },
+ {
+  "id": "cabane_brande_giratoire",
+  "label": "Cabane en brande et mini plan d'eau (giratoire)",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/cabane_brande_giratoire.glb",
+  "dimensions_m": [
+   10.36,
+   2.21,
+   9.07
+  ],
+  "y_min": -0.01,
+  "triangles": 3430,
+  "materiaux": [
+   "glass",
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 223108
+ },
+ {
+  "id": "chateau_eau",
+  "label": "Château d'eau (rue du château d'eau)",
+  "categorie": "bourg",
+  "statut": "typique",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "La source cite la rue, pas l'ouvrage : forme et hauteur supposées.",
+  "fichier": "models/sanguinet/chateau_eau.glb",
+  "dimensions_m": [
+   11.7,
+   34.8,
+   11.7
+  ],
+  "y_min": -0.4,
+  "triangles": 940,
+  "materiaux": [
+   "glass",
+   "metal",
+   "plaster",
+   "stone",
+   "woodh"
+  ],
+  "octets": 69628
+ },
+ {
+  "id": "portail_cimetiere",
+  "label": "Portail et mur du cimetière",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "Le cimetière est cité sur le sentier ; portail et mur sont supposés.",
+  "fichier": "models/sanguinet/portail_cimetiere.glb",
+  "dimensions_m": [
+   14.1,
+   3.44,
+   0.75
+  ],
+  "y_min": -0.3,
+  "triangles": 968,
+  "materiaux": [
+   "metal",
+   "plaster",
+   "stone"
+  ],
+  "octets": 74308
+ },
+ {
+  "id": "poste_ancienne_mairie",
+  "label": "La Poste (ancienne mairie, école et télégraphe)",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/poste_ancienne_mairie.glb",
+  "dimensions_m": [
+   12.17,
+   9.87,
+   10.38
+  ],
+  "y_min": -0.35,
+  "triangles": 5904,
+  "materiaux": [
+   "glass",
+   "ground",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 361740
+ },
+ {
+  "id": "city_stade",
+  "label": "City-stade",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/city_stade.glb",
+  "dimensions_m": [
+   26.01,
+   4.25,
+   13.09
+  ],
+  "y_min": -0.2,
+  "triangles": 3312,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 214960
+ },
+ {
+  "id": "skatepark_quarter",
+  "label": "Skate-park : quarter avec plateforme",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/skatepark_quarter.glb",
+  "dimensions_m": [
+   6.6,
+   2.98,
+   5.4
+  ],
+  "y_min": -0.15,
+  "triangles": 440,
+  "materiaux": [
+   "metal",
+   "plaster",
+   "woodh"
+  ],
+  "octets": 32452
+ },
+ {
+  "id": "skatepark_funbox",
+  "label": "Skate-park : funbox et barre de slide",
+  "categorie": "bourg",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/skatepark_funbox.glb",
+  "dimensions_m": [
+   4.2,
+   1.34,
+   7.6
+  ],
+  "y_min": -0.15,
+  "triangles": 312,
+  "materiaux": [
+   "metal",
+   "paint",
+   "plaster"
+  ],
+  "octets": 25080
+ },
+ {
+  "id": "maison_basco_landaise_lillot_a",
+  "label": "Maison basco-landaise, entrée du chemin de Lillot (A)",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/maison_basco_landaise_lillot_a.glb",
+  "dimensions_m": [
+   11.6,
+   9.17,
+   10.75
+  ],
+  "y_min": -0.35,
+  "triangles": 2724,
+  "materiaux": [
+   "glass",
+   "ground",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 170916
+ },
+ {
+  "id": "maison_basco_landaise_lillot_b",
+  "label": "Maison basco-landaise, entrée du chemin de Lillot (B)",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/maison_basco_landaise_lillot_b.glb",
+  "dimensions_m": [
+   10.6,
+   9.07,
+   10.25
+  ],
+  "y_min": -0.35,
+  "triangles": 2676,
+  "materiaux": [
+   "glass",
+   "ground",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 168036
+ },
+ {
+  "id": "maison_maitre_1770",
+  "label": "Grande maison de maître de 1770",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "Chevrons apparents, consoles rouge basque et douze ouvertures en façade, d'après la source.",
+  "fichier": "models/sanguinet/maison_maitre_1770.glb",
+  "dimensions_m": [
+   15.86,
+   10.17,
+   10.93
+  ],
+  "y_min": -0.35,
+  "triangles": 6096,
+  "materiaux": [
+   "glass",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 372448
+ },
+ {
+  "id": "villa_ville_du_lac",
+  "label": "« La Ville du Lac » (demeure de style arcachonnais)",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/villa_ville_du_lac.glb",
+  "dimensions_m": [
+   12.2,
+   10.17,
+   11.29
+  ],
+  "y_min": -0.35,
+  "triangles": 4849,
+  "materiaux": [
+   "glass",
+   "ground",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 314956
+ },
+ {
+  "id": "ecuries_ville_du_lac",
+  "label": "Écuries de « La Ville du Lac »",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/ecuries_ville_du_lac.glb",
+  "dimensions_m": [
+   12.6,
+   5.55,
+   7.6
+  ],
+  "y_min": -0.35,
+  "triangles": 1780,
+  "materiaux": [
+   "ground",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 113444
+ },
+ {
+  "id": "villa_la_renardiere",
+  "label": "« La Renardière » (grande maison blanche art-déco basque, années 1940)",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "Attribuée par la source à l'architecte bordelais Duphil.",
+  "fichier": "models/sanguinet/villa_la_renardiere.glb",
+  "dimensions_m": [
+   14.2,
+   10.27,
+   12.0
+  ],
+  "y_min": -0.35,
+  "triangles": 4213,
+  "materiaux": [
+   "glass",
+   "ground",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 264908
+ },
+ {
+  "id": "poulailler_ancien",
+  "label": "Poulailler ancien (derrière la haie)",
+  "categorie": "maisons",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "Représenté en poulailler perché landais ; la source ne précise pas sa forme.",
+  "fichier": "models/sanguinet/poulailler_ancien.glb",
+  "dimensions_m": [
+   3.28,
+   3.85,
+   2.88
+  ],
+  "y_min": -0.3,
+  "triangles": 1340,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "roof",
+   "woodh"
+  ],
+  "octets": 93740
+ },
+ {
+  "id": "bergerie_espace_gemme",
+  "label": "Bergerie de l'Espace Gemme",
+  "categorie": "espace_gemme",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/bergerie_espace_gemme.glb",
+  "dimensions_m": [
+   15.2,
+   6.45,
+   10.41
+  ],
+  "y_min": -0.35,
+  "triangles": 4336,
+  "materiaux": [
+   "glass",
+   "paint",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 265052
+ },
+ {
+  "id": "maison_landaise_espace_gemme",
+  "label": "Maison landaise au bord du plan d'eau (Espace Gemme)",
+  "categorie": "espace_gemme",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/maison_landaise_espace_gemme.glb",
+  "dimensions_m": [
+   13.63,
+   7.27,
+   11.18
+  ],
+  "y_min": -0.35,
+  "triangles": 3100,
+  "materiaux": [
+   "glass",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 192476
+ },
+ {
+  "id": "chaudiere_cuivre_distillation",
+  "label": "Chaudière de cuivre à résine (distillation)",
+  "categorie": "espace_gemme",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/l-espace-gemme",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/chaudiere_cuivre_distillation.glb",
+  "dimensions_m": [
+   4.07,
+   3.25,
+   2.05
+  ],
+  "y_min": -0.3,
+  "triangles": 976,
+  "materiaux": [
+   "glass",
+   "metal",
+   "paint",
+   "stone",
+   "woodh"
+  ],
+  "octets": 78560
+ },
+ {
+  "id": "alambic_terebenthine",
+  "label": "Alambic à essence de térébenthine",
+  "categorie": "espace_gemme",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/l-espace-gemme",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/alambic_terebenthine.glb",
+  "dimensions_m": [
+   3.02,
+   4.05,
+   2.05
+  ],
+  "y_min": -0.3,
+  "triangles": 1502,
+  "materiaux": [
+   "metal",
+   "paint",
+   "stone"
+  ],
+  "octets": 100976
+ },
+ {
+  "id": "maison_conservatoire_lesgor",
+  "label": "Maison landaise du Conservatoire des Landes de Gascogne",
+  "categorie": "conservatoire",
+  "statut": "attesté",
+  "source": "https://www.cirkwi.com/fr/point-interet/2808569-conservatoire-des-landes-de-gascogne",
+  "geo": [
+   44.46928,
+   -1.06926
+  ],
+  "note": "La source illustre ce lieu par les « Maisons Lesgor ».",
+  "fichier": "models/sanguinet/maison_conservatoire_lesgor.glb",
+  "dimensions_m": [
+   11.1,
+   6.77,
+   8.2
+  ],
+  "y_min": -0.35,
+  "triangles": 2332,
+  "materiaux": [
+   "glass",
+   "metal",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 146424
+ },
+ {
+  "id": "grange_conservatoire",
+  "label": "Grange du quartier landais (Conservatoire)",
+  "categorie": "conservatoire",
+  "statut": "attesté",
+  "source": "https://www.tourismelandes.com/?p=139594",
+  "geo": [
+   44.46928,
+   -1.06926
+  ],
+  "note": "",
+  "fichier": "models/sanguinet/grange_conservatoire.glb",
+  "dimensions_m": [
+   9.6,
+   6.05,
+   8.58
+  ],
+  "y_min": -0.35,
+  "triangles": 3892,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "roof",
+   "woodh"
+  ],
+  "octets": 242996
+ },
+ {
+  "id": "four_a_pain_conservatoire",
+  "label": "Four à pain",
+  "categorie": "conservatoire",
+  "statut": "attesté",
+  "source": "https://www.cirkwi.com/fr/point-interet/2808569-conservatoire-des-landes-de-gascogne",
+  "geo": [
+   44.46928,
+   -1.06926
+  ],
+  "note": "",
+  "fichier": "models/sanguinet/four_a_pain_conservatoire.glb",
+  "dimensions_m": [
+   4.4,
+   4.4,
+   4.97
+  ],
+  "y_min": -0.35,
+  "triangles": 1164,
+  "materiaux": [
+   "paint",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 84552
+ },
+ {
+  "id": "cabane_ostreicole_conservatoire",
+  "label": "Cabane ostréicole",
+  "categorie": "conservatoire",
+  "statut": "attesté",
+  "source": "https://www.cirkwi.com/fr/point-interet/2808569-conservatoire-des-landes-de-gascogne",
+  "geo": [
+   44.46928,
+   -1.06926
+  ],
+  "note": "",
+  "fichier": "models/sanguinet/cabane_ostreicole_conservatoire.glb",
+  "dimensions_m": [
+   5.2,
+   4.0,
+   5.44
+  ],
+  "y_min": -0.35,
+  "triangles": 2200,
+  "materiaux": [
+   "glass",
+   "metal",
+   "misc",
+   "paint",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 153520
+ },
+ {
+  "id": "pin_gemme",
+  "label": "Pin maritime gemmé (care et pot)",
+  "categorie": "conservatoire",
+  "statut": "attesté",
+  "source": "https://www.tourismelandes.com/?p=134442",
+  "geo": [
+   44.46928,
+   -1.06926
+  ],
+  "note": "",
+  "fichier": "models/sanguinet/pin_gemme.glb",
+  "dimensions_m": [
+   5.16,
+   12.33,
+   4.82
+  ],
+  "y_min": -0.21,
+  "triangles": 3478,
+  "materiaux": [
+   "metal",
+   "misc",
+   "woodh"
+  ],
+  "octets": 246848
+ },
+ {
+  "id": "pot_resine_palette",
+  "label": "Pots à résine en terre cuite",
+  "categorie": "conservatoire",
+  "statut": "typique",
+  "source": "https://www.tourismelandes.com/?p=139594",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/pot_resine_palette.glb",
+  "dimensions_m": [
+   1.63,
+   0.45,
+   0.8
+  ],
+  "y_min": -0.02,
+  "triangles": 1356,
+  "materiaux": [
+   "metal",
+   "misc",
+   "woodh"
+  ],
+  "octets": 94564
+ },
+ {
+  "id": "ratelier_outils_gemmeur",
+  "label": "Râtelier d'outils de gemmeur",
+  "categorie": "conservatoire",
+  "statut": "typique",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/l-espace-gemme",
+  "geo": null,
+  "note": "La source cite des outils de gemmeur sans les décrire.",
+  "fichier": "models/sanguinet/ratelier_outils_gemmeur.glb",
+  "dimensions_m": [
+   2.83,
+   2.18,
+   0.88
+  ],
+  "y_min": -0.2,
+  "triangles": 356,
+  "materiaux": [
+   "metal",
+   "woodh"
+  ],
+  "octets": 25640
+ },
+ {
+  "id": "barriques_resine",
+  "label": "Barriques de résine",
+  "categorie": "conservatoire",
+  "statut": "typique",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/l-espace-gemme",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/barriques_resine.glb",
+  "dimensions_m": [
+   2.77,
+   0.93,
+   1.53
+  ],
+  "y_min": -0.02,
+  "triangles": 1168,
+  "materiaux": [
+   "metal",
+   "woodh"
+  ],
+  "octets": 78040
+ },
+ {
+  "id": "tonne_chasse_bois",
+  "label": "Tonne de chasse en bois",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/la-chasse-a-la-tonne",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/tonne_chasse_bois.glb",
+  "dimensions_m": [
+   5.7,
+   2.9,
+   4.86
+  ],
+  "y_min": -0.5,
+  "triangles": 1884,
+  "materiaux": [
+   "metal",
+   "paint",
+   "stone",
+   "woodh"
+  ],
+  "octets": 118048
+ },
+ {
+  "id": "tonne_chasse_camouflee",
+  "label": "Tonne de chasse camouflée",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/la-chasse-a-la-tonne",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/tonne_chasse_camouflee.glb",
+  "dimensions_m": [
+   6.65,
+   2.75,
+   5.11
+  ],
+  "y_min": -0.35,
+  "triangles": 6264,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "stone",
+   "woodh"
+  ],
+  "octets": 429548
+ },
+ {
+  "id": "tonneau_affut_ancien",
+  "label": "Ancien tonneau d'affût",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.biscagrandslacs.com/activites/a-pied-a-velo-a-cheval/sentier-de-decouverte-le-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/tonneau_affut_ancien.glb",
+  "dimensions_m": [
+   2.41,
+   2.07,
+   2.98
+  ],
+  "y_min": -0.3,
+  "triangles": 2136,
+  "materiaux": [
+   "metal",
+   "misc",
+   "woodh"
+  ],
+  "octets": 131592
+ },
+ {
+  "id": "appelants_canards",
+  "label": "Appelants sur le plan d'eau",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/la-chasse-a-la-tonne",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/appelants_canards.glb",
+  "dimensions_m": [
+   5.37,
+   0.9,
+   2.46
+  ],
+  "y_min": -0.5,
+  "triangles": 1474,
+  "materiaux": [
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 120752
+ },
+ {
+  "id": "nasse_anguilles_piquets",
+  "label": "Nasse à anguilles : piquets et fagots de brande (50 m)",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/la-peche-a-la-nasse",
+  "geo": null,
+  "note": "Longueur de 50 m (deux filets) et construction décrites par la source.",
+  "fichier": "models/sanguinet/nasse_anguilles_piquets.glb",
+  "dimensions_m": [
+   50.31,
+   1.46,
+   1.03
+  ],
+  "y_min": -0.71,
+  "triangles": 6228,
+  "materiaux": [
+   "woodh"
+  ],
+  "octets": 410612
+ },
+ {
+  "id": "filet_nasse_anguilles",
+  "label": "Filets de nasse (cylindres de 3 m) sur chevalets",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/la-peche-a-la-nasse",
+  "geo": null,
+  "note": "Cylindres de 25 à 30 cm de diamètre sur 3 m, d'après la source.",
+  "fichier": "models/sanguinet/filet_nasse_anguilles.glb",
+  "dimensions_m": [
+   3.41,
+   1.35,
+   1.3
+  ],
+  "y_min": -0.2,
+  "triangles": 7092,
+  "materiaux": [
+   "woodh"
+  ],
+  "octets": 426740
+ },
+ {
+  "id": "ponton_roseliere",
+  "label": "Petit ponton en bois en lisière de roselière",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/ponton_roseliere.glb",
+  "dimensions_m": [
+   6.48,
+   3.13,
+   8.39
+  ],
+  "y_min": -1.2,
+  "triangles": 4736,
+  "materiaux": [
+   "misc",
+   "woodh"
+  ],
+  "octets": 290036
+ },
+ {
+  "id": "poste_peche_handipeche",
+  "label": "Poste de pêche aménagé « Handipêche »",
+  "categorie": "lac_chasse_peche",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "La source nomme ces postes sans les décrire.",
+  "fichier": "models/sanguinet/poste_peche_handipeche.glb",
+  "dimensions_m": [
+   5.61,
+   3.2,
+   10.6
+  ],
+  "y_min": -1.2,
+  "triangles": 1768,
+  "materiaux": [
+   "metal",
+   "paint",
+   "woodh"
+  ],
+  "octets": 121584
+ },
+ {
+  "id": "passerelle_gourgue",
+  "label": "Passerelle en bois sur la Gourgue",
+  "categorie": "gourgue",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/passerelle_gourgue.glb",
+  "dimensions_m": [
+   2.06,
+   3.29,
+   12.11
+  ],
+  "y_min": -1.2,
+  "triangles": 1576,
+  "materiaux": [
+   "woodh"
+  ],
+  "octets": 98836
+ },
+ {
+  "id": "fontaine_sainte_rose",
+  "label": "Source sainte (hount sant) Sainte-Rose",
+  "categorie": "gourgue",
+  "statut": "attesté",
+  "source": "https://explorissima.com/sanguinet/",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/fontaine_sainte_rose.glb",
+  "dimensions_m": [
+   4.65,
+   2.95,
+   4.08
+  ],
+  "y_min": -0.3,
+  "triangles": 2356,
+  "materiaux": [
+   "glass",
+   "misc",
+   "paint",
+   "plaster",
+   "roof",
+   "stone",
+   "woodh"
+  ],
+  "octets": 156988
+ },
+ {
+  "id": "fontaine_saint_basile",
+  "label": "Source sainte (hount sant) Saint-Basile, chemin de la Mole",
+  "categorie": "gourgue",
+  "statut": "attesté",
+  "source": "https://ville-data.com/que-faire/visite-culturelle/Fontaine-de-Sainte-Basile/Sanguinet/40-10700-40287",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/fontaine_saint_basile.glb",
+  "dimensions_m": [
+   4.71,
+   2.35,
+   4.28
+  ],
+  "y_min": -0.3,
+  "triangles": 1586,
+  "materiaux": [
+   "glass",
+   "misc",
+   "stone",
+   "woodh"
+  ],
+  "octets": 99408
+ },
+ {
+  "id": "fontaine_troisieme_source",
+  "label": "Troisième source sainte (anonyme)",
+  "categorie": "gourgue",
+  "statut": "attesté",
+  "source": "https://explorissima.com/sanguinet/",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/fontaine_troisieme_source.glb",
+  "dimensions_m": [
+   4.64,
+   1.85,
+   4.29
+  ],
+  "y_min": -0.3,
+  "triangles": 2182,
+  "materiaux": [
+   "glass",
+   "misc",
+   "stone",
+   "woodh"
+  ],
+  "octets": 152124
+ },
+ {
+  "id": "panneau_sentier_gourgue",
+  "label": "Panneau du sentier de la Gourgue",
+  "categorie": "gourgue",
+  "statut": "typique",
+  "source": "https://www.petitfute.com/v2293-sanguinet-40460/c1173-visites-points-d-interet/c976-archeologie-artisanat-science-et-technique/152199-sentier-de-la-gourgue.html",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/panneau_sentier_gourgue.glb",
+  "dimensions_m": [
+   2.3,
+   2.87,
+   0.76
+  ],
+  "y_min": -0.3,
+  "triangles": 828,
+  "materiaux": [
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 53388
+ },
+ {
+  "id": "aire_jeux_toboggan",
+  "label": "Aire de jeux : tour et toboggan",
+  "categorie": "plages_loisirs",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/aire_jeux_toboggan.glb",
+  "dimensions_m": [
+   7.32,
+   3.95,
+   7.3
+  ],
+  "y_min": -0.2,
+  "triangles": 1222,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 85092
+ },
+ {
+  "id": "aire_jeux_balancoire",
+  "label": "Aire de jeux : balançoires",
+  "categorie": "plages_loisirs",
+  "statut": "typique",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/aire_jeux_balancoire.glb",
+  "dimensions_m": [
+   5.98,
+   2.66,
+   6.0
+  ],
+  "y_min": -0.13,
+  "triangles": 314,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 26252
+ },
+ {
+  "id": "agres_parcours_sante",
+  "label": "Agrès du parcours de santé (avenue du stade)",
+  "categorie": "plages_loisirs",
+  "statut": "attesté",
+  "source": "https://www.ville-sanguinet.fr/se-divertir/tourisme/sentier-de-decouverte-le-village/presentation-du-sentier-de-decouverte-du-village",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/agres_parcours_sante.glb",
+  "dimensions_m": [
+   7.4,
+   2.67,
+   3.0
+  ],
+  "y_min": -0.3,
+  "triangles": 748,
+  "materiaux": [
+   "metal",
+   "misc",
+   "paint",
+   "woodh"
+  ],
+  "octets": 57008
+ },
+ {
+  "id": "pedalo",
+  "label": "Pédalo (loisirs sur le lac)",
+  "categorie": "plages_loisirs",
+  "statut": "attesté",
+  "source": "https://www.tourismelandes.com/?p=501218",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/pedalo.glb",
+  "dimensions_m": [
+   1.79,
+   1.05,
+   2.92
+  ],
+  "y_min": -0.14,
+  "triangles": 986,
+  "materiaux": [
+   "metal",
+   "misc"
+  ],
+  "octets": 65336
+ },
+ {
+  "id": "pirogue_hawaienne",
+  "label": "Pirogue hawaïenne à balancier (va'a)",
+  "categorie": "plages_loisirs",
+  "statut": "attesté",
+  "source": "https://www.tourismelandes.com/?p=501218",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/pirogue_hawaienne.glb",
+  "dimensions_m": [
+   2.04,
+   0.68,
+   9.01
+  ],
+  "y_min": -0.15,
+  "triangles": 1364,
+  "materiaux": [
+   "misc",
+   "woodh"
+  ],
+  "octets": 85300
+ },
+ {
+  "id": "rack_paddles_kayaks",
+  "label": "Râtelier de paddles et canoës-kayaks",
+  "categorie": "plages_loisirs",
+  "statut": "attesté",
+  "source": "https://www.tourismelandes.com/?p=501218",
+  "geo": null,
+  "note": "",
+  "fichier": "models/sanguinet/rack_paddles_kayaks.glb",
+  "dimensions_m": [
+   4.33,
+   2.95,
+   1.25
+  ],
+  "y_min": -0.2,
+  "triangles": 1024,
+  "materiaux": [
+   "misc",
+   "woodh"
+  ],
+  "octets": 66316
+ }
+]

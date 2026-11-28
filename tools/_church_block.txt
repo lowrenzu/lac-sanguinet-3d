@@ -1,0 +1,173 @@
+PLASTER = ['#d9c9a3', '#d3c19a', '#ddcfaa']
+DARK_STONE = ['#a39580', '#9a8c76', '#ab9d86', '#928570']
+CLASS_OF.update({c: 'plaster' for c in PLASTER})
+EAVE, RIDGE = 9.2, 11.1          # nef : égout et faîte (pente ~23°)
+AISLE_EAVE, AISLE_UP = 5.6, 7.2  # bas-côtés : égout et raccord au mur de la nef
+X_W, X_E = -16.0, 10.2           # extrémités ouest (plan de la façade) et est de la nef
+
+
+def plaster(j=0.03):
+    return hx(PLASTER[int(RNG.integers(len(PLASTER)))], j)
+
+
+def dstone(j=0.05):
+    return hx(DARK_STONE[int(RNG.integers(len(DARK_STONE)))], j)
+
+
+def rose(face, uc, yc, r):
+    """rosace : double anneau de pierre sculptée, huit lobes vitrés, remplage."""
+    for rr, hw, d, m in ((r + 0.22, 0.2, 0.08, 16), (r + 0.62, 0.07, 0.05, 28)):
+        for i in range(m):
+            th = 2 * math.pi * (i + 0.5) / m
+            c = P(face, uc + rr * math.cos(th), yc + rr * math.sin(th), d)
+            radial = P(face, math.cos(th), math.sin(th), 0) - P(face, 0, 0, 0)
+            B.obox(c, radial, np.cross(N(face), radial), N(face), hw, 2 * math.pi * rr / m * 0.56, d, hx(TRIM, 0.03))
+    disc(face, uc, yc, r, hx('#26324a', 0.05), 0.04)
+    for i in range(8):
+        th = 2 * math.pi * i / 8
+        disc(face, uc + 0.6 * r * math.cos(th), yc + 0.6 * r * math.sin(th), 0.27 * r, hx(GLASS, 0.06), 0.07, n=10)
+    for i in range(8):
+        th = math.pi * i / 8
+        radial = P(face, math.cos(th), math.sin(th), 0) - P(face, 0, 0, 0)
+        B.obox(P(face, uc, yc, 0.09), radial, np.cross(N(face), radial), N(face), r, 0.04, 0.04, hx(TRIM, 0.03))
+    disc(face, uc, yc, 0.22 * r, hx(TRIM, 0.03), 0.1)
+
+
+def louver_arch(face, uc, y0, y1, w, dark='#2d2824'):
+    r = w / 2
+    flat(face, uc - r, uc + r, y0, y1 - r, hx(dark), 0.05)
+    half_disc(face, uc, y1 - r, r, hx(dark), 0.05)
+    for k in range(int((y1 - r - y0) / 0.28)):
+        flat(face, uc - r + 0.04, uc + r - 0.04, y0 + 0.1 + k * 0.28, y0 + 0.2 + k * 0.28, hx('#4b4540'), 0.08)
+    arch_ring(face, uc, y1 - r, r, r + 0.16, 0.2, hx(TRIM, 0.03), n=9)
+
+
+def build_facade():
+    """pignon de façade (pierre sombre), portail roman, rosace, puis clocher en retrait avec flèche de pierre."""
+    west = ('x', -1, X_W)
+    wall(X_W + 0.45, SK, EAVE, 0.0, 0.9, 8.4, dstone())
+    for xg, sg in ((X_W, -1), (X_W + 0.9, 1)):
+        B.tri((xg, EAVE, -4.2), (xg, EAVE, 4.2), (xg, RIDGE, 0), dstone(0.03), facing=(sg, 0, 0))
+    for sz in (-1, 1):
+        a = np.array([X_W, EAVE, sz * 4.2])
+        b = np.array([X_W, RIDGE, 0.0])
+        B.quad(a, b, b + np.array([0.9, 0, 0]), a + np.array([0.9, 0, 0]), dstone(0.03), facing=(0, 1, sz * 0.5))
+        d = b - a
+        L = np.linalg.norm(d)
+        ay = d / L
+        ax = np.array([1.0, 0, 0])
+        az = np.cross(ax, ay)
+        B.obox((a + b) / 2 + np.array([0.45, 0.1, 0]), ax, ay, az, 0.6, L / 2, 0.07, hx(TRIM, 0.03))
+        for k in range(8):                                            # frise en escalier le long du rampant
+            pnt = a + d * ((k + 0.5) / 8)
+            B.box((X_W - 0.04, pnt[1] - 0.28 - (k % 2) * 0.12, pnt[2] - sz * 0.18), (0.14, 0.2, 0.34), hx(TRIM, 0.03))
+    for sz in (-1, 1):                                                # contreforts d'angle du pignon
+        wall(X_W - 0.2, SK, 9.6, sz * 4.5, 0.9, 0.9, dstone())
+        B.box((X_W - 0.2, 9.75, sz * 4.5), (1.0, 0.3, 1.0), hx(TRIM, 0.03))
+    # portail roman : quatre voussures, colonnettes, vantaux de chêne
+    flat(west, -1.05, 1.05, 0.0, 2.7, hx(OAK), 0.03)
+    half_disc(west, 0.0, 2.7, 1.05, hx('#3b2a1f'), 0.03)
+    for zz in (-0.52, 0.52):
+        flat(west, zz - 0.02, zz + 0.02, 0.0, 2.8, hx('#2a1d14'), 0.06)
+    for r_in, r_out, d in ((1.05, 1.3, 0.22), (1.3, 1.55, 0.3), (1.55, 1.8, 0.38), (1.8, 2.05, 0.46)):
+        arch_ring(west, 0.0, 2.7, r_in, r_out, d, hx(TRIM, 0.03), n=15)
+    for k, zr in enumerate((1.18, 1.43, 1.68, 1.93)):
+        for sg in (-1, 1):
+            ycyl(0.09, 2.7, 0.0, hx(TRIM, 0.03), sections=8, x=X_W - 0.12 - k * 0.04, z=sg * zr)
+            B.box((X_W - 0.12 - k * 0.04, 2.76, sg * zr), (0.24, 0.12, 0.24), hx(TRIM, 0.03))
+    B.box((X_W - 0.2, 0.06, 0), (0.6, 0.12, 4.4), hx(TRIM, 0.03))
+    B.box((X_W - 0.05, 5.0, 0), (0.18, 0.2, 5.6), hx(TRIM, 0.03))     # cordon sous la rosace
+    rose(west, 0.0, 7.55, 0.95)
+    # clocher : massif en pierre, en retrait du pignon
+    cx = -12.8
+    wall(cx, 8.0, 19.5, 0.0, 5.4, 5.4, dstone())
+    for yb in (15.4, 19.5):
+        B.box((cx, yb, 0), (5.75, 0.34, 5.75), hx(TRIM, 0.03))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            B.box((cx + sx * 2.62, 13.5, sz * 2.62), (0.34, 11.0, 0.34), hx(TRIM, 0.03))
+    tfaces = [('x', -1, cx - 2.7, 0.0), ('x', 1, cx + 2.7, 0.0), ('z', 1, 2.7, cx), ('z', -1, -2.7, cx)]
+    for ax_, sg, pos, base_u in tfaces:
+        face = (ax_, sg, pos)
+        louver_arch(face, base_u, 11.3, 13.6, 0.95)
+        for du in (-0.78, 0.78):
+            louver_arch(face, base_u + du, 15.9, 18.7, 0.85)
+        for k in range(12):                                           # corbeaux sous la corniche
+            B.box(P(face, base_u - 2.45 + k * 0.45, 19.25, 0.1), (0.2, 0.3, 0.2), hx(TRIM, 0.03))
+    for ax_, sg, pos, base_u in (tfaces[0], tfaces[2], tfaces[3]):    # horloge (ouest, nord, sud)
+        face = (ax_, sg, pos)
+        disc(face, base_u, 14.5, 0.66, hx('#f1efe6'), 0.05)
+        for i in range(12):
+            th = 2 * math.pi * i / 12
+            B.box(P(face, base_u + 0.54 * math.cos(th), 14.5 + 0.54 * math.sin(th), 0.08), (0.05, 0.05, 0.05), hx('#1c1c1c'))
+        B.box(P(face, base_u, 14.68, 0.08), (0.03, 0.36, 0.03), hx('#1c1c1c'))
+        B.box(P(face, base_u + 0.15, 14.5, 0.08), (0.3, 0.03, 0.03), hx('#1c1c1c'))
+    # quatre petits pignons au pied de la flèche, au milieu de chaque face
+    for ax_, sg, pos, base_u in tfaces:
+        px, pz = (pos - sg * 0.55, base_u) if ax_ == 'x' else (base_u, pos - sg * 0.55)
+        B.box((px, 20.55, pz), (1.2 if ax_ == 'z' else 1.1, 2.1, 1.1 if ax_ == 'z' else 1.2), dstone(0.04))
+        ycone(0.95, 1.7, 21.6, hx('#8e8168', 0.04), sections=4, x=px, z=pz, rot=math.pi / 4)
+    # flèche octogonale de pierre, bandeaux, croix et coq
+    ycone(2.15, 6.9, 19.5, hx('#8f8470', 0.03), sections=8, x=cx, z=0.0, rot=math.pi / 8)
+    for yy, rr in ((21.3, 1.75), (23.0, 1.2), (24.6, 0.72)):
+        ycyl(rr + 0.1, 0.14, yy, hx(TRIM, 0.03), sections=8, x=cx, z=0.0, rot=math.pi / 8)
+    B.box((cx, 27.1, 0), (0.09, 1.9, 0.09), hx(IRON))
+    B.box((cx, 27.6, 0), (0.8, 0.09, 0.09), hx(IRON))
+    B.box((cx + 0.28, 28.2, 0), (0.42, 0.3, 0.06), hx('#c9a43a'))
+
+
+def build_nave():
+    L = X_E - X_W
+    xc = (X_E + X_W) / 2
+    wall(xc, SK, EAVE, 0.0, L, 8.4, plaster())
+    B.box((xc, EAVE + 0.05, 0), (L + 0.2, 0.22, 8.64), hx(TRIM, 0.03))
+    xs0, xs1 = X_W - 0.1, X_E + 0.2
+    for s_ in (-1, 1):
+        tile_roof((xs0, EAVE, s_ * 4.5), (xs1, EAVE, s_ * 4.5), (xs0, RIDGE, 0), (xs1, RIDGE, 0))
+    ridge_cap((xs0, RIDGE, 0), (xs1, RIDGE, 0))
+    B.tri((X_E - 0.02, EAVE, -4.2), (X_E - 0.02, EAVE, 4.2), (X_E - 0.02, RIDGE, 0), plaster(0.03), facing=(1, 0, 0))
+    for s_ in (-1, 1):
+        for k in range(36):
+            B.box((X_W + 0.6 + k * 0.7, EAVE - 0.18, s_ * 4.28), (0.14, 0.2, 0.2), hx(TRIM, 0.03))
+        face = ('z', s_, s_ * 4.2)
+        for k in range(4):
+            round_window(face, -11.05 + k * 4.7, 7.35, 0.85, 1.65, 0.1)
+        B.box((xc, 7.2, s_ * 4.25), (L, 0.16, 0.16), hx(TRIM, 0.03))
+
+
+def build_aisles():
+    L = X_E - X_W
+    xc = (X_E + X_W) / 2
+    for s_ in (-1, 1):
+        wall(xc, SK, AISLE_EAVE, s_ * 6.35, L, 4.3, plaster())
+        tile_roof((X_W - 0.1, AISLE_EAVE, s_ * 8.75), (X_E + 0.2, AISLE_EAVE, s_ * 8.75),
+                  (X_W - 0.1, AISLE_UP, s_ * 4.2), (X_E + 0.2, AISLE_UP, s_ * 4.2))
+        face = ('z', s_, s_ * 8.5)
+        for k in range(6):
+            bx = -13.4 + k * 4.7
+            wall(bx, SK, 5.3, s_ * 8.65, 0.75, 0.8, dstone())
+            B.box((bx, 5.4, s_ * 8.65), (0.8, 0.28, 0.92), hx(TRIM, 0.03))
+            if k < 5 and bx + 2.35 < 4.6:
+                round_window(face, bx + 2.35, 1.9, 1.0, 2.5, 0.12)
+        B.box((xc, AISLE_EAVE + 0.05, s_ * 8.5), (L + 0.2, 0.2, 0.3), hx(TRIM, 0.03))
+        for k in range(36):
+            B.box((X_W + 0.6 + k * 0.7, AISLE_EAVE - 0.16, s_ * 8.58), (0.14, 0.18, 0.18), hx(TRIM, 0.03))
+        round_window(('x', -1, X_W), s_ * 6.35, 1.9, 1.0, 2.5, 0.12)
+
+
+def build_transept():
+    cxt = 7.2
+    wall(cxt, SK, 8.4, 0.0, 4.2, 18.2, plaster())
+    for s_ in (-1, 1):
+        tile_roof((cxt + s_ * 2.4, 8.4, -9.35), (cxt + s_ * 2.4, 8.4, 9.35), (cxt, 10.4, -9.35), (cxt, 10.4, 9.35), rows=5)
+    ridge_cap((cxt, 10.4, -9.35), (cxt, 10.4, 9.35))
+    for sz in (-1, 1):
+        zg = sz * 9.1
+        B.tri((cxt - 2.1, 8.4, zg), (cxt + 2.1, 8.4, zg), (cxt, 10.2, zg), plaster(0.03), facing=(0, 0, sz))
+        rose(('z', sz, zg), cxt, 6.4, 0.8)
+        for sx in (-1, 1):
+            wall(cxt + sx * 2.05, SK, 8.8, zg + sz * 0.2, 0.7, 0.7, dstone())
+            B.box((cxt + sx * 2.05, 8.95, zg + sz * 0.2), (0.78, 0.26, 0.78), hx(TRIM, 0.03))
+        round_window(('z', sz, zg), cxt, 1.8, 1.0, 2.4, 0.12)
+
+

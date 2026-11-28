@@ -1,0 +1,43 @@
+node_modules/
+dist/
+site_release/
+dist_release_*/
+dist_prod/
+dist_single/
+.vite_cache/
+.netlify/
+.claude/
+tools/ortho_tiles/
+__pycache__/
+*.pyc
+.venv*/
+tools/.venv*/
+.DS_Store
+Thumbs.db
+
+# Secrets : ne jamais publier une clé d'API (VITE_* est visible par tous dans le site construit)
+.env
+.env.*
+!.env.example
+
+# Archives et fichiers générés (régénérables : npm run build, npm run standalone)
+*.zip
+*.zip.tmp
+*.zip.new
+*.tmp.*
+sed*
+src/sed*
+LAC_Sanguinet_autonome.html
+
+# Gros dossiers de travail hors du site (Unreal, photos brutes, captures, livrables générés)
+unreal/
+unreal_export/
+unreal_mcp_build/
+Photosdulac/
+captures/
+Claude outputs/
+
+# Images sources des orthophotos : le site utilise les .webp (regénérables avec tools/ortho_*.py)
+public/data/ortho*.jpg
+
+.vercel

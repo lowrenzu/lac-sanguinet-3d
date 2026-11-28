@@ -1,0 +1,471 @@
+/* ============================================================================
+   Modern Spatial Glass UI — Lac de Cazaux-Sanguinet 3D (index.html)
+   Design moderne, épuré, dynamique et centré sur le lac (80%+ de viewport libre)
+   ============================================================================ */
+
+:root {
+  --ui-bg: rgba(8, 15, 26, 0.72);
+  --ui-bg-strong: rgba(9, 17, 30, 0.86);
+  --ui-surface: rgba(255, 255, 255, 0.055);
+  --ui-surface-hover: rgba(255, 255, 255, 0.105);
+  --ui-border: rgba(255, 255, 255, 0.11);
+  --ui-border-strong: rgba(255, 255, 255, 0.18);
+  --ui-accent: #38bdf8;
+  --ui-accent-rgb: 56, 189, 248;
+  --ui-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-shadow: 0 20px 52px rgba(0, 0, 0, 0.48), 0 4px 16px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Couleur d'accentuation dynamique selon le profil / sous-mode actif */
+body[data-profile="touriste"] { --ui-accent: #38bdf8; --ui-accent-rgb: 56, 189, 248; }
+body[data-profile="habitants"] { --ui-accent: #34d399; --ui-accent-rgb: 52, 211, 153; }
+body[data-profile="specialistes"][data-spec-sub="peche"] { --ui-accent: #10b981; --ui-accent-rgb: 16, 185, 129; }
+body[data-profile="specialistes"][data-spec-sub="cress"] { --ui-accent: #f59e0b; --ui-accent-rgb: 245, 158, 11; }
+body[data-profile="projet"] { --ui-accent: #a855f7; --ui-accent-rgb: 168, 85, 247; }
+
+/* Restauration d'une vraie hiérarchie typographique Inter Variable (annule le 300 uniforme de uiRefresh.css) */
+html body {
+  font-weight: 400 !important;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+}
+html body * {
+  font-weight: inherit !important;
+}
+html body :is(h1, h2, h3, strong, b, .brand-title, .lp-choice-title, .wx-val, .spec-tab-btn, .sp-cta-musee, #load-enter) {
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+}
+html body :is(button, .pill, .chip, .vbtn, .era-btn, .sp-pill, .sp-link, .cress-tab, .lp-welcome-kicker, .wx-badge, .sp-sec-title, .poi-txt) {
+  font-weight: 600 !important;
+}
+html body :is(.sval, #ngfv, #sonar-depth, #probe-val, #read) {
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes uiFloatIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ============================================================================
+   1. ÉCRAN D'ACCUEIL MODERNE (#load) — 4 cartes épurées, zéro liste technique
+   ============================================================================ */
+html body #load {
+  background: radial-gradient(circle at 50% 24%, #0d2137 0%, #050c16 68%, #03070e 100%) !important;
+}
+html body #load .load-stage-head {
+  top: 10.5% !important;
+}
+html body #load .it-kicker {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 12px; border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12) !important;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  color: #bae6fd; font-size: 11px; letter-spacing: 0.10em; text-transform: uppercase;
+}
+html body #load .it-name {
+  font-size: clamp(28px, 4.2vw, 44px) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  background: linear-gradient(180deg, #ffffff 15%, #cbd5e1 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  margin-top: 8px;
+}
+html body #load .it-sub {
+  font-size: 13.5px !important;
+  color: rgba(203, 219, 236, 0.80) !important;
+  margin-top: 4px;
+}
+html body #load #load-box {
+  width: min(820px, calc(100vw - 24px)) !important;
+  padding: 20px 22px 16px !important;
+  border-radius: 22px !important;
+  background: rgba(8, 16, 28, 0.78) !important;
+  backdrop-filter: blur(28px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+html body #load .load-stages {
+  display: none !important;
+}
+html body #load .lp-welcome-grid {
+  gap: 11px !important;
+  margin-bottom: 14px !important;
+}
+html body #load .lp-choice {
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  transition: transform 0.22s var(--ui-spring), border-color 0.18s ease, background 0.18s ease, box-shadow 0.22s var(--ui-spring) !important;
+}
+html body #load .lp-choice:hover {
+  transform: translateY(-3px) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035)) !important;
+  border-color: var(--p-accent, #38bdf8) !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.40), 0 0 0 1px color-mix(in srgb, var(--p-accent, #38bdf8) 40%, transparent) !important;
+}
+html body #load .lp-choice.selected {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--p-accent, #38bdf8) 16%, rgba(14, 24, 38, 0.90)), rgba(10, 20, 34, 0.92)) !important;
+  border-color: var(--p-accent, #38bdf8) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--p-accent, #38bdf8) !important;
+}
+html body #load .lp-choice-ico {
+  width: 34px !important; height: 34px !important; border-radius: 10px !important;
+  font-size: 17px !important;
+  background: color-mix(in srgb, var(--p-accent, #38bdf8) 16%, rgba(255, 255, 255, 0.05)) !important;
+  border: 1px solid color-mix(in srgb, var(--p-accent, #38bdf8) 34%, transparent) !important;
+}
+html body #load .lp-choice-title { font-size: 13.5px !important; }
+html body #load .lp-choice-desc { font-size: 11.6px !important; color: rgba(203, 219, 236, 0.82) !important; }
+html body #load #load-status-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; color: rgba(203, 219, 236, 0.78); margin-bottom: 6px;
+}
+html body #load #load-master-bar {
+  height: 4px !important; border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.10) !important; overflow: hidden; margin-bottom: 12px;
+}
+html body #load #load-master-fill {
+  background: linear-gradient(90deg, #38bdf8, #34d399, #fbbf24) !important;
+  border-radius: 999px;
+}
+html body #load #load-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+html body #load #load-enter {
+  padding: 10px 22px !important; border-radius: 999px !important; font-size: 13px !important;
+  background: linear-gradient(135deg, #0284c7, #0ea5e9) !important;
+  border: 1px solid rgba(186, 230, 253, 0.55) !important; color: #fff !important;
+  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.36) !important;
+  transition: transform 0.18s var(--ui-spring), filter 0.16s ease !important;
+}
+html body #load #load-enter:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.02) !important; filter: brightness(1.08);
+}
+html body #load #load-enter:disabled { opacity: 0.45 !important; }
+html body #load #load-details {
+  margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 7px;
+  font-size: 11px; color: rgba(186, 214, 240, 0.65);
+}
+
+/* ============================================================================
+   2. PANNEAU GAUCHE (#ui) — Pastille compacte « ⚙ Réglages » par défaut !
+   ============================================================================ */
+html body #ui {
+  top: 14px !important;
+  left: 14px !important;
+  border-radius: 18px !important;
+  background: var(--ui-bg-strong) !important;
+  backdrop-filter: blur(26px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(165%) !important;
+  border: 1px solid var(--ui-border) !important;
+  box-shadow: var(--ui-shadow) !important;
+  transition: width 0.26s var(--ui-spring), border-radius 0.22s var(--ui-spring), opacity 0.2s ease !important;
+}
+html body #ui.collapsed {
+  width: auto !important;
+  border-radius: 999px !important;
+  background: var(--ui-bg) !important;
+}
+html body #ui.collapsed #ui-head {
+  padding: 5px 7px 5px 13px !important;
+  gap: 10px !important;
+}
+html body #ui:not(.collapsed) {
+  width: 268px !important;
+  max-height: calc(100vh - 86px) !important;
+}
+html body #ui:not(.collapsed) #ui-head {
+  padding: 11px 12px 10px 14px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+html body #ui .brand-dot {
+  width: 8px !important; height: 8px !important;
+  background: var(--ui-accent) !important;
+  box-shadow: 0 0 12px rgba(var(--ui-accent-rgb), 0.72) !important;
+}
+html body #ui .brand-title {
+  font-size: 12.5px !important; color: #f8fafc !important;
+}
+html body #ui #toggle-ui {
+  width: auto !important; min-width: 28px; height: 28px !important;
+  padding: 0 10px !important; border-radius: 999px !important;
+  font-size: 11.5px !important; color: #e0f2fe !important;
+  background: rgba(var(--ui-accent-rgb), 0.16) !important;
+  border: 1px solid rgba(var(--ui-accent-rgb), 0.35) !important;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+}
+html body #ui #toggle-ui:hover {
+  background: rgba(var(--ui-accent-rgb), 0.28) !important;
+  color: #fff !important;
+}
+html body #ui #ui-body {
+  padding: 12px 14px 14px !important; gap: 11px !important;
+}
+html body #ui .seg {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-radius: 11px !important; padding: 3px !important;
+}
+html body #ui .seg > .seg-glider {
+  border-radius: 8px !important;
+  background: rgba(var(--ui-accent-rgb), 0.24) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(var(--ui-accent-rgb), 0.42) !important;
+}
+html body #ui .chip:has(input:checked) {
+  background: rgba(var(--ui-accent-rgb), 0.20) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--ui-accent-rgb), 0.45) !important;
+  color: #ffffff !important;
+}
+html body #ui input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--ui-accent) var(--fill, 0%), rgba(255, 255, 255, 0.14) var(--fill, 0%)) !important;
+}
+
+/* ============================================================================
+   3. BARRE SUPÉRIEURE UNIFIÉE (#top-tools + #spec-bar)
+   ============================================================================ */
+html body #top-tools {
+  top: 14px !important; right: 14px !important;
+  gap: 6px !important; align-items: center !important;
+}
+html body #top-tools :is(a, button):not(#compass):not(.icon-only) {
+  height: 36px !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  background: var(--ui-bg) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid var(--ui-border) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+  color: #eef5fc !important;
+  transition: transform 0.16s var(--ui-spring), background 0.16s ease, border-color 0.16s ease !important;
+}
+html body #top-tools button.icon-only {
+  width: 36px !important; height: 36px !important; padding: 0 !important;
+  border-radius: 999px !important; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--ui-bg) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid var(--ui-border) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+  color: #dbeafe !important;
+  transition: transform 0.16s var(--ui-spring), background 0.16s ease, border-color 0.16s ease !important;
+}
+html body #top-tools :is(button.icon-only, #btn-profile):hover {
+  transform: translateY(-1px) !important;
+  background: rgba(20, 34, 54, 0.90) !important;
+  border-color: rgba(var(--ui-accent-rgb), 0.58) !important;
+  color: #fff !important;
+}
+html body #top-tools #btn-profile {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: rgba(var(--ui-accent-rgb), 0.16) !important;
+  border-color: rgba(var(--ui-accent-rgb), 0.48) !important;
+  color: #ffffff !important;
+}
+html body .prof-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--ui-accent); box-shadow: 0 0 8px var(--ui-accent);
+}
+html body #top-tools #btn-ps {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  font-size: 11.5px !important;
+  color: #bae6fd !important;
+  background: rgba(1, 36, 86, 0.72) !important;
+  border-color: rgba(56, 189, 248, 0.38) !important;
+}
+html body #top-tools #btn-ps.active {
+  background: rgba(2, 132, 199, 0.34) !important;
+  border-color: rgba(56, 189, 248, 0.72) !important;
+  color: #ffffff !important;
+}
+html body #top-tools #btn-ps .ps-btn-ico {
+  color: #38bdf8;
+  font-weight: 700 !important;
+}
+html body #top-tools #spec-reopen {
+  background: rgba(var(--ui-accent-rgb), 0.18) !important;
+  border-color: rgba(var(--ui-accent-rgb), 0.50) !important;
+  color: #ffffff !important;
+}
+html body .ui-tools-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+html body #top-tools #compass {
+  width: 36px !important; height: 36px !important; border-radius: 999px !important;
+  background: var(--ui-bg) !important;
+  border: 1px solid var(--ui-border) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36) !important;
+}
+html body .spec-tab-btn.active[data-sub="peche"] {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(6, 182, 212, 0.28)) !important;
+  border-color: rgba(52, 211, 153, 0.78) !important; color: #ecfdf5 !important;
+}
+html body .spec-tab-btn.active[data-sub="cress"] {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(217, 119, 6, 0.28)) !important;
+  border-color: rgba(251, 191, 36, 0.78) !important; color: #fffbeb !important;
+}
+
+/* ============================================================================
+   4. PANNEAU SPÉCIALISTES DROIT (#spec-drawer) — Compact, aéré, à onglets
+   ============================================================================ */
+html body #spec-drawer {
+  top: 60px !important; right: 14px !important;
+  width: min(344px, calc(100vw - 28px)) !important;
+  max-height: calc(100vh - 116px) !important;
+  border-radius: 18px !important;
+  background: var(--ui-bg-strong) !important;
+  backdrop-filter: blur(28px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(170%) !important;
+  border: 1px solid rgba(var(--ui-accent-rgb), 0.34) !important;
+  box-shadow: var(--ui-shadow) !important;
+  animation: uiFloatIn 0.28s var(--ui-spring);
+}
+/* Zéro superposition entre le tiroir Spécialistes et la fiche archéo ou le sondeur */
+body:has(#spec-drawer.open) #archeo-card {
+  right: 372px !important;
+}
+body:has(#spec-drawer.open) #sonar-box,
+body:has(#project-card:not([hidden])) #sonar-box,
+body:has(#archeo-card.open) #sonar-box {
+  display: none !important;
+}
+/* L'ancienne pastille HD en haut au centre est remplacée par la console PowerShell */
+#hd-load-pill {
+  display: none !important;
+}
+html body #spec-drawer .sp-head {
+  padding: 12px 14px 10px !important;
+}
+html body #spec-drawer .sp-body {
+  padding: 12px 14px 14px !important; gap: 11px !important;
+}
+html body .wx-card {
+  border-radius: 15px !important;
+  padding: 11px 12px !important;
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.16), rgba(14, 165, 233, 0.12)) !important;
+  border: 1px solid rgba(52, 211, 153, 0.34) !important;
+}
+html body .wx-cell {
+  border-radius: 11px !important;
+  background: rgba(6, 13, 24, 0.62) !important;
+}
+html body .sp-subtabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  padding: 3px; border-radius: 11px; background: rgba(255, 255, 255, 0.055);
+}
+html body .sp-subtab {
+  padding: 7px 6px; border-radius: 8px; border: none; background: transparent;
+  color: rgba(203, 219, 236, 0.78); font: inherit; font-size: 11.2px; cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+html body .sp-subtab:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+html body .sp-subtab.active {
+  background: rgba(var(--ui-accent-rgb), 0.25);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(var(--ui-accent-rgb), 0.42);
+}
+html body .sp-item {
+  border-radius: 13px !important;
+  padding: 10px 12px !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.085) !important;
+  transition: transform 0.16s var(--ui-spring), background 0.16s ease, border-color 0.16s ease !important;
+}
+html body .sp-item:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.085) !important;
+  border-color: rgba(var(--ui-accent-rgb), 0.45) !important;
+}
+
+/* ============================================================================
+   5. DOCK BAS FLOTTANT (#bottom-bar + #quick-dock) — Style carte 3D moderne
+   ============================================================================ */
+html body #bottom-bar {
+  bottom: 12px !important; left: 14px !important; right: 14px !important;
+  pointer-events: none;
+}
+html body #hud-left {
+  padding: 7px 13px !important; border-radius: 999px !important;
+  background: var(--ui-bg) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid var(--ui-border) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36) !important;
+  pointer-events: auto;
+}
+html body #src {
+  padding: 6px 12px !important; border-radius: 999px !important;
+  background: rgba(8, 15, 26, 0.56) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  font-size: 10.5px !important;
+}
+
+/* Sondeur bathymétrique moderne (uniquement quand aucun panneau droit n'est ouvert) */
+html body #sonar-box {
+  border-radius: 16px !important;
+  background: var(--ui-bg-strong) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(var(--ui-accent-rgb), 0.30) !important;
+}
+
+/* ============================================================================
+   6. REPÈRES 3D (#pois) — Plus fins, lisibles et dynamiques
+   ============================================================================ */
+html body .poi {
+  border-radius: 999px !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: scale 0.15s ease-out, border-color 0.16s ease, background 0.16s ease, box-shadow 0.18s ease;
+}
+html body .poi:hover {
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.46), 0 0 0 1px color-mix(in srgb, var(--poi-c, #38bdf8) 68%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* ============================================================================
+   7. RESPONSIVE MOBILE & PETITS ÉCRANS
+   ============================================================================ */
+@media (max-width: 960px) {
+  html body #quick-dock { display: none; }
+}
+@media (max-width: 720px) {
+  html body #top-tools {
+    top: 10px !important; right: 10px !important; left: auto !important;
+  }
+  html body #ui.collapsed {
+    top: 10px !important; left: 10px !important;
+  }
+  html body #ui.collapsed .brand-title { display: none; }
+  html body #spec-bar {
+    top: auto !important;
+    bottom: calc(56px + env(safe-area-inset-bottom)) !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+  html body #spec-drawer {
+    top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+    width: auto !important; max-height: 62vh !important;
+    border-radius: 22px 22px 0 0 !important; border-bottom: none !important;
+  }
+  html body #src { display: none !important; }
+}
+
+/* Accessibilité WCAG 2.2 AA : anneaux focus-visible nets + respect prefers-reduced-motion */
+html body :is(.lp-choice, .spec-tab-btn, .spec-drawer-toggle, .sp-subtab, .sp-card, .sp-layer-row, .sp-link, .sp-icon-btn, .qd-btn, .qd-ngf, #btn-profile, #top-tools button, .pm-item):focus-visible {
+  outline: 2px solid var(--ui-accent, #38bdf8) !important;
+  outline-offset: 2px !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html body *, html body *::before, html body *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

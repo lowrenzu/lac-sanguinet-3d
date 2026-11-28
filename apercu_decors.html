@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aperçu — décors</title>
+<style>
+html,body{margin:0;height:100%;background:#0a111b;overflow:hidden;font-family:"Inter Variable",Inter,system-ui,sans-serif}
+#info{position:fixed;left:16px;bottom:16px;padding:10px 14px;border-radius:11px;background:var(--glass-bg,rgba(10,17,27,.70));color:#e6edf5;font-size:12px;font-weight:300;line-height:1.5}
+</style></head><body>
+<div id="info">Décors du lac — <a style="color:#9cc9ff" href="?tex=0">sans texture</a> · <a style="color:#9cc9ff" href="?tex=1">avec textures</a><br>glisser : tourner · molette : zoom</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createDecorMaterials } from '/src/decorMaterials.js';
+
+const useTex = new URLSearchParams(location.search).get('tex') !== '0';
+const names = ['banc', 'table_pique_nique', 'transat', 'bain_de_soleil', 'poste_secours', 'cabine_changement',
+  'ponton_peche', 'quai_beton_module', 'digue_enrochement_a_lod0', 'lampadaire_promenade', 'borne_incendie', 'poubelle',
+  'parasol_ouvert_rouge', 'parasol_ouvert_bleu', 'serviette_plage_a', 'ballon_plage',
+  'bouee_baignade', 'bouee_laterale_cone_vert', 'pin_maritime_a_lod0', 'chene_lod0', 'ajonc_bruyere', 'roseaux',
+  'remorque_bateau', 'mobil_home'];
+
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2));
+r.setSize(innerWidth, innerHeight);
+r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+const s = new THREE.Scene();
+s.background = new THREE.Color('#b9cfe0');
+const cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 500);
+cam.position.set(0, 16, 30);
+const ctl = new OrbitControls(cam, r.domElement);
+ctl.target.set(0, 1.5, 0);
+ctl.enableDamping = true;
+s.add(new THREE.HemisphereLight('#dbe8f2', '#8a7f6a', 1.15));
+const sun = new THREE.DirectionalLight('#fff1d8', 2.7);
+sun.position.set(-20, 40, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 150 });
+s.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(200, 64), new THREE.MeshStandardMaterial({ color: '#d8c9a0', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; s.add(ground);
+
+const base = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true, side: THREE.DoubleSide });
+const dm = createDecorMaterials(base);
+const loader = new GLTFLoader();
+const cols = 6;
+const jobs = names.map(async (n, i) => {
+  const buf = await fetch(`/public/models/${n}.glb`).then(x => x.arrayBuffer());
+  const gltf = await new Promise((res, rej) => loader.parse(buf, '', res, rej));
+  let geo = null; gltf.scene.traverse(o => { if (!geo && o.isMesh) geo = o.geometry; });
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox, size = new THREE.Vector3(); bb.getSize(size);
+  const k = Math.min(1, 5 / Math.max(size.x, size.y, size.z)) * (n.startsWith('pin') || n.startsWith('chene') ? 0.35 : 1);
+  const m = new THREE.Mesh(geo, useTex ? dm.forModel(n) : base);
+  m.scale.setScalar(k);
+  m.position.set(((i % cols) - (cols - 1) / 2) * 8, -bb.min.y * k, (Math.floor(i / cols) - 1.5) * 8);
+  m.castShadow = m.receiveShadow = true;
+  s.add(m);
+});
+Promise.all(jobs).then(() => { document.title = 'prêt'; });
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
+r.setAnimationLoop(() => { ctl.update(); r.render(s, cam); });
+</script></body></html>

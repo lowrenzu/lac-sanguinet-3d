@@ -1,0 +1,29 @@
+{
+  "name": "lac-sanguinet-3d",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node tools/compress_data.mjs",
+    "prebuild": "node tools/compress_data.mjs",
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "release": "node tools/prepare_release.mjs && npm run build -- --outDir site_release && node tools/check_perf_budget.mjs site_release",
+    "perf:check": "node tools/check_perf_budget.mjs",
+    "standalone": "node tools/make_standalone.mjs",
+    "sauvegarde": "node tools/sauvegarde.mjs",
+    "historique": "node tools/sauvegarde.mjs --historique",
+    "data": "python tools/bathy.py"
+  },
+  "dependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "motion": "^14.14.0",
+    "three": "^0.187.0",
+    "vite": "^8.3.8"
+  }
+}

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sanguinet WebGPU + TSL + GTAO — Labo Rendu Architectural</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #07131f; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #e6f4fb;
+    }
+    #app { position: fixed; inset: 0; }
+    #hud {
+      position: fixed; top: 14px; left: 14px; z-index: 20; width: 348px; max-width: calc(100vw - 28px);
+      background: rgba(9, 20, 32, 0.84); border: 1px solid rgba(125, 211, 252, 0.24);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-radius: 14px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    h1 { font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .badge.gpu { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .badge.gl  { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
+    .note { font-size: 11px; color: rgba(203, 227, 242, 0.82); line-height: 1.4; }
+    .spots, .toggles { display: flex; flex-wrap: wrap; gap: 5px; }
+    button {
+      background: rgba(255, 255, 255, 0.06); color: #e2f1fa; border: 1px solid rgba(148, 210, 240, 0.22);
+      border-radius: 8px; padding: 6px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.48); }
+    button.active { background: rgba(56, 189, 248, 0.28); border-color: #38bdf8; color: #fff; }
+    .ctrl { display: flex; flex-direction: column; gap: 4px; }
+    .ctrl label {
+      display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+    .stats {
+      font-size: 11px; color: #bae6fd; background: rgba(4, 12, 20, 0.58);
+      border-radius: 8px; padding: 8px 10px; line-height: 1.5; font-variant-numeric: tabular-nums;
+    }
+    .ok { color: #6ee7b7; }
+    .err { color: #fca5a5; }
+    #back {
+      position: fixed; top: 14px; right: 14px; z-index: 20;
+      text-decoration: none; color: #e6f4fb; font-size: 12px; font-weight: 600;
+      background: rgba(9, 20, 32, 0.82); border: 1px solid rgba(148, 210, 240, 0.24);
+      padding: 8px 12px; border-radius: 999px; backdrop-filter: blur(10px);
+    }
+    #back:hover { border-color: #38bdf8; }
+    #keys-hint {
+      position: fixed; bottom: 14px; left: 14px; z-index: 20; font-size: 11px;
+      color: rgba(226, 241, 250, 0.78); background: rgba(9, 20, 32, 0.72);
+      border: 1px solid rgba(148, 210, 240, 0.18); border-radius: 999px; padding: 6px 12px;
+      backdrop-filter: blur(8px);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <a id="back" href="/">← Retour au lac</a>
+  <div id="keys-hint">Souris : orbite / zoom · <b>ZQSD / WASD</b> : déplacement libre · <b>Shift</b> : rapide</div>
+
+  <div id="hud">
+    <h1>Rendu Architectural <span id="backend-badge" class="badge">Init…</span></h1>
+    <div class="note">
+      Sandbox isolé 100 % local inspiré de <code>webgpu_generator_city</code> : <b>WebGPU + TSL</b>, <b>GTAO</b> temps réel (ombres de contact), ombres solaires dynamiques, PBR façades/tuiles/vitres et eau océanique TSL.
+    </div>
+
+    <div class="spots" id="spots">
+      <button data-spot="mairie" class="active">Mairie</button>
+      <button data-spot="rue">Av. Grands Lacs</button>
+      <button data-spot="eglise">Église</button>
+      <button data-spot="bourg">Vue bourg</button>
+      <button data-spot="lac">Lac 3D</button>
+      <button data-spot="caton">Caton</button>
+    </div>
+
+    <div class="toggles">
+      <button id="btn-gtao" class="active">GTAO : ON</button>
+      <button id="btn-ao-only">Vue AO seul</button>
+      <button id="btn-water" class="active">Eau TSL : ON</button>
+    </div>
+
+    <div class="ctrl">
+      <label><span>Heure du soleil</span><span id="lbl-hour">16h45</span></label>
+      <input id="sl-hour" type="range" min="7.5" max="19.6" step="0.05" value="16.75" />
+    </div>
+
+    <div class="ctrl">
+      <label><span>Intensité GTAO (contact)</span><span id="lbl-ao">1.35</span></label>
+      <input id="sl-ao" type="range" min="0.2" max="2.5" step="0.05" value="1.35" />
+    </div>
+
+    <div class="ctrl">
+      <label><span>Rayon GTAO</span><span id="lbl-rad">1.8 m</span></label>
+      <input id="sl-rad" type="range" min="0.4" max="5.0" step="0.1" value="1.8" />
+    </div>
+
+    <div class="stats" id="stats">Initialisation WebGPU / TSL…</div>
+  </div>
+
+  <script type="module" src="/src/testWebgpu.js"></script>
+</body>
+</html>

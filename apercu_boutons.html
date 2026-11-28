@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aperçu · Refonte des boutons — Lac de Cazaux-Sanguinet 3D</title>
+  <script type="module">
+    import '@fontsource-variable/inter';
+    import '@fontsource-variable/geist';
+    import '@fontsource-variable/geist-mono';
+    import '@fontsource-variable/instrument-sans/standard.css';
+    import '@fontsource-variable/archivo/standard.css';
+    import '@fontsource-variable/ibm-plex-sans/standard.css';
+  </script>
+  <style>
+    :root {
+      --glass: rgba(10, 17, 27, 0.72);
+      --glass-strong: rgba(10, 17, 27, 0.86);
+      --text: #eef5fc;
+      --muted: rgba(203, 219, 236, 0.85);
+      --faint: rgba(203, 219, 236, 0.55);
+      --accent: #38bdf8;
+      --accent-rgb: 56, 189, 248;
+      --amber: #fbbf24;
+      --font-ui: "Geist Variable", system-ui, sans-serif;
+      --font-stretch: 100%;
+      --mono: "Geist Mono Variable", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+      /* Jetons du système « instrument » (pilotés par les réglages) */
+      --r-ctl: 5px;
+      --r-ctl-sm: 3px;
+      --r-panel: 10px;
+      --bevel: 8px;
+      --line: rgba(255, 255, 255, 0.11);
+      --line-strong: rgba(255, 255, 255, 0.18);
+      --line-hover: rgba(var(--accent-rgb), 0.62);
+      --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --drop: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.22);
+      --fill: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.02));
+      --fill-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.045));
+      --fill-active: linear-gradient(180deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0.09));
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body[data-profile="habitants"] { --accent: #34d399; --accent-rgb: 52, 211, 153; }
+    body[data-profile="cress"] { --accent: #f59e0b; --accent-rgb: 245, 158, 11; }
+    body[data-profile="projet"] { --accent: #a855f7; --accent-rgb: 168, 85, 247; }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      color: var(--text);
+      font: 400 13px/1.45 var(--font-ui);
+      font-stretch: var(--font-stretch);
+      letter-spacing: -0.003em;
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(ellipse at 18% 30%, #ede0b2 0%, #b5e3cc 14%, #58c7cb 26%, #229ac2 40%, #126da8 56%, #0a4886 72%, #062b5f 86%, #03122c 100%) fixed;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    svg.i { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+    .page { max-width: 1280px; margin: 0 auto; padding: 22px 18px 60px; display: grid; gap: 16px; }
+
+    /* ---------- Réglages de l'aperçu ---------- */
+    .controls {
+      position: sticky; top: 10px; z-index: 10;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px;
+      padding: 12px 16px; border-radius: 10px;
+      background: rgba(6, 12, 20, 0.9);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .controls h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+    .ctl-group { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .opt { display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: rgba(255,255,255,0.06); }
+    .opt label { padding: 4px 9px; border-radius: 4px; cursor: pointer; color: var(--muted); font-size: 11.5px; }
+    .opt input { position: absolute; opacity: 0; pointer-events: none; }
+    .opt label:has(input:checked) { background: rgba(255,255,255,0.16); color: #fff; }
+    .opt label:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 1px; }
+    .support-note { font-size: 11px; color: var(--faint); }
+
+    .compare { display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: 16px; }
+    @media (max-width: 980px) { .compare { grid-template-columns: 1fr; } }
+
+    .board {
+      padding: 16px; border-radius: 12px;
+      background: rgba(4, 10, 18, 0.32);
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      display: grid; gap: 14px; align-content: start;
+    }
+    .board-title {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+      font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #fff;
+      text-shadow: 0 1px 6px rgba(0,0,0,0.7);
+    }
+    .board-title b { font-weight: 600; letter-spacing: 0.02em; text-transform: none; font-size: 13px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .lbl { font-size: 10.5px; color: rgba(255,255,255,0.88); text-shadow: 0 1px 4px rgba(0,0,0,0.8); margin-bottom: -6px; }
+
+    .panel {
+      padding: 12px; display: grid; gap: 10px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%);
+    }
+    .panel .lbl { color: var(--muted); text-shadow: none; }
+
+    /* ================= AVANT : style actuel ================= */
+    .old { font-family: "Inter Variable", Inter, system-ui, sans-serif; font-stretch: 100%; letter-spacing: 0; }
+    .old .panel { border-radius: 18px; box-shadow: 0 0 0 1px rgba(255,255,255,0.085), 0 24px 64px rgba(0,0,0,0.42); }
+    .old .tool {
+      height: 34px; padding: 0 14px; border-radius: 999px; border: none;
+      background: var(--glass); color: var(--text); font-size: 12.5px;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.085), 0 8px 24px rgba(0,0,0,0.28);
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    .old .tool.active { background: rgba(56,189,248,0.18); box-shadow: 0 0 0 1px rgba(125,211,252,0.36); }
+    .old .icon { width: 34px; padding: 0; justify-content: center; }
+    .old .seg { display: grid; grid-template-columns: repeat(3,1fr); gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,0.055); }
+    .old .seg button { min-height: 28px; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; }
+    .old .seg button.active { background: rgba(255,255,255,0.15); color: #fff; }
+    .old :is(.chip, .vbtn, .qbtn, .era) { border: none; border-radius: 9px; background: rgba(255,255,255,0.05); color: var(--muted); min-height: 30px; padding: 4px 10px; font-size: 12px; }
+    .old .era { border-radius: 7px; min-height: 25px; font-size: 10.5px; }
+    .old .chip.active { background: rgba(56,189,248,0.18); color: #e0f2fe; box-shadow: inset 0 0 0 1px rgba(125,211,252,0.26); }
+    .old .cta { padding: 10px 22px; border-radius: 999px; font-size: 13px; color: #fff; font-weight: 600; background: linear-gradient(135deg, #0284c7, #0ea5e9); border: 1px solid rgba(186,230,253,0.55); box-shadow: 0 8px 24px rgba(14,165,233,0.36); }
+    .old .close { width: 28px; height: 28px; border-radius: 999px; border: none; background: rgba(255,255,255,0.06); color: var(--muted); }
+    .old .poi { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 3px 4px; border-radius: 999px; border: none; background: var(--glass); color: var(--text); font-size: 12px; box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 8px 22px rgba(0,0,0,0.32); }
+    .old .poi i { width: 20px; height: 20px; border-radius: 50%; background: rgba(56,189,248,0.2); display: grid; place-items: center; font-style: normal; font-size: 11px; }
+
+    /* ================= APRÈS : système « instrument » v2 ================= */
+    .new .panel {
+      position: relative;
+      border-radius: var(--r-panel);
+      border: 1px solid var(--line);
+      box-shadow: var(--sheen), 0 2px 4px rgba(0,0,0,0.25), 0 18px 44px rgba(0,0,0,0.36);
+    }
+    /* Repères de calage aux 4 coins du panneau (langage cartographique) */
+    .new .panel::before {
+      content: ''; position: absolute; inset: 5px; pointer-events: none;
+      --tick: rgba(255,255,255,0.22);
+      background:
+        linear-gradient(var(--tick), var(--tick)) top left / 7px 1px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) top left / 1px 7px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) bottom right / 7px 1px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) bottom right / 1px 7px no-repeat;
+    }
+    .new .sec-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 11px; color: var(--muted);
+    }
+    .new .sec-head .val { font-family: var(--mono); font-size: 10.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .new .sec-head .val em { font-style: normal; color: var(--accent); }
+
+    /* Socle commun des contrôles */
+    .new :is(.btn, .chip, .era, .close, .seg button, .cta, .poi) {
+      position: relative; isolation: isolate;
+      scale: 1;
+      transition:
+        border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease,
+        scale 0.15s ease-out;
+    }
+    .new :is(.btn, .chip, .era, .close, .seg button, .cta, .poi):focus-visible {
+      outline: 2px solid #fff; outline-offset: 2px;
+    }
+    .new :is(.btn, .chip, .era, .close, .cta, .poi):active:not(:disabled) { scale: 0.97; }
+    .new :is(.btn, .chip, .cta):disabled { opacity: 0.42; cursor: not-allowed; }
+
+    /* Rail d'accent : se déploie depuis le centre quand l'élément devient actif */
+    .new :is(.btn, .seg button)::after {
+      content: ''; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 1px;
+      background: var(--accent); box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.75);
+      scale: 0 1; transition: scale 0.26s var(--ease);
+      pointer-events: none;
+    }
+    .new :is(.btn.active, .seg button.active)::after { scale: 1 1; }
+
+    /* Boutons d'outils */
+    .new .btn {
+      height: 34px; padding: 0 12px 0 10px; border-radius: var(--r-ctl);
+      border: 1px solid var(--line);
+      background: var(--fill), var(--glass);
+      box-shadow: var(--sheen), var(--drop);
+      color: var(--text); font-size: 12.5px; letter-spacing: 0.005em;
+      display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+    }
+    .new .btn svg.i { color: rgba(var(--accent-rgb), 0.95); }
+    .new .btn:hover:not(.active, :disabled) { border-color: var(--line-hover); background: var(--fill-hover), var(--glass-strong); }
+    .new .btn.active {
+      border-color: rgba(var(--accent-rgb), 0.55);
+      background: var(--fill-active), var(--glass-strong);
+      color: #fff;
+    }
+    .new .kbd {
+      margin-left: 2px; padding: 0 4px; border-radius: 2px; font: 9.5px/14px var(--mono);
+      color: var(--faint); border: 1px solid rgba(255,255,255,0.14); border-bottom-width: 2px;
+    }
+    .new .btn.icon { width: 34px; padding: 0; justify-content: center; }
+    .new .btn.round { border-radius: 50%; }
+    .new .btn.round::after { display: none; }
+
+    /* Barre d'outils groupée : un seul socle, séparateurs fins */
+    .new .toolbar {
+      display: inline-flex; align-items: stretch; padding: 2px; gap: 0;
+      border-radius: calc(var(--r-ctl) + 2px);
+      border: 1px solid var(--line);
+      background: var(--fill), var(--glass);
+      box-shadow: var(--sheen), var(--drop);
+    }
+    .new .toolbar .btn { height: 30px; border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--r-ctl-sm); }
+    .new .toolbar .btn + .btn::before {
+      content: ''; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 1px; background: rgba(255,255,255,0.10);
+    }
+    .new .toolbar .btn:hover:not(.active) { background: rgba(255,255,255,0.07); border-color: transparent; }
+    .new .toolbar .btn.active { background: var(--fill-active); border-color: rgba(var(--accent-rgb), 0.45); }
+    .new .toolbar .btn.active::before, .new .toolbar .btn.active + .btn::before { opacity: 0; }
+
+    /* Bouton profil : pastille de couleur + chevron */
+    .new .btn.profile { padding-right: 9px; }
+    .new .btn.profile .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .new .btn.profile .chev { color: var(--faint) !important; width: 12px; height: 12px; }
+
+    /* Segments */
+    .new .seg {
+      display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px;
+      border-radius: var(--r-ctl); background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.07);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.35);
+    }
+    .new .seg button {
+      min-height: 28px; border: 1px solid transparent; border-radius: var(--r-ctl-sm);
+      background: transparent; color: var(--muted); font-size: 12px;
+    }
+    .new .seg button + button::before {
+      content: ''; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 1px; background: rgba(255,255,255,0.08);
+    }
+    .new .seg button:hover:not(.active) { color: #fff; }
+    .new .seg button.active { color: #fff; background: var(--fill-active); border-color: rgba(var(--accent-rgb), 0.42); }
+    .new .seg button.active::before, .new .seg button.active + button::before { opacity: 0; }
+
+    /* Puces de couches : interrupteur à témoin lumineux */
+    .new .chip {
+      min-height: 30px; padding: 4px 11px 4px 8px; border-radius: var(--r-ctl);
+      border: 1px solid var(--line); background: var(--fill); color: rgba(232,240,249,0.86);
+      box-shadow: var(--sheen); font-size: 12px;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .new .chip .led {
+      width: 14px; height: 8px; border-radius: 2px; position: relative;
+      background: rgba(0,0,0,0.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+      transition: background 0.16s ease, box-shadow 0.16s ease;
+    }
+    .new .chip .led::after {
+      content: ''; position: absolute; top: 1px; left: 1px; width: 6px; height: 6px; border-radius: 1px;
+      background: rgba(255,255,255,0.55); translate: 0 0; transition: translate 0.2s var(--ease), background 0.16s ease;
+    }
+    .new .chip.active .led { background: rgba(var(--accent-rgb), 0.35); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.7), 0 0 8px rgba(var(--accent-rgb), 0.45); }
+    .new .chip.active .led::after { translate: 6px 0; background: #fff; }
+    .new .chip:hover:not(.active) { border-color: var(--line-hover); background: var(--fill-hover); color: #fff; }
+    .new .chip.active { color: #fff; border-color: rgba(var(--accent-rgb), 0.5); background: var(--fill-active); }
+
+    /* Jalons du niveau du lac : règle graduée */
+    .new .ruler {
+      display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 7px; position: relative;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0 1px, transparent 1px 12.5%) top / 100% 4px no-repeat;
+    }
+    .new .era {
+      min-height: 26px; padding: 3px 6px; border-radius: 0;
+      border: 1px solid rgba(255,255,255,0.08); margin-left: -1px;
+      background: rgba(255,255,255,0.03);
+      color: var(--muted); font: 10.5px/1 var(--mono); font-variant-numeric: tabular-nums;
+    }
+    .new .era:first-child { margin-left: 0; border-radius: var(--r-ctl-sm) 0 0 var(--r-ctl-sm); }
+    .new .era:last-child { border-radius: 0 var(--r-ctl-sm) var(--r-ctl-sm) 0; }
+    .new .era:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.07); z-index: 1; }
+    .new .era.active { color: #fde68a; border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.13); z-index: 2; }
+    .new .era.active::before {
+      content: ''; position: absolute; left: 50%; top: -7px; translate: -50% 0;
+      border: 4px solid transparent; border-top-color: var(--amber);
+    }
+
+    /* Actions secondaires */
+    .new .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .new .actions .btn { justify-content: center; height: 32px; padding: 0 8px; font-size: 12px; background: var(--fill); box-shadow: var(--sheen); }
+    .new .actions .btn svg.i { color: var(--muted); }
+    .new .actions .btn:hover svg.i { color: var(--accent); }
+
+    /* Bouton principal avec repères d'angle au survol */
+    .new .cta {
+      padding: 10px 18px 10px 18px; border-radius: var(--r-ctl); font-size: 13px; font-weight: 600; color: #fff;
+      border: 1px solid rgba(186,230,253,0.55);
+      background: linear-gradient(180deg, #0ea5e9, #0369a1);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), inset 0 -1px 0 rgba(0,0,0,0.25), 0 1px 2px rgba(0,0,0,0.4), 0 10px 24px rgba(14,165,233,0.3);
+      display: inline-flex; align-items: center; gap: 12px;
+    }
+    .new .cta .arrow { width: 16px; height: 16px; transition: translate 0.2s var(--ease); }
+    .new .cta:hover .arrow { translate: 3px 0; }
+    .new .cta::before {
+      content: ''; position: absolute; inset: -5px; pointer-events: none; opacity: 0;
+      --tick: rgba(186,230,253,0.9);
+      background:
+        linear-gradient(var(--tick), var(--tick)) top left / 8px 1.5px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) top left / 1.5px 8px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) top right / 8px 1.5px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) top right / 1.5px 8px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) bottom left / 8px 1.5px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) bottom left / 1.5px 8px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) bottom right / 8px 1.5px no-repeat,
+        linear-gradient(var(--tick), var(--tick)) bottom right / 1.5px 8px no-repeat;
+      transition: opacity 0.18s ease, inset 0.22s var(--ease);
+    }
+    .new .cta:is(:hover, :focus-visible)::before { opacity: 1; inset: -4px; }
+    .new .cta.ghost {
+      font-weight: 500; color: var(--text); border-color: var(--line-strong);
+      background: var(--fill), var(--glass);
+      box-shadow: var(--sheen), var(--drop);
+    }
+    .new .cta.ghost::before { --tick: rgba(var(--accent-rgb), 0.85); }
+
+    .new .close {
+      width: 28px; height: 28px; border-radius: var(--r-ctl-sm); display: grid; place-items: center;
+      border: 1px solid var(--line); background: var(--fill); color: var(--muted);
+    }
+    .new .close:hover { border-color: rgba(251,113,133,0.6); color: #fff; background: rgba(251,113,133,0.16); }
+
+    /* Repères 3D */
+    .new .poi {
+      display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 3px;
+      border: 1px solid rgba(255,255,255,0.12); background: var(--fill), var(--glass);
+      box-shadow: var(--sheen), var(--drop); color: var(--text); font-size: 12px;
+      border-radius: 999px;
+    }
+    .new .poi .ico {
+      width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+      color: var(--accent); background: rgba(var(--accent-rgb), 0.18); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.45);
+    }
+    .new .poi .ico svg.i { width: 12px; height: 12px; }
+    .new .poi.amber { --accent: var(--amber); --accent-rgb: 251, 191, 36; }
+    .new .poi .tag { font: 9.5px/14px var(--mono); padding: 0 4px; border-radius: 2px; color: #1b1405; background: var(--amber); }
+    body.poi-rect .new .poi { border-radius: 4px; }
+    body.poi-rect .new .poi .ico { border-radius: 3px; }
+    .new .poi:hover { border-color: var(--line-hover); }
+
+    /* États forcés pour la planche de référence */
+    .states { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .states figure { margin: 0; display: grid; gap: 6px; justify-items: start; }
+    .states figcaption { font-size: 10px; color: rgba(255,255,255,0.86); text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .new .btn.is-hover { border-color: var(--line-hover); background: var(--fill-hover), var(--glass-strong); }
+    .new .btn.is-press { scale: 0.97; border-color: var(--line-hover); background: var(--fill-active), var(--glass-strong); }
+    .new .btn.is-focus { outline: 2px solid #fff; outline-offset: 2px; }
+
+    /* Biseau signature (amélioration progressive) */
+    @supports (corner-shape: bevel) {
+      body[data-bevel="signature"] .new :is(.cta, .toolbar, .btn.profile),
+      body[data-bevel="all"] .new :is(.cta, .toolbar, .btn:not(.round, .toolbar .btn), .chip, .close) {
+        border-top-right-radius: var(--bevel);
+        corner-shape: round bevel round round;
+      }
+      body[data-bevel="signature"] .new .panel,
+      body[data-bevel="all"] .new .panel {
+        border-top-right-radius: calc(var(--bevel) + 6px);
+        corner-shape: round bevel round round;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .new :is(.btn, .seg button)::after { transition: none; }
+      .new .cta .arrow, .new .chip .led::after { transition: none; }
+    }
+  </style>
+</head>
+<body data-bevel="signature" data-profile="touriste">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 16 16"><path d="M2 8h12M2 5v6M14 5v6"/><path d="M5 8v3M8 8v4M11 8v3"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 16 16"><path d="M2.5 11.5l9-9 2 2-9 9z"/><path d="M5.5 8.5l1 1M7.5 6.5l1.5 1.5M9.5 4.5l1 1"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 3.6l1.6 4.4L8 12.4 6.4 8z"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><path d="M3 5l3 3-3 3M8 11h5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 16 16"><path d="M8 2.5v8M5 5.5l3-3 3 3M3.5 9.5v3.5h9V9.5"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 16 16"><path d="M2.5 5.5h2.5l1-1.5h4l1 1.5h2.5v7h-11z"/><circle cx="8" cy="9" r="2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h8V6.5"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 16 16"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/></symbol>
+    <symbol id="i-anchor" viewBox="0 0 16 16"><circle cx="8" cy="3.5" r="1.5"/><path d="M8 5v8.5M5 7.5h6M3 10a5 5 0 0 0 10 0"/></symbol>
+    <symbol id="i-col" viewBox="0 0 16 16"><path d="M2.5 13.5h11M3.5 6h9L8 2.5zM5 6v6M8 6v6M11 6v6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  </svg>
+
+  <div class="page">
+    <form class="controls" aria-label="Réglages de l'aperçu">
+      <h1>Aperçu · Refonte des boutons <span style="color:var(--faint);font-weight:400">v2</span></h1>
+      <div class="ctl-group">
+        <span id="lbl-font">Police</span>
+        <div class="opt" role="radiogroup" aria-labelledby="lbl-font">
+          <label><input type="radio" name="font" value="geist" checked />Geist</label>
+          <label><input type="radio" name="font" value="instrument" />Instrument Sans</label>
+          <label><input type="radio" name="font" value="archivo" />Archivo étroit</label>
+          <label><input type="radio" name="font" value="plex" />IBM Plex Sans</label>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span id="lbl-radius">Arrondi</span>
+        <div class="opt" role="radiogroup" aria-labelledby="lbl-radius">
+          <label><input type="radio" name="radius" value="3" />3 px</label>
+          <label><input type="radio" name="radius" value="5" checked />5 px</label>
+          <label><input type="radio" name="radius" value="8" />8 px</label>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span id="lbl-bevel">Biseau</span>
+        <div class="opt" role="radiogroup" aria-labelledby="lbl-bevel">
+          <label><input type="radio" name="bevel" value="signature" checked />Signature</label>
+          <label><input type="radio" name="bevel" value="all" />Partout</label>
+          <label><input type="radio" name="bevel" value="off" />Non</label>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span id="lbl-poi">Repères carte</span>
+        <div class="opt" role="radiogroup" aria-labelledby="lbl-poi">
+          <label><input type="radio" name="poi" value="pill" checked />Pilule</label>
+          <label><input type="radio" name="poi" value="rect" />Rectangle</label>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span id="lbl-prof">Profil</span>
+        <div class="opt" role="radiogroup" aria-labelledby="lbl-prof">
+          <label><input type="radio" name="prof" value="touriste" checked />Touriste</label>
+          <label><input type="radio" name="prof" value="habitants" />Habitants</label>
+          <label><input type="radio" name="prof" value="cress" />CRESS</label>
+          <label><input type="radio" name="prof" value="projet" />Projet</label>
+        </div>
+      </div>
+      <span class="support-note" id="bevel-support"></span>
+    </form>
+
+    <div class="compare">
+      <!-- AVANT -->
+      <section class="board old" aria-label="Style actuel">
+        <div class="board-title"><b>Avant</b><span>pilules · fonds plats</span></div>
+        <div class="lbl">Barre du haut</div>
+        <div class="row">
+          <button type="button" class="tool">🎬 Visite guidée</button>
+          <button type="button" class="tool active">✂ Coupe</button>
+          <button type="button" class="tool">📏 Mesure</button>
+          <button type="button" class="tool">● Touriste</button>
+          <button type="button" class="tool icon">🧭</button>
+        </div>
+        <div class="panel">
+          <div class="lbl">Rendu</div>
+          <div class="seg"><button type="button" class="active">Bathymétrie</button><button type="button">Naturel</button><button type="button">Hybride</button></div>
+          <div class="lbl">Couches</div>
+          <div class="row">
+            <button type="button" class="chip active">Archéologie</button><button type="button" class="chip">Bâtiments</button><button type="button" class="chip">Routes</button><button type="button" class="chip active">Ortho HD</button>
+          </div>
+          <div class="lbl">Niveau du lac</div>
+          <div class="row"><button type="button" class="era">−1800</button><button type="button" class="era">1000</button><button type="button" class="era">1800</button><button type="button" class="era">Réel</button></div>
+          <div class="row"><button type="button" class="vbtn">Vue d'ensemble</button><button type="button" class="vbtn">Baie</button><button type="button" class="qbtn">⤴ Partager</button><button type="button" class="qbtn">📷 Capture HD</button></div>
+        </div>
+        <div class="lbl">Accueil · Fermeture · Repères 3D</div>
+        <div class="row">
+          <button type="button" class="cta">Entrer dans le lac</button>
+          <button type="button" class="close" aria-label="Fermer">✕</button>
+          <button type="button" class="poi"><i>⌂</i>Café du Lac · Jouer</button>
+          <button type="button" class="poi"><i>⚓</i>Port de Beaurivage</button>
+        </div>
+      </section>
+
+      <!-- APRÈS -->
+      <section class="board new" aria-label="Nouveau style instrument">
+        <div class="board-title"><b>Après</b><span>instrument · icônes vectorielles · repères de calage</span></div>
+
+        <div class="lbl">Barre du haut · outils groupés</div>
+        <div class="row">
+          <div class="toolbar" role="group" aria-label="Outils">
+            <button type="button" class="btn"><svg class="i"><use href="#i-play"/></svg>Visite guidée<span class="kbd">V</span></button>
+            <button type="button" class="btn active" aria-pressed="true"><svg class="i"><use href="#i-cut"/></svg>Coupe</button>
+            <button type="button" class="btn" aria-pressed="false"><svg class="i"><use href="#i-ruler"/></svg>Mesure</button>
+          </div>
+          <button type="button" class="btn profile"><span class="dot"></span>Touriste<svg class="i chev"><use href="#i-chev"/></svg></button>
+          <button type="button" class="btn icon" aria-label="Console technique"><svg class="i"><use href="#i-term"/></svg></button>
+          <button type="button" class="btn icon round" aria-label="Boussole"><svg class="i"><use href="#i-compass"/></svg></button>
+        </div>
+
+        <div class="panel">
+          <div class="sec-head"><span>Rendu</span><span class="val">DMAX <em>22 m</em></span></div>
+          <div class="seg" role="group" aria-label="Rendu">
+            <button type="button" class="active" aria-pressed="true">Bathymétrie</button><button type="button" aria-pressed="false">Naturel</button><button type="button" aria-pressed="false">Hybride</button>
+          </div>
+
+          <div class="sec-head"><span>Couches</span><span class="val" id="layer-count">2 / 4</span></div>
+          <div class="row">
+            <button type="button" class="chip active" aria-pressed="true"><span class="led"></span>Archéologie</button>
+            <button type="button" class="chip" aria-pressed="false"><span class="led"></span>Bâtiments</button>
+            <button type="button" class="chip" aria-pressed="false"><span class="led"></span>Routes</button>
+            <button type="button" class="chip active" aria-pressed="true"><span class="led"></span>Ortho HD</button>
+          </div>
+
+          <div class="sec-head"><span>Niveau du lac</span><span class="val">20,70 m <em>NGF</em></span></div>
+          <div class="ruler" role="group" aria-label="Jalons historiques">
+            <button type="button" class="era">−1800</button><button type="button" class="era">1000</button><button type="button" class="era">1800</button><button type="button" class="era active" aria-pressed="true">Réel</button>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn"><svg class="i"><use href="#i-frame"/></svg>Ensemble</button>
+            <button type="button" class="btn"><svg class="i"><use href="#i-home"/></svg>Baie</button>
+            <button type="button" class="btn"><svg class="i"><use href="#i-share"/></svg>Partager</button>
+            <button type="button" class="btn"><svg class="i"><use href="#i-cam"/></svg>Capture</button>
+          </div>
+        </div>
+
+        <div class="lbl">Accueil · Fermeture · Repères 3D</div>
+        <div class="row">
+          <button type="button" class="cta">Entrer dans le lac<svg class="i arrow"><use href="#i-arrow"/></svg></button>
+          <button type="button" class="cta ghost">Visite guidée</button>
+          <button type="button" class="close" aria-label="Fermer"><svg class="i" style="width:12px;height:12px"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="row">
+          <button type="button" class="poi amber"><span class="ico"><svg class="i"><use href="#i-home"/></svg></span>Café du Lac<span class="tag">JOUER</span></button>
+          <button type="button" class="poi"><span class="ico"><svg class="i"><use href="#i-anchor"/></svg></span>Port de Beaurivage</button>
+          <button type="button" class="poi amber"><span class="ico"><svg class="i"><use href="#i-col"/></svg></span>Losa · 4 m</button>
+        </div>
+
+        <div class="lbl">États (référence)</div>
+        <div class="states">
+          <figure><button type="button" class="btn"><svg class="i"><use href="#i-ruler"/></svg>Repos</button><figcaption>Repos</figcaption></figure>
+          <figure><button type="button" class="btn is-hover"><svg class="i"><use href="#i-ruler"/></svg>Survol</button><figcaption>Survol</figcaption></figure>
+          <figure><button type="button" class="btn is-press"><svg class="i"><use href="#i-ruler"/></svg>Appui</button><figcaption>Appui</figcaption></figure>
+          <figure><button type="button" class="btn active is-focus"><svg class="i"><use href="#i-ruler"/></svg>Actif</button><figcaption>Actif + focus clavier</figcaption></figure>
+          <figure><button type="button" class="btn" disabled><svg class="i"><use href="#i-ruler"/></svg>Inactif</button><figcaption>Désactivé</figcaption></figure>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module">
+    const root = document.documentElement;
+    const body = document.body;
+    const form = document.querySelector('.controls');
+    const FONTS = {
+      geist: ['"Geist Variable", system-ui, sans-serif', '100%'],
+      instrument: ['"Instrument Sans Variable", system-ui, sans-serif', '100%'],
+      archivo: ['"Archivo Variable", system-ui, sans-serif', '87.5%'],
+      plex: ['"IBM Plex Sans Variable", system-ui, sans-serif', '100%'],
+    };
+    const apply = () => {
+      const [fam, stretch] = FONTS[form.font.value] || FONTS.geist;
+      root.style.setProperty('--font-ui', fam);
+      root.style.setProperty('--font-stretch', stretch);
+      const r = Number(form.radius.value);
+      root.style.setProperty('--r-ctl', `${r}px`);
+      root.style.setProperty('--r-ctl-sm', `${Math.max(2, r - 2)}px`);
+      root.style.setProperty('--r-panel', `${r * 2}px`);
+      root.style.setProperty('--bevel', `${r + 3}px`);
+      body.dataset.bevel = form.bevel.value;
+      body.classList.toggle('poi-rect', form.poi.value === 'rect');
+      body.dataset.profile = form.prof.value;
+      const label = { touriste: 'Touriste', habitants: 'Habitants', cress: 'CRESS', projet: 'Projet' }[form.prof.value];
+      const pb = document.querySelector('.new .btn.profile');
+      pb.childNodes[1].textContent = label;
+    };
+    form.addEventListener('change', apply);
+    apply();
+
+    // Démo interactive : Coupe / Mesure exclusifs, couches bascule avec compteur, segments et jalons exclusifs
+    const toolBtns = [...document.querySelectorAll('.new .toolbar .btn[aria-pressed]')];
+    toolBtns.forEach(b => b.addEventListener('click', () => {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      toolBtns.forEach(x => { const s = x === b && on; x.setAttribute('aria-pressed', String(s)); x.classList.toggle('active', s); });
+    }));
+    const chips = [...document.querySelectorAll('.new .chip')];
+    const layerCount = document.getElementById('layer-count');
+    const syncCount = () => { layerCount.textContent = `${chips.filter(c => c.classList.contains('active')).length} / ${chips.length}`; };
+    chips.forEach(b => b.addEventListener('click', () => {
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('active', on);
+      syncCount();
+    }));
+    syncCount();
+    for (const group of document.querySelectorAll('.new .seg, .new .ruler')) {
+      const items = [...group.querySelectorAll('button')];
+      items.forEach(b => b.addEventListener('click', () => {
+        items.forEach(x => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      }));
+    }
+
+    document.getElementById('bevel-support').textContent = CSS.supports('corner-shape', 'bevel')
+      ? 'Biseau pris en charge par ce navigateur'
+      : 'Biseau non pris en charge ici : coins arrondis à la place';
+  </script>
+</body>
+</html>

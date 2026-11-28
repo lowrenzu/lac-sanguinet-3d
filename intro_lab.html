@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Intro Web Rapide — Lac de Cazaux-Sanguinet 3D</title>
+  <meta name="theme-color" content="#060f1a" />
+  <style>
+    :root {
+      --glass-bg: rgba(10, 17, 27, 0.72);
+      --glass-bg-strong: rgba(10, 17, 27, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.11);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.18);
+      --accent-border: rgba(125, 211, 252, 0.42);
+      --text: #eef5fc;
+      --muted: rgba(203, 219, 236, 0.82);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060f1a; color: var(--text);
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Barre de simulation réseau (haut gauche) */
+    #sim-bar {
+      position: fixed; top: 14px; left: 14px; z-index: 40;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 6px 10px; border-radius: 11px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      font-size: 11px;
+    }
+    .sim-lbl { color: var(--muted); margin-right: 4px; }
+    .sim-btn, .top-link {
+      padding: 4px 9px; border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted); font: inherit; font-size: 11px; cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .sim-btn:hover, .top-link:hover { color: var(--text); border-color: var(--accent-border); }
+    .sim-btn.active { background: var(--accent-soft); color: #e0f2fe; border-color: var(--accent-border); }
+
+    #lab-right {
+      position: fixed; top: 14px; right: 14px; z-index: 40;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    /* Hub 3D filaire */
+    #hub {
+      position: fixed; inset: 0; z-index: 25;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      padding: 64px 16px 20px;
+      background: #060f1a;
+    }
+    #hub.done { pointer-events: none; }
+    #hub-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+    #hub-head {
+      position: relative; z-index: 2; text-align: center; pointer-events: none;
+      max-width: 680px;
+    }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 12px; border-radius: 999px;
+      background: rgba(10, 17, 27, 0.62); border: 1px solid var(--glass-border);
+      font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #bae6fd;
+      margin-bottom: 8px;
+    }
+    .kicker i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    h1 { font-size: clamp(22px, 3vw, 34px); font-weight: 600; letter-spacing: -0.02em; text-shadow: 0 4px 24px rgba(0,0,0,0.65); }
+    .sub { margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+
+    /* Console de choix de zone en bas */
+    #hub-console {
+      position: relative; z-index: 2;
+      width: min(640px, calc(100vw - 24px));
+      padding: 14px 16px; border-radius: 16px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #zone-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .zchip {
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted); font: inherit; font-size: 11px; cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .zchip:hover { color: var(--text); border-color: var(--accent-border); }
+    .zchip.active { background: rgba(253, 230, 138, 0.16); color: #fef3c7; border-color: rgba(253, 230, 138, 0.55); }
+
+    #zone-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .zc-info { display: flex; flex-direction: column; gap: 2px; }
+    #zc-name { font-size: 14px; font-weight: 600; color: var(--text); }
+    #zc-meta { font-size: 11.5px; color: var(--muted); }
+    #zc-weight { font-size: 11px; color: #7dd3fc; font-variant-numeric: tabular-nums; }
+    #btn-launch {
+      min-height: 38px; padding: 0 18px; border-radius: 999px;
+      border: 1px solid var(--accent-border);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.16));
+      color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+    #btn-launch:hover:not(:disabled) { transform: translateY(-1px); background: rgba(56, 189, 248, 0.36); box-shadow: 0 0 20px rgba(56,189,248,0.28); }
+    #btn-launch.ready { border-color: rgba(52, 211, 153, 0.55); }
+
+    #exp-row { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--muted); }
+    #exp-bar { flex: 1; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+    #exp-fill {
+      display: block; width: 100%; height: 100%; transform-origin: left center; transform: scaleX(0.05);
+      background: linear-gradient(90deg, #38bdf8, #58c7cb 60%, #fde68a);
+    }
+    #exp-stat { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* HUD en cours d'intro & streaming HD post-crue */
+    #stage-hud {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30;
+      padding: 8px 14px; border-radius: 11px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      font-size: 12px; color: var(--text); white-space: nowrap;
+    }
+    #hd-toast {
+      position: fixed; right: 14px; bottom: 16px; z-index: 30;
+      width: 268px; padding: 11px 13px; border-radius: 11px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      font-size: 11.5px;
+    }
+    .hd-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 7px; }
+    #hd-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .hd-row { display: flex; align-items: center; gap: 7px; }
+    .hd-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(148, 163, 184, 0.45); flex-shrink: 0; }
+    .hd-row[data-st="loading"] .hd-dot { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+    .hd-row[data-st="done"] .hd-dot { background: #34d399; }
+    .hd-name { flex: 1; color: var(--text); }
+    .hd-val { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 10.5px; }
+  </style>
+</head>
+<body>
+  <div id="sim-bar" role="group" aria-label="Simulation de débit Internet">
+    <span class="sim-lbl">Débit simulé :</span>
+    <button type="button" class="sim-btn active" data-speed="0">Local / Fibre</button>
+    <button type="button" class="sim-btn" data-speed="1875000">4G (15 Mbps)</button>
+    <button type="button" class="sim-btn" data-speed="500000">4G faible (4 Mbps)</button>
+  </div>
+
+  <div id="lab-right">
+    <button type="button" id="btn-replay" class="top-link">Rejouer</button>
+    <a href="./index.html" class="top-link">Version de base →</a>
+  </div>
+
+  <section id="hub" aria-label="Sélecteur 3D des zones du lac">
+    <canvas id="hub-canvas"></canvas>
+    <div id="hub-head">
+      <div class="kicker"><i></i>Essai Web Rapide · 0 Mo au premier affichage</div>
+      <h1>Lac de Cazaux-Sanguinet</h1>
+      <p class="sub">Cliquez une zone en surbrillance sur le lac 3D ou lancez le Lac entier en mode Express</p>
+    </div>
+
+    <div id="hub-console">
+      <div id="zone-chips" role="group" aria-label="Zones accessibles"></div>
+      <div id="zone-card">
+        <div class="zc-info">
+          <span id="zc-name">Lac entier · Cazaux-Sanguinet</span>
+          <span id="zc-meta"></span>
+          <span id="zc-weight"></span>
+        </div>
+        <button type="button" id="btn-launch">Lancer le Lac entier</button>
+      </div>
+      <div id="exp-row">
+        <div id="exp-bar"><span id="exp-fill"></span></div>
+        <span id="exp-stat">Pack Express…</span>
+      </div>
+    </div>
+  </section>
+
+  <div id="stage-hud" hidden><span id="stage-label"></span></div>
+
+  <aside id="hd-toast" hidden aria-label="Streaming HD en arrière-plan">
+    <div class="hd-title">Streaming HD post-crue</div>
+    <ul id="hd-list"></ul>
+  </aside>
+
+  <script type="module" src="/src/introLab.js"></script>
+</body>
+</html>

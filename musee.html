@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Musée du Lac de Sanguinet — 3 800 ans d'histoire en 3D</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230c1829'/><text x='32' y='44' font-size='34' text-anchor='middle'>🏛️</text></svg>" />
+  <style>
+    :root {
+      --bg: #07101c;
+      --glass: rgba(10, 17, 27, 0.72);
+      --glass-strong: rgba(10, 17, 27, 0.84);
+      --ring: 0 0 0 1px rgba(255, 255, 255, 0.09);
+      --ring-accent: 0 0 0 1px rgba(56, 189, 248, 0.44);
+      --ring-amber: 0 0 0 1px rgba(251, 191, 36, 0.45);
+      --gold: #fbbf24;
+      --cyan: #38bdf8;
+      --coral: #fb7185;
+      --emerald: #34d399;
+      --text: #eef5fc;
+      --muted: rgba(203, 219, 236, 0.82);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-weight: 300; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+    /* Vignettage doux et teinte plongée */
+    body::after {
+      content: ''; position: fixed; inset: 0; z-index: 6; pointer-events: none;
+      background: radial-gradient(ellipse at 50% 48%, transparent 60%, rgba(4, 10, 20, 0.40) 100%);
+      transition: background 0.55s ease;
+    }
+    body.dive-mode::after {
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(14, 116, 144, 0.08) 38%, rgba(2, 22, 38, 0.72) 100%),
+        linear-gradient(180deg, rgba(56, 189, 248, 0.14) 0%, transparent 28%, rgba(2, 18, 34, 0.42) 100%);
+    }
+
+    /* Écran de chargement épuré (Maquette A) */
+    #loader {
+      position: fixed; inset: 0; z-index: 70;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: radial-gradient(ellipse at 50% 42%, #112238 0%, #071019 75%);
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .ld-title { font-size: 20px; letter-spacing: -0.01em; color: #eef5fc; }
+    .ld-sub { font-size: 12.5px; color: var(--muted); }
+    .ld-track { width: min(300px, 76vw); height: 4px; border-radius: 2px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    #ld-bar { width: 12%; height: 100%; border-radius: 2px; background: var(--cyan); transition: width 0.2s ease; }
+
+    /* Barre supérieure compacte (< 56 px) */
+    #topbar {
+      position: fixed; top: 16px; left: 20px; right: 20px; z-index: 25;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      pointer-events: none;
+    }
+    .tb-group { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; pointer-events: auto; flex-shrink: 0; }
+    .tb-brand {
+      display: flex; flex-direction: column; gap: 1px;
+      padding: 6px 12px; border-radius: 6px;
+      background: var(--glass); box-shadow: var(--ring), 0 10px 26px rgba(0,0,0,0.26);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .tb-kicker { font-size: 10.5px; color: var(--muted); letter-spacing: 0.02em; }
+    .tb-name { font-size: 14px; color: #eef5fc; }
+
+    .pill-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 34px; padding: 0 12px; border: 0; border-radius: 3px;
+      background: var(--glass); box-shadow: var(--ring), 0 8px 20px rgba(0,0,0,0.26);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      color: var(--text); font: inherit; font-size: 12px; text-decoration: none;
+      cursor: pointer; white-space: nowrap; transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .pill-btn:hover { background: var(--glass-strong); box-shadow: var(--ring-accent); color: #ffffff; }
+    .pill-btn.active { background: rgba(56, 189, 248, 0.18); box-shadow: inset 0 -2px 0 var(--cyan), var(--ring-accent); color: #ffffff; }
+    .pill-btn.gold { background: var(--glass-strong); box-shadow: var(--ring-amber); color: #fde68a; }
+    .pill-btn.dive.active { background: rgba(14, 165, 233, 0.28); box-shadow: inset 0 -2px 0 #7dd3fc, var(--ring-accent); color: #ffffff; }
+
+    .seg {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px;
+      border-radius: 3px; background: rgba(255, 255, 255, 0.05);
+    }
+    .seg button {
+      height: 28px; padding: 0 8px; border: 0; border-radius: 2px;
+      background: transparent; color: var(--muted); font: inherit; font-size: 11.5px;
+      cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease;
+    }
+    .seg button.active { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+
+    /* Carte narrative unifiée (un seul point de lecture clair : Quoi · Niveau d'eau · Pourquoi) */
+    #doc-banner {
+      position: fixed; left: 20px; bottom: 132px; z-index: 22;
+      width: min(372px, calc(100vw - 40px));
+      padding: 14px 16px; border-radius: 6px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: var(--ring), 0 18px 46px rgba(0, 0, 0, 0.36);
+      display: flex; flex-direction: column; gap: 10px;
+      pointer-events: auto;
+      transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease;
+    }
+    #doc-banner.alert { box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.55), 0 18px 46px rgba(0, 0, 0, 0.42); }
+    body.dive-mode #doc-banner { opacity: 0; pointer-events: none; transform: translateY(14px); }
+
+    .db-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .db-head-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    #db-step {
+      padding: 2px 7px; border-radius: 2px; font-family: "Geist Mono Variable", "Geist Mono", monospace;
+      font-size: 10.5px; background: rgba(56, 189, 248, 0.16); color: #7dd3fc; white-space: nowrap;
+    }
+    #doc-banner.alert #db-step { background: rgba(251, 113, 133, 0.18); color: #fecdd3; }
+    #kicker-era { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #year-display {
+      font-family: "Geist Mono Variable", "Geist Mono", monospace;
+      font-size: 16px; color: #eef5fc; white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+
+    /* Jauge horizontale du niveau d'eau (remplace les multiples encarts chiffrés) */
+    .db-water-box {
+      padding: 9px 11px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .db-water-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+    .db-water-top span:first-child { color: var(--muted); }
+    #ngf-display { font-family: "Geist Mono Variable", "Geist Mono", monospace; font-size: 13px; color: #7dd3fc; font-variant-numeric: tabular-nums; }
+    .water-tube {
+      position: relative; width: 100%; height: 5px; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.10); overflow: hidden;
+    }
+    #water-tube-fill {
+      height: 100%; width: 15%; border-radius: 3px;
+      background: linear-gradient(90deg, #58c7cb 0%, #38bdf8 55%, #126da8 100%);
+      transition: width 0.15s linear;
+    }
+    .db-water-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 10.5px; color: var(--muted); font-family: "Geist Mono Variable", "Geist Mono", monospace;
+    }
+    #ngf-delta { color: #cbd5e1; }
+    #kpi-sunk { color: #fde68a; }
+
+    .db-content { display: flex; flex-direction: column; gap: 5px; }
+    #db-title { font-size: 15px; line-height: 1.28; color: #ffffff; }
+    #db-sub { font-size: 12.2px; line-height: 1.48; color: rgba(226, 232, 240, 0.90); }
+    .db-cause-box {
+      padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11.8px; line-height: 1.44; color: #bae6fd;
+    }
+    .db-cause-lbl { color: var(--muted); margin-right: 4px; }
+
+    .db-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 2px;
+    }
+    .db-nav-grp { display: flex; gap: 5px; }
+    .db-nav-btn {
+      height: 30px; padding: 0 10px; border: 0; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.06); color: var(--text); font: inherit; font-size: 11.5px;
+      cursor: pointer; transition: background 0.14s ease;
+    }
+    .db-nav-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+    .db-nav-btn:disabled { opacity: 0.35; cursor: default; }
+    #db-action {
+      height: 30px; padding: 0 11px; border: 0; border-radius: 3px;
+      background: rgba(56, 189, 248, 0.18); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.40);
+      color: #e0f2fe; font: inherit; font-size: 11.5px; cursor: pointer; white-space: nowrap;
+    }
+    #db-action:hover { background: rgba(56, 189, 248, 0.30); color: #ffffff; }
+    .sr-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+    /* Coupe géologique à la demande (bouton Coupe -> droite, fermé par défaut) */
+    #depth-legend {
+      position: fixed; right: 20px; top: 68px; z-index: 23;
+      width: 260px; padding: 12px 14px; border-radius: 6px;
+      background: var(--glass-strong); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--ring), 0 16px 40px rgba(0,0,0,0.34);
+      display: flex; flex-direction: column; gap: 8px;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    #depth-legend.collapsed, body.dive-mode #depth-legend {
+      transform: translateX(calc(100% + 28px)); opacity: 0; pointer-events: none;
+    }
+    .dl-title { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    #dl-ngf-mini { font-family: "Geist Mono Variable", "Geist Mono", monospace; color: #7dd3fc; }
+    #strat-svg { width: 100%; height: 136px; display: block; border-radius: 4px; background: rgba(5, 11, 20, 0.56); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+    .kpi-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+    .kpi-box { padding: 7px 9px; border-radius: 4px; background: rgba(255,255,255,0.04); display: flex; justify-content: space-between; align-items: baseline; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 12.5px; color: #7dd3fc; font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+
+    /* Tiroir Archives CRESS & réglages secondaires (bouton Archives -> droite, fermé par défaut) */
+    #history-panel {
+      position: fixed; top: 68px; right: 20px; bottom: 132px; z-index: 23;
+      width: 320px; border-radius: 6px; contain: layout style;
+      background: var(--glass-strong); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+      box-shadow: var(--ring), 0 18px 46px rgba(0,0,0,0.40);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: transform 0.24s ease, opacity 0.24s ease;
+    }
+    #history-panel.collapsed, body.dive-mode #history-panel { transform: translateX(calc(100% + 28px)); opacity: 0; pointer-events: none; }
+    .hp-head { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: space-between; }
+    .hp-title { font-size: 13px; color: #eef5fc; }
+    .hp-tools { padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px; }
+    .hp-tools-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); }
+    .hp-body {
+      padding: 12px 14px 16px; overflow-y: auto; flex: 1;
+      display: flex; flex-direction: column; gap: 11px;
+      scrollbar-width: thin; scrollbar-color: rgba(148,197,255,0.28) transparent;
+    }
+    .story-box { padding: 10px 12px; border-radius: 4px; background: rgba(255,255,255,0.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
+    .story-era { font-size: 10.5px; color: var(--gold); margin-bottom: 3px; font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+    #story-headline { font-size: 13px; color: #ffffff; margin-bottom: 4px; line-height: 1.3; }
+    #story-text { font-size: 11.8px; line-height: 1.48; color: var(--muted); }
+
+    .sec-hdr { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    #sites-list { display: flex; flex-direction: column; gap: 6px; }
+    .site-card {
+      padding: 8px 10px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+      cursor: pointer; transition: background 0.15s ease, box-shadow 0.15s ease;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .site-card:hover { background: rgba(255, 255, 255, 0.09); box-shadow: var(--ring-accent); }
+    .site-card.selected { background: rgba(251, 191, 36, 0.10); box-shadow: var(--ring-amber); }
+    .sc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .sc-name { font-size: 12.2px; color: #f8fafc; }
+    .sc-badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; white-space: nowrap; font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+    .st-future { background: rgba(148,163,184,0.14); color: #94a3b8; }
+    .st-active { background: rgba(251,191,36,0.18); color: #fde68a; }
+    .st-threat { background: rgba(251,113,133,0.20); color: #fecdd3; }
+    .st-submerged { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+    .sc-meta { font-size: 10.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+
+    #site-detail {
+      padding: 10px 12px; border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05); box-shadow: var(--ring-accent);
+      display: none; flex-direction: column; gap: 8px;
+    }
+    #site-detail.open { display: flex; }
+    #sd-title { font-size: 12.8px; color: #fde68a; }
+    #sd-desc { font-size: 11.5px; line-height: 1.46; color: #e2e8f0; }
+    .sd-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .sd-act-btn {
+      height: 30px; padding: 0 8px; border: 0; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08); color: #fef3c7; font: inherit; font-size: 11px; cursor: pointer;
+    }
+    .sd-act-btn:hover { background: rgba(251, 191, 36, 0.24); }
+    .sd-act-btn.dive { background: rgba(56, 189, 248, 0.16); color: #e0f2fe; }
+    .sd-act-btn.dive:hover { background: rgba(56, 189, 248, 0.30); }
+    #sd-ev { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+    #sd-ev li { font-size: 10.8px; line-height: 1.38; color: #cbd5e1; }
+    .ev-tag { display: inline-block; margin-right: 5px; padding: 1px 6px; border-radius: 2px; font-size: 9.5px; line-height: 14px; }
+    .ev-A { background: rgba(52,211,153,0.18); color: #a7f3d0; }
+    .ev-H { background: rgba(148,163,184,0.14); color: #cbd5e1; }
+    .ev-R { background: rgba(251,191,36,0.16); color: #fde68a; }
+
+    /* Mode Plongée CRESS */
+    #dive-hud {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(24px);
+      z-index: 28; width: min(740px, calc(100vw - 28px));
+      padding: 12px 14px; border-radius: 6px;
+      background: var(--glass-strong); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--ring-accent), 0 18px 46px rgba(0, 0, 0, 0.44);
+      display: flex; flex-direction: column; gap: 10px;
+      opacity: 0; visibility: hidden; pointer-events: none; transition: all 0.28s ease;
+    }
+    body.dive-mode #dive-hud { opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+    body.dive-mode #timeline-dock { transform: translateY(150px); opacity: 0; pointer-events: none; }
+    .dh-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .dh-telemetry { display: flex; align-items: center; gap: 12px; font-size: 12px; color: #7dd3fc; font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+    .dh-badge { padding: 2px 8px; border-radius: 3px; background: rgba(56, 189, 248, 0.18); color: #e0f2fe; font-size: 11px; }
+    .dh-sites { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dh-site-btn {
+      height: 30px; padding: 0 10px; border: 0; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.06); color: #bae6fd; font: inherit; font-size: 11.5px; cursor: pointer;
+    }
+    .dh-site-btn:hover, .dh-site-btn.active { background: rgba(56, 189, 248, 0.24); box-shadow: inset 0 -2px 0 var(--cyan); color: #ffffff; }
+    .dh-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    #dh-note { font-size: 11.5px; color: var(--muted); flex: 1; min-width: 200px; }
+
+    /* Repères 3D sur la scène */
+    #pins-layer { position: fixed; inset: 0; z-index: 14; pointer-events: none; overflow: hidden; }
+    .pin {
+      position: absolute; top: 0; left: 0; transform: translate(-50%, -100%);
+      will-change: translate; contain: layout style;
+      pointer-events: auto; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 24px; padding: 0 10px 0 8px; border: 0; border-radius: 999px;
+      font: inherit; font-size: 11.5px; white-space: nowrap;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--ring), 0 6px 18px rgba(0,0,0,0.34);
+      transition: background 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+    .pin .pin-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
+    .pin::after { content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); width: 1px; height: 8px; background: rgba(255,255,255,0.45); }
+    .pin.st-active { background: var(--glass-strong); box-shadow: var(--ring-amber); color: #fde68a; }
+    .pin.st-threat { background: var(--glass-strong); box-shadow: 0 0 0 1px rgba(251,113,133,0.65); color: #fecdd3; }
+    .pin.st-submerged { background: var(--glass); box-shadow: var(--ring-accent); color: #bae6fd; }
+    .pin.st-future { background: rgba(10, 17, 27, 0.48); box-shadow: var(--ring); color: #94a3b8; opacity: 0.72; }
+    .pin.pin-dune { background: var(--glass-strong); box-shadow: var(--ring-amber); color: #f5d896; }
+    .pin.pin-musee { background: var(--glass-strong); box-shadow: var(--ring-amber); color: #fde68a; }
+
+    #src {
+      position: fixed; right: 20px; bottom: 118px; z-index: 21;
+      padding: 5px 10px; border-radius: 3px;
+      background: var(--glass); box-shadow: var(--ring);
+      font-size: 10.5px; color: var(--muted); pointer-events: auto;
+    }
+
+    /* Frise chronologique basse épurée */
+    #timeline-dock {
+      position: fixed; left: 20px; right: 20px; bottom: 16px; z-index: 25;
+      padding: 10px 14px; border-radius: 6px; contain: layout style;
+      background: var(--glass-strong); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+      box-shadow: var(--ring), 0 16px 40px rgba(0,0,0,0.36);
+      display: flex; flex-direction: column; gap: 8px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    .tl-controls { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+    #btn-play {
+      height: 32px; padding: 0 14px; border: 0; border-radius: 3px;
+      background: var(--cyan); color: #06202e; font: inherit; font-size: 12px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    #btn-play.playing { background: rgba(56, 189, 248, 0.24); box-shadow: var(--ring-accent); color: #ffffff; }
+    .tl-slider-wrap { flex: 1; min-width: 120px; display: flex; align-items: center; }
+    #year-slider {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px;
+      background: rgba(255, 255, 255, 0.14); accent-color: var(--cyan); outline: none; cursor: pointer;
+    }
+    #year-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: #ffffff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.45); cursor: grab;
+    }
+    #year-slider::-moz-range-thumb {
+      width: 14px; height: 14px; border-radius: 50%; background: #ffffff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.45); cursor: grab;
+    }
+
+    .epochs-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .ep-btn {
+      padding: 6px 8px; border: 0; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.05); color: var(--muted); font: inherit; text-align: left;
+      cursor: pointer; display: flex; flex-direction: column; gap: 1px; overflow: hidden;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .ep-btn:hover { background: rgba(255, 255, 255, 0.11); color: #ffffff; }
+    .ep-btn.active {
+      background: rgba(56, 189, 248, 0.16); box-shadow: inset 0 -2px 0 var(--cyan); color: #ffffff;
+    }
+    .ep-y { font-size: 10.5px; color: #7dd3fc; font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+    .ep-l { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+    .ep-n { font-size: 9.5px; color: var(--muted); font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+
+    /* Toast */
+    #toast {
+      position: fixed; left: 50%; top: 68px; transform: translateX(-50%) translateY(-8px);
+      z-index: 40; padding: 7px 14px; border-radius: 3px;
+      background: var(--glass-strong); box-shadow: var(--ring-accent); color: #eef5fc;
+      font-size: 12px; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Modale Vitrine 3D */
+    #vitrine-modal {
+      width: min(1020px, calc(100vw - 32px)); height: min(660px, calc(100vh - 32px));
+      max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible;
+    }
+    #vitrine-modal[open] { display: flex; }
+    #vitrine-modal::backdrop { background: rgba(4, 10, 20, 0.78); backdrop-filter: blur(12px); }
+    .vit-card {
+      width: 100%; height: 100%; border-radius: 6px; overflow: hidden;
+      background: var(--glass-strong); box-shadow: var(--ring), 0 28px 80px rgba(0, 0, 0, 0.65);
+      display: flex; flex-direction: column;
+    }
+    .vit-head { padding: 12px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .vit-head-title { display: flex; align-items: baseline; gap: 10px; font-size: 15px; color: #eef5fc; }
+    .vit-head-title h1 { font-size: inherit; margin: 0; }
+    .vit-head-sub { font-size: 11.5px; color: var(--muted); }
+    .vit-close-form { display: contents; }
+    #vit-close {
+      width: 32px; height: 32px; border: 0; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: 14px; cursor: pointer; display: grid; place-items: center;
+    }
+    #vit-close:hover { background: rgba(251, 113, 133, 0.22); }
+    .vit-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.35fr 1fr; }
+    .vit-stage-wrap {
+      position: relative; min-height: 0;
+      background: radial-gradient(ellipse at 50% 45%, #162944 0%, #091322 72%, #050a14 100%);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    #vit-stage { width: 100%; height: 100%; cursor: grab; }
+    #vit-stage:active { cursor: grabbing; }
+    .vit-hint { position: absolute; left: 12px; top: 12px; pointer-events: none; padding: 4px 10px; border-radius: 3px; background: var(--glass); box-shadow: var(--ring); font-size: 10.5px; color: var(--muted); }
+    .vit-stage-tools { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
+    .vit-stage-tools > div { display: flex; gap: 6px; pointer-events: auto; }
+    .vit-mini-btn { height: 30px; padding: 0 10px; border: 0; border-radius: 3px; background: var(--glass-strong); box-shadow: var(--ring); color: #e2e8f0; font: inherit; font-size: 11px; cursor: pointer; }
+    .vit-mini-btn.active { background: rgba(56, 189, 248, 0.22); box-shadow: inset 0 -2px 0 var(--cyan); color: #ffffff; }
+    .vit-info { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    #vit-era { font-size: 10.5px; color: var(--gold); font-family: "Geist Mono Variable", "Geist Mono", monospace; }
+    #vit-title { font-size: 17px; line-height: 1.25; color: #ffffff; }
+    .vit-meta-grid { display: grid; grid-template-columns: 1fr; gap: 5px; padding: 9px 11px; border-radius: 4px; background: rgba(255,255,255,0.04); font-size: 11.5px; color: #cbd5e1; }
+    .vit-meta-row { display: flex; gap: 6px; }
+    .vit-meta-row strong { color: #7dd3fc; min-width: 78px; flex-shrink: 0; }
+    #vit-story { font-size: 12.2px; line-height: 1.5; color: #e2e8f0; }
+    #vit-highlights { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+    #vit-highlights li { font-size: 11.5px; line-height: 1.4; color: var(--muted); padding-left: 14px; position: relative; }
+    #vit-highlights li::before { content: '·'; position: absolute; left: 2px; color: var(--cyan); }
+    #vit-visit-site { margin-top: auto; height: 34px; padding: 0 14px; border: 0; border-radius: 3px; background: var(--cyan); color: #06202e; font: inherit; font-size: 12px; cursor: pointer; }
+    #vit-tabs { padding: 8px 12px; border-top: 1px solid rgba(255,255,255,0.08); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .vit-tab { height: 34px; padding: 0 8px; border: 0; border-radius: 3px; background: rgba(255,255,255,0.05); color: var(--muted); font: inherit; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; overflow: hidden; }
+    .vit-tab.active { background: rgba(56,189,248,0.18); box-shadow: inset 0 -2px 0 var(--cyan); color: #ffffff; }
+
+    @media (max-width: 860px) {
+      #topbar { top: 10px; left: 10px; right: 10px; flex-wrap: wrap; gap: 6px; }
+      .tb-group { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+      .tb-group::-webkit-scrollbar { display: none; }
+      #doc-banner { left: 10px; right: 10px; width: auto; bottom: 114px; padding: 11px 12px; gap: 8px; }
+      #history-panel, #depth-legend { top: 96px; right: 10px; width: min(320px, calc(100vw - 20px)); bottom: 114px; }
+      #timeline-dock { left: 10px; right: 10px; bottom: 10px; padding: 8px 10px; }
+      .tl-controls { flex-wrap: wrap; gap: 6px; }
+      .epochs-row { display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+      .epochs-row::-webkit-scrollbar { display: none; }
+      .ep-btn { flex: 0 0 auto; min-width: 92px; padding: 5px 8px; }
+      .ep-n { display: none; }
+      .vit-main { grid-template-columns: 1fr; grid-template-rows: 240px 1fr; }
+      .vit-stage-wrap { border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+      #vit-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .tb-kicker { display: none; }
+      .tb-brand { padding: 6px 10px; }
+      .tb-name { font-size: 12.5px; }
+      .pill-btn { height: 30px; padding: 0 9px; font-size: 11px; }
+      #btn-camfollow, #btn-overview { display: none; }
+      #src { right: 10px; bottom: 102px; font-size: 9.5px; padding: 3px 7px; }
+      #doc-banner { bottom: 132px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loader">
+    <div class="ld-title">Musée du Lac · Sanguinet</div>
+    <div class="ld-sub" id="ld-sub">Reconstitution en 7 étapes (de −1800 à aujourd’hui)…</div>
+    <div class="ld-track"><div id="ld-bar"></div></div>
+  </div>
+
+  <div id="pins-layer"></div>
+
+  <header id="topbar">
+    <div class="tb-group">
+      <a class="pill-btn" href="./index.html" title="Retourner à la carte 3D du lac">← Lac 3D</a>
+      <div class="tb-brand">
+        <span class="tb-kicker">Musée du Lac · CRESS</span>
+        <span class="tb-name">Comment le lac s’est formé en 3 800 ans</span>
+      </div>
+    </div>
+
+    <div class="tb-group">
+      <button class="pill-btn" id="btn-vitrine" type="button" title="Examiner les 5 objets découverts sous l’eau">Vitrine 3D</button>
+      <button class="pill-btn dive" id="btn-dive" type="button" title="Plonger sous l’eau avec les archéologues du CRESS">Plonger</button>
+      <button class="pill-btn" id="btn-cutaway" type="button" title="Voir la coupe du terrain et le niveau de l’eau">Coupe</button>
+      <button class="pill-btn" id="btn-panel" type="button" title="Afficher les 5 sites et options d’affichage">Archives</button>
+      <button class="pill-btn" id="btn-audio" type="button" title="Activer l’ambiance sonore">Son</button>
+    </div>
+  </header>
+
+  <section id="doc-banner" aria-live="polite">
+    <div class="db-head">
+      <div class="db-head-left">
+        <span id="db-step">Étape 1 / 7</span>
+        <span id="kicker-era">Âge du Bronze</span>
+      </div>
+      <span id="year-display">1800 av. J.-C.</span>
+      <span id="db-icon" class="sr-meta" aria-hidden="true"></span>
+      <span id="epoch-name" class="sr-meta" aria-hidden="true"></span>
+      <span id="db-tag" class="sr-meta" aria-hidden="true"></span>
+    </div>
+
+    <div class="db-water-box">
+      <div class="db-water-top">
+        <span>Niveau de l’eau</span>
+        <span id="ngf-display">6,40 m NGF</span>
+      </div>
+      <div class="water-tube"><div id="water-tube-fill"></div></div>
+      <div class="db-water-foot">
+        <span id="ngf-delta">−14,3 m vs 2026</span>
+        <span id="kpi-sunk">0 / 5 noyés</span>
+      </div>
+    </div>
+
+    <div class="db-content">
+      <h2 id="db-title">La rivière Gourgue coule vers l’océan</h2>
+      <p id="db-sub">Le grand lac n’existe pas encore : le premier village, Matocq, s’installe au sec sur la berge de la rivière.</p>
+      <p class="db-cause-box"><span class="db-cause-lbl">Pourquoi :</span><span id="db-cause">Aucune dune ne bloque encore la rivière vers l’Atlantique.</span></p>
+    </div>
+
+    <div class="db-actions">
+      <div class="db-nav-grp">
+        <button id="btn-prev-ep" class="db-nav-btn" type="button">← Précédent</button>
+        <button id="btn-next-ep" class="db-nav-btn" type="button">Suivant →</button>
+      </div>
+      <button id="db-action" type="button">Voir l’objet 3D</button>
+    </div>
+  </section>
+
+  <aside id="depth-legend" class="collapsed" aria-label="Coupe du terrain">
+    <div class="dl-title">
+      <span>Coupe · Vallée → Lac</span>
+      <span id="dl-ngf-mini">6,4 m</span>
+    </div>
+    <svg id="strat-svg" viewBox="0 0 200 136" aria-label="Coupe du niveau d’eau et des 5 villages"></svg>
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <span class="kpi-lbl">Surface en eau</span>
+        <span class="kpi-val" id="kpi-area">140 ha</span>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="history-panel" class="collapsed" aria-label="Archives et réglages">
+    <div class="hp-head">
+      <div class="hp-title">Archives CRESS &amp; Sites</div>
+    </div>
+    <div class="hp-tools">
+      <div class="hp-tools-row">
+        <span>Affichage 3D</span>
+        <button class="pill-btn" id="btn-xray" type="button" style="height:26px;padding:0 9px;font-size:11px;">Eau claire</button>
+      </div>
+      <div class="seg" role="group" aria-label="Mode de restitution">
+        <button type="button" data-restit="auto" class="active">Réaliste</button>
+        <button type="button" data-restit="domaine">Domaine</button>
+        <button type="button" data-restit="strict">Élévations</button>
+        <button type="button" data-restit="vestiges">Vestiges</button>
+      </div>
+    </div>
+    <div class="hp-body">
+      <div class="story-box">
+        <div class="story-era" id="story-era">Âge du Bronze · 1800 av. J.-C.</div>
+        <div id="story-headline">Matocq : les premiers riverains de la Gourgue</div>
+        <div id="story-text">Avant la naissance du grand lac, la rivière Gourgue s’écoule librement vers l’Atlantique au fond d’une vallée boisée.</div>
+      </div>
+
+      <div class="sec-hdr">
+        <span>Les 5 villages par altitude</span>
+        <span id="active-count">1 habité</span>
+      </div>
+      <div id="sites-list"></div>
+
+      <div id="site-detail">
+        <div id="sd-title"></div>
+        <div id="sd-desc"></div>
+        <div class="sd-btn-row">
+          <button class="sd-act-btn" id="sd-vitrine-btn" type="button">Objet 3D</button>
+          <button class="sd-act-btn dive" id="sd-dive-btn" type="button">Plonger ici</button>
+        </div>
+        <ul id="sd-ev"></ul>
+      </div>
+    </div>
+  </aside>
+
+  <section id="dive-hud" aria-label="Exploration sous-marine CRESS">
+    <div class="dh-top">
+      <div class="dh-telemetry">
+        <span class="dh-badge">PLONGÉE CRESS</span>
+        <span id="dh-depth">Prof. −4,2 m</span>
+        <span>14 °C</span>
+        <span id="dh-site-name">Losa · Fanum &amp; Longs Ponts</span>
+      </div>
+      <button class="pill-btn gold" id="dh-surface" type="button" style="height:30px;padding:0 11px;">Surface</button>
+    </div>
+    <div class="dh-sites" id="dh-sites"></div>
+    <div class="dh-actions">
+      <div id="dh-note">Déplacez la caméra autour des vestiges éclairés par le phare de plongée.</div>
+      <button class="pill-btn gold" id="dh-open-vitrine" type="button" style="height:30px;padding:0 11px;">Examiner l’objet en 3D</button>
+    </div>
+  </section>
+
+  <footer id="timeline-dock">
+    <div class="tl-controls">
+      <button id="btn-play" type="button">▶ Lancer le récit</button>
+      <button id="btn-speed" class="pill-btn" type="button" style="height:32px;padding:0 10px;" title="Vitesse de défilement">×1</button>
+      <button id="btn-camfollow" class="pill-btn active" type="button" style="height:32px;padding:0 10px;" title="Suivi automatique de la caméra">Caméra auto</button>
+      <button id="btn-overview" class="pill-btn" type="button" style="height:32px;padding:0 10px;" title="Vue d’ensemble de la vallée">Vue vallée</button>
+      <div class="tl-slider-wrap">
+        <input id="year-slider" type="range" min="-1800" max="2026" step="1" value="-1800" aria-label="Année historique" />
+      </div>
+    </div>
+    <div class="epochs-row" id="epochs-row"></div>
+  </footer>
+
+  <dialog id="vitrine-modal" closedby="any" aria-labelledby="vit-modal-heading">
+    <div class="vit-card">
+      <div class="vit-head">
+        <div class="vit-head-title">
+          <h1 id="vit-modal-heading">Vitrine 3D · Collections du Musée du Lac</h1>
+          <span class="vit-head-sub">5 objets CRESS manipulables à 360°</span>
+        </div>
+        <form method="dialog" class="vit-close-form">
+          <button id="vit-close" aria-label="Fermer la vitrine" autofocus>✕</button>
+        </form>
+      </div>
+      <div class="vit-main">
+        <div class="vit-stage-wrap">
+          <div class="vit-hint">Cliquer-glisser pour tourner · Molette pour zoomer</div>
+          <div id="vit-stage"></div>
+          <div class="vit-stage-tools">
+            <div>
+              <button id="vit-prev" class="vit-mini-btn" type="button">← Précédent</button>
+              <button id="vit-next" class="vit-mini-btn" type="button">Suivant →</button>
+            </div>
+            <div>
+              <button id="vit-spin" class="vit-mini-btn active" type="button">Rotation</button>
+              <button id="vit-wire" class="vit-mini-btn" type="button">Filaire</button>
+            </div>
+          </div>
+        </div>
+        <div class="vit-info">
+          <div id="vit-era"></div>
+          <h2 id="vit-title"></h2>
+          <div class="vit-meta-grid">
+            <div class="vit-meta-row"><strong>Origine</strong><span id="vit-origin"></span></div>
+            <div class="vit-meta-row"><strong>Matériau</strong><span id="vit-mat"></span></div>
+            <div class="vit-meta-row"><strong>Dimensions</strong><span id="vit-dim"></span></div>
+          </div>
+          <p id="vit-story"></p>
+          <ul id="vit-highlights"></ul>
+          <button id="vit-visit-site" type="button">Voir le site de découverte</button>
+        </div>
+      </div>
+      <div id="vit-tabs"></div>
+    </div>
+  </dialog>
+
+  <div id="src">CRESS Sanguinet · Musée du Lac · IGN LiDAR HD</div>
+  <div id="toast"></div>
+  <script type="module" src="/src/museeHistoire.js"></script>
+</body>
+</html>

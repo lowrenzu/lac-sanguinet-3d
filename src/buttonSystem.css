@@ -1,0 +1,556 @@
+/* ============================================================================
+   Système de boutons « instrument » — Lac de Cazaux-Sanguinet 3D
+   Chargé EN DERNIER sur chaque page. Coins de 3 px, filet fin, reflet supérieur,
+   rail d'accent 2 px sur l'état actif, biseau en haut à droite (amélioration
+   progressive via corner-shape). Voir design.md § Boutons.
+   Les anciennes feuilles (uiRefresh.css, modernLakeUi.css) posent leurs styles en
+   !important : ce fichier doit donc le faire aussi pour les propriétés de forme.
+   ============================================================================ */
+
+html body:not(#_) {
+  --r-ctl: 3px;
+  --r-ctl-sm: 2px;
+  --r-panel: 6px;
+  --bevel: 6px;
+  --bs-accent: var(--ui-accent, var(--accent, #38bdf8));
+  --bs-accent-rgb: var(--ui-accent-rgb, 56, 189, 248);
+  --bs-line: rgba(255, 255, 255, 0.12);
+  --bs-line-hover: rgba(var(--bs-accent-rgb), 0.72);
+  --bs-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+  --bs-sheen-hover: inset 0 1px 0 rgba(224, 242, 254, 0.36), inset 0 -1px 0 rgba(var(--bs-accent-rgb), 0.22);
+  --bs-drop: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.24);
+  --bs-glow-hover: 0 10px 24px -5px rgba(var(--bs-accent-rgb), 0.36), 0 3px 10px rgba(0, 0, 0, 0.42);
+  --bs-fill: linear-gradient(180deg, rgba(125, 211, 252, 0.11) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(4, 10, 20, 0.42) 100%);
+  --bs-fill-hover:
+    radial-gradient(125% 145% at 50% 0%, rgba(var(--bs-accent-rgb), 0.34) 0%, rgba(var(--bs-accent-rgb), 0.11) 58%, transparent 100%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(var(--bs-accent-rgb), 0.14) 48%, rgba(8, 18, 32, 0.50) 100%);
+  --bs-fill-active:
+    radial-gradient(130% 145% at 50% 0%, rgba(var(--bs-accent-rgb), 0.40) 0%, rgba(var(--bs-accent-rgb), 0.15) 64%, rgba(6, 15, 28, 0.58) 100%);
+  --bs-cta-grad: linear-gradient(135deg,
+    color-mix(in srgb, var(--cta-accent, #38bdf8) 72%, #0ea5e9) 0%,
+    color-mix(in srgb, var(--cta-accent, #38bdf8) 58%, #0369a1) 52%,
+    color-mix(in srgb, var(--cta-accent, #38bdf8) 40%, #082f49) 100%);
+  --bs-glass: rgba(10, 17, 27, 0.74);
+  --bs-glass-strong: rgba(10, 17, 27, 0.88);
+  --bs-rail: inset 0 -2px 0 var(--bs-accent);
+  font-family: var(--font-ui, "IBM Plex Sans Variable", system-ui, sans-serif);
+  letter-spacing: -0.003em;
+}
+
+/* ---------- Typographie des contrôles ---------- */
+html body:not(#_) :is(button, .pill, .chip, .vbtn, .pbtn, .qbtn, .era-btn, .sp-pill, .sp-link, .spec-tab-btn, .sp-subtab,
+  .qd-btn, .pm-item, .pill-btn, .rim, .dock a, .dock button) {
+  font-family: inherit;
+  letter-spacing: 0.002em;
+}
+html body:not(#_) :is(.sval, .row-val, #ngfv, #sonar-depth, #probe-val, #read, .metric strong, .ep-y, .ep-n, .kpi-val) {
+  font-family: var(--font-num) !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* ---------- Focus clavier commun ---------- */
+html body:not(#_) :is(button, a, .chip, [role="button"]):focus-visible {
+  outline: 2px solid #ffffff !important;
+  outline-offset: 2px !important;
+}
+
+/* =============================================================================
+   1. BOUTONS D'OUTILS (barre du haut de la vue lac et des maquettes)
+   ============================================================================= */
+html body:not(#_) #top-tools :is(a, button):not(#compass),
+html body:not(#_) .tool-pill {
+  border-radius: var(--r-ctl) !important;
+  border: 1px solid var(--bs-line) !important;
+  background: var(--bs-fill), var(--bs-glass) !important;
+  box-shadow: var(--bs-sheen), var(--bs-drop) !important;
+  transform: none !important;
+  scale: 1;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, scale 0.15s ease-out !important;
+}
+html body:not(#_) #top-tools :is(a, button):not(#compass):hover:not(.active, [aria-pressed="true"]),
+html body:not(#_) .tool-pill:hover:not(.active) {
+  border-color: var(--bs-line-hover) !important;
+  background: var(--bs-fill-hover), var(--bs-glass-strong) !important;
+  box-shadow: var(--bs-sheen-hover), var(--bs-glow-hover) !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+html body:not(#_) #top-tools :is(a, button):not(#compass):active,
+html body:not(#_) .tool-pill:active { scale: 0.97; transform: none !important; }
+html body:not(#_) :is(#top-tools button.active, .tool-pill.active, #btn-cut.active, #btn-measure.active, #btn-tour.active) {
+  border-color: rgba(var(--bs-accent-rgb), 0.55) !important;
+  background: var(--bs-fill-active), var(--bs-glass-strong) !important;
+  box-shadow: var(--bs-sheen), var(--bs-drop), var(--bs-rail) !important;
+  color: #ffffff !important;
+  animation: none !important;
+}
+html body:not(#_) #top-tools #btn-profile {
+  border-color: rgba(var(--bs-accent-rgb), 0.45) !important;
+  background: var(--bs-fill-active), var(--bs-glass) !important;
+}
+html body:not(#_) #top-tools #btn-ps {
+  font-family: var(--font-num) !important;
+  font-size: 11px !important;
+  color: #bae6fd !important;
+}
+html body:not(#_) #top-tools #btn-ps[aria-pressed="true"],
+html body:not(#_) #top-tools #btn-ps.active {
+  border-color: rgba(56, 189, 248, 0.5) !important;
+  background: var(--bs-fill-active), var(--bs-glass-strong) !important;
+  box-shadow: var(--bs-sheen), var(--bs-drop) !important;
+}
+html body:not(#_) #top-tools button.icon-only { border-radius: var(--r-ctl) !important; }
+/* La boussole reste ronde : forme fonctionnelle */
+html body:not(#_) #compass {
+  border-radius: 50% !important;
+  border: 1px solid var(--bs-line) !important;
+  background: radial-gradient(circle at 32% 28%, rgba(125, 211, 252, 0.16), rgba(8, 15, 26, 0.88) 72%) !important;
+  box-shadow: var(--bs-sheen), var(--bs-drop) !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+html body:not(#_) #compass:hover {
+  border-color: var(--bs-line-hover) !important;
+  box-shadow: var(--bs-sheen-hover), var(--bs-glow-hover) !important;
+}
+
+/* Menu de profil */
+html body:not(#_) .pm-item { border-radius: var(--r-ctl-sm) !important; }
+html body:not(#_) #profile-menu { border-radius: var(--r-panel) !important; }
+
+/* =============================================================================
+   2. PANNEAU GAUCHE (#ui) : réglages, segments, couches, vues, jalons, actions
+   ============================================================================= */
+html body:not(#_) #ui:not(.collapsed) { border-radius: var(--r-panel) !important; }
+html body:not(#_) #ui.collapsed { border-radius: var(--r-ctl) !important; }
+html body:not(#_) :is(#toggle-ui, #ui-toggle) {
+  border-radius: var(--r-ctl-sm) !important;
+  border: 1px solid rgba(var(--bs-accent-rgb), 0.38) !important;
+  background: var(--bs-fill-active) !important;
+  box-shadow: var(--bs-sheen) !important;
+}
+html body:not(#_) :is(#toggle-ui, #ui-toggle):hover { border-color: var(--bs-line-hover) !important; }
+html body:not(#_) :is(#toggle-ui, #ui-toggle):active { transform: none !important; scale: 0.97; }
+
+/* Segments (Bathymétrie / Naturel / Hybride…) */
+html body:not(#_) .seg {
+  border-radius: var(--r-ctl) !important;
+  padding: 2px !important;
+  background: rgba(0, 0, 0, 0.3) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+html body:not(#_) .seg > .seg-glider {
+  border-radius: var(--r-ctl-sm) !important;
+  background: var(--bs-fill-active) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-accent-rgb), 0.42), var(--bs-rail) !important;
+}
+html body:not(#_) :is(.pill, .seg button) { border-radius: var(--r-ctl-sm) !important; }
+html body:not(#_) .seg:not(:has(> .seg-glider)) :is(.pill.active, button.active) {
+  background: var(--bs-fill-active) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-accent-rgb), 0.42), var(--bs-rail) !important;
+  color: #ffffff !important;
+}
+html body:not(#_) :is(.pill, .seg button):active { transform: none !important; scale: 0.97; }
+
+/* Couches : interrupteur à témoin lumineux */
+html body:not(#_) .chip {
+  position: relative;
+  border-radius: var(--r-ctl) !important;
+  border: 1px solid var(--bs-line) !important;
+  background: var(--bs-fill) !important;
+  box-shadow: var(--bs-sheen) !important;
+  color: rgba(232, 240, 249, 0.86) !important;
+  padding-left: 25px !important;
+  padding-right: 6px !important;
+  justify-content: flex-start !important;
+  text-align: left;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body:not(#_) .chip::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 13px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 1px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)) left 1px center / 5px 5px no-repeat,
+    rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: background-position 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+  pointer-events: none;
+}
+html body:not(#_) .chip:hover:not(:has(input:checked), .active) {
+  border-color: var(--bs-line-hover) !important;
+  background: var(--bs-fill-hover) !important;
+  box-shadow: var(--bs-sheen-hover), 0 6px 16px -4px rgba(var(--bs-accent-rgb), 0.25) !important;
+  color: #ffffff !important;
+}
+html body:not(#_) :is(.chip:has(input:checked), .chip.active) {
+  border-color: rgba(var(--bs-accent-rgb), 0.5) !important;
+  background: var(--bs-fill-active) !important;
+  box-shadow: var(--bs-sheen) !important;
+  color: #ffffff !important;
+}
+html body:not(#_) :is(.chip:has(input:checked), .chip.active)::before {
+  background:
+    linear-gradient(#ffffff, #ffffff) right 1px center / 5px 5px no-repeat,
+    rgba(var(--bs-accent-rgb), 0.35);
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-accent-rgb), 0.7), 0 0 8px rgba(var(--bs-accent-rgb), 0.45);
+}
+html body:not(#_) .chip.ngf-real { border-color: rgba(52, 211, 153, 0.45) !important; }
+html body:not(#_) .chip:active { transform: none !important; scale: 0.97; }
+
+/* Vues rapides, ports, actions rapides */
+html body:not(#_) :is(.vbtn, .pbtn, .qbtn) {
+  border-radius: var(--r-ctl) !important;
+  border: 1px solid var(--bs-line) !important;
+  background: var(--bs-fill) !important;
+  box-shadow: var(--bs-sheen) !important;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, scale 0.14s ease-out;
+}
+html body:not(#_) :is(.vbtn, .pbtn, .qbtn):hover:not(.active) {
+  border-color: var(--bs-line-hover) !important;
+  background: var(--bs-fill-hover) !important;
+  box-shadow: var(--bs-sheen-hover), var(--bs-glow-hover) !important;
+  color: #ffffff !important;
+}
+html body:not(#_) :is(.vbtn, .pbtn, .qbtn):active { transform: none !important; scale: 0.97; }
+html body:not(#_) :is(.vbtn, .pbtn).active {
+  border-color: rgba(var(--bs-accent-rgb), 0.55) !important;
+  background: var(--bs-fill-active) !important;
+  box-shadow: var(--bs-sheen), var(--bs-rail) !important;
+}
+
+/* Jalons du niveau du lac : règle graduée */
+html body:not(#_) .era-row {
+  gap: 0 !important;
+  padding-top: 6px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 1px, transparent 1px 12.5%) top / 100% 3px no-repeat;
+}
+html body:not(#_) .era-btn {
+  position: relative;
+  font-family: var(--font-ui) !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em !important;
+  padding-inline: 2px !important;
+  border-radius: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  margin-left: -1px;
+  background: rgba(255, 255, 255, 0.03) !important;
+  box-shadow: none !important;
+  font-size: 10.5px !important;
+}
+html body:not(#_) .era-btn:first-child { margin-left: 0; border-radius: var(--r-ctl-sm) 0 0 var(--r-ctl-sm) !important; }
+html body:not(#_) .era-btn:last-child { border-radius: 0 var(--r-ctl-sm) var(--r-ctl-sm) 0 !important; }
+html body:not(#_) .era-btn:hover:not(.active) { background: rgba(255, 255, 255, 0.07) !important; color: #ffffff; z-index: 1; }
+html body:not(#_) .era-btn.active { z-index: 2; overflow: visible; }
+html body:not(#_) .era-btn.active:not([data-ngf="real"]) { border-color: rgba(251, 191, 36, 0.55) !important; background: rgba(251, 191, 36, 0.13) !important; }
+html body:not(#_) .era-btn.active[data-ngf="real"] { border-color: rgba(52, 211, 153, 0.55) !important; background: rgba(52, 211, 153, 0.13) !important; }
+html body:not(#_) .era-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  translate: -50% 0;
+  border: 4px solid transparent;
+  border-top-color: #fbbf24;
+}
+html body:not(#_) .era-btn.active[data-ngf="real"]::before { border-top-color: #34d399; }
+html body:not(#_) .era-btn:active { transform: none !important; scale: 0.97; }
+
+/* Sections repliables */
+html body:not(#_) .sec > summary { border-radius: var(--r-ctl-sm) !important; }
+
+/* =============================================================================
+   3. ÉCRAN D'ACCUEIL
+   ============================================================================= */
+html body:not(#_) #load #load-box { border-radius: calc(var(--r-panel) + 2px) !important; }
+html body:not(#_) #load .lp-choice { border-radius: var(--r-panel) !important; }
+html body:not(#_) #load .lp-choice-ico { border-radius: var(--r-ctl) !important; }
+html body:not(#_) #load .it-kicker { border-radius: var(--r-ctl-sm) !important; }
+html body:not(#_) #load #load-master-bar,
+html body:not(#_) #load #load-master-fill { border-radius: 1px !important; }
+html body:not(#_) :is(#load #load-enter, #btn-play, #vit-visit-site, #db-action, #gta-splash .splash-cta, #gta-menu .gta-menu-btn.primary) {
+  position: relative;
+  border-radius: var(--r-ctl) !important;
+  border: 1px solid color-mix(in srgb, var(--cta-accent, #38bdf8) 62%, #ffffff) !important;
+  background-image:
+    linear-gradient(112deg, transparent 28%, rgba(255, 255, 255, 0.34) 48%, transparent 68%),
+    var(--bs-cta-grad) !important;
+  background-size: 240% 100%, 180% 180% !important;
+  background-position: 130% 0, 0% 50% !important;
+  background-repeat: no-repeat !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(2, 6, 14, 0.60);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+    0 2px 6px rgba(0, 0, 0, 0.42),
+    0 10px 26px -4px color-mix(in srgb, var(--cta-accent, #38bdf8) 46%, transparent) !important;
+  transform: none !important;
+  transition: background-position 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease, scale 0.14s ease-out !important;
+}
+html body:not(#_) :is(#load #load-enter:not(:disabled), #btn-play, #vit-visit-site, #db-action, #gta-splash .splash-cta, #gta-menu .gta-menu-btn.primary):hover {
+  transform: none !important;
+  background-position: -30% 0, 100% 50% !important;
+  border-color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    0 14px 34px -4px color-mix(in srgb, var(--cta-accent, #38bdf8) 66%, transparent),
+    0 0 18px color-mix(in srgb, var(--cta-accent, #38bdf8) 38%, transparent) !important;
+}
+html body:not(#_) :is(#load #load-enter:not(:disabled), #btn-play, #vit-visit-site, #db-action):active {
+  scale: 0.975;
+}
+
+/* Repères d'angle au survol du bouton principal */
+html body:not(#_) :is(#load #load-enter, #btn-play, .rim)::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  opacity: 0;
+  --tick: rgba(186, 230, 253, 0.9);
+  background:
+    linear-gradient(var(--tick), var(--tick)) top left / 8px 1.5px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) top left / 1.5px 8px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) top right / 8px 1.5px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) top right / 1.5px 8px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) bottom left / 8px 1.5px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) bottom left / 1.5px 8px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) bottom right / 8px 1.5px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) bottom right / 1.5px 8px no-repeat;
+  transition: opacity 0.18s ease, inset 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html body:not(#_) :is(#load #load-enter:not(:disabled), #btn-play, .rim):is(:hover, :focus-visible)::before { opacity: 1; inset: -4px; }
+
+/* =============================================================================
+   4. SPÉCIALISTES, DOCK RAPIDE, FICHES, FERMETURES
+   ============================================================================= */
+html body:not(#_) :is(#spec-drawer, #archeo-card, #profile-box, #tour-card, #sonar-box, #project-card) { border-radius: var(--r-panel) !important; }
+html body:not(#_) :is(.spec-tab-btn, .sp-subtab, .sp-link, .sp-icon-btn, .sp-pill, .qd-btn, .qd-ngf) {
+  border-radius: var(--r-ctl) !important;
+}
+html body:not(#_) :is(.sp-item, .sp-card, .sp-layer-row, .wx-card, .wx-cell) { border-radius: var(--r-ctl) !important; }
+html body:not(#_) .sp-subtabs { border-radius: var(--r-ctl) !important; padding: 2px !important; }
+html body:not(#_) .sp-subtab.active,
+html body:not(#_) .spec-tab-btn.active {
+  box-shadow: inset 0 0 0 1px rgba(var(--bs-accent-rgb), 0.45), var(--bs-rail) !important;
+}
+html body:not(#_) :is(#archeo-close, #profile-close, #tour-close, #vit-close) {
+  border-radius: var(--r-ctl-sm) !important;
+  border: 1px solid var(--bs-line) !important;
+  background: var(--bs-fill) !important;
+}
+html body:not(#_) :is(#archeo-close, #profile-close, #tour-close, #vit-close):hover {
+  border-color: rgba(251, 113, 133, 0.6) !important;
+  background: rgba(251, 113, 133, 0.16) !important;
+  color: #ffffff !important;
+}
+html body:not(#_) #tour-nav button { border-radius: var(--r-ctl) !important; }
+html body:not(#_) #archeo-evidence .ev-tag { border-radius: 2px !important; }
+html body:not(#_) #app-toast { border-radius: var(--r-ctl) !important; }
+html body:not(#_) #probe-tip { border-radius: var(--r-ctl) !important; }
+html body:not(#_) :is(#legend, #read, #src, #hud-left, #hud-bottom > *) { border-radius: var(--r-ctl) !important; }
+
+/* =============================================================================
+   5. REPÈRES 3D SUR LA CARTE : instruments biseautés avec profondeur & badge
+   (la position reste pilotée par translate + transform, non modifiés ici)
+   ============================================================================= */
+html body:not(#_) .poi {
+  border-radius: var(--r-ctl) !important;
+  min-height: 26px !important;
+  padding: 3px 9px 3px 4px !important;
+  gap: 6px !important;
+  background: linear-gradient(180deg, rgba(16, 26, 40, 0.84), rgba(9, 16, 26, 0.90)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 2px 0 0 color-mix(in srgb, var(--poi-c) 85%, transparent),
+    0 6px 18px rgba(0, 0, 0, 0.42) !important;
+  font-size: 11.5px !important;
+  line-height: 1.15 !important;
+  letter-spacing: 0.005em !important;
+}
+html body:not(#_) .poi:hover,
+html body:not(#_) .poi:focus-visible {
+  background: linear-gradient(180deg, rgba(20, 34, 52, 0.94), rgba(10, 18, 30, 0.96)) !important;
+  border-color: color-mix(in srgb, var(--poi-c) 68%, transparent) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 2px 0 0 var(--poi-c),
+    0 10px 24px rgba(0, 0, 0, 0.50),
+    0 0 14px color-mix(in srgb, var(--poi-c) 24%, transparent) !important;
+  color: #ffffff !important;
+}
+html body:not(#_) .poi .poi-ico {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: var(--r-ctl-sm) !important;
+  background: color-mix(in srgb, var(--poi-c) 16%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poi-c) 38%, transparent) !important;
+}
+html body:not(#_) .poi .poi-ico svg {
+  width: 11px !important;
+  height: 11px !important;
+  stroke-width: 1.75 !important;
+}
+html body:not(#_) .poi .poi-meta {
+  font-family: var(--font-num) !important;
+  font-size: 10px !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--poi-c) 76%, #ffffff);
+  padding-left: 6px;
+  margin-left: 1px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+html body:not(#_) .poi .poi-tag {
+  font-family: var(--font-num) !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border-radius: 2px;
+  margin-left: 2px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--poi-c) 18%, transparent);
+  color: color-mix(in srgb, var(--poi-c) 60%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--poi-c) 45%, transparent);
+}
+html body:not(#_) .poi.cafe-game {
+  --poi-c: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+  color: #fef3c7 !important;
+}
+html body:not(#_) .poi.musee-hist {
+  --poi-c: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.44) !important;
+  color: #e0f2fe !important;
+}
+html body:not(#_) .poi::after {
+  width: 1px !important;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--poi-c) 65%, white), rgba(255, 255, 255, 0.08)) !important;
+}
+html body:not(#_) .poi::before {
+  width: 5px !important;
+  height: 5px !important;
+}
+html body:not(#_) .pin { border-radius: var(--r-ctl) !important; }
+
+/* =============================================================================
+   6. MUSÉE (musee.html), BALADE (balade.html), GUIDE (guide.html)
+   ============================================================================= */
+html body:not(#_) :is(.pill-btn, #btn-play, .ep-btn, .sd-act-btn, .vit-mini-btn, .vit-tab, #vit-visit-site, #db-action) {
+  border-radius: var(--r-ctl) !important;
+}
+html body:not(#_) :is(.pill-btn, .vit-mini-btn, .ep-btn, .sd-act-btn, .vit-tab):not(.gold, .dive) {
+  border: 1px solid var(--bs-line) !important;
+  background: var(--bs-fill), var(--bs-glass) !important;
+  box-shadow: var(--bs-sheen), var(--bs-drop) !important;
+}
+html body:not(#_) :is(.pill-btn, .vit-mini-btn, .ep-btn, .sd-act-btn, .vit-tab):hover:not(.active) {
+  border-color: var(--bs-line-hover) !important;
+  background: var(--bs-fill-hover), var(--bs-glass-strong) !important;
+  box-shadow: var(--bs-sheen-hover), var(--bs-glow-hover) !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+html body:not(#_) :is(.pill-btn, .vit-mini-btn, .ep-btn, .vit-tab).active {
+  border-color: rgba(var(--bs-accent-rgb), 0.55) !important;
+  background: var(--bs-fill-active), var(--bs-glass-strong) !important;
+  box-shadow: var(--bs-sheen), var(--bs-drop), var(--bs-rail) !important;
+}
+html body:not(#_) #btn-play { position: relative; transform: none !important; }
+html body:not(#_) #btn-play:hover { transform: none !important; }
+html body:not(#_) #vit-close { width: 30px; height: 30px; }
+html body:not(#_) .vit-card, html body:not(#_) #history-panel, html body:not(#_) #doc-banner, html body:not(#_) #dive-hud,
+html body:not(#_) #timeline-dock, html body:not(#_) #chrono-hero, html body:not(#_) #depth-legend { border-radius: var(--r-panel) !important; }
+
+/* Balade : pastilles et segments */
+html body:not(#_) :is(#topbar, #hud-dock) .pill,
+html body:not(#_) :is(#topbar, #hud-dock) .seg button { border-radius: var(--r-ctl-sm) !important; }
+html body:not(#_) :is(#topbar, #hud-dock) .pill { border-radius: var(--r-ctl) !important; }
+html body:not(#_) #hud-dock .panel { border-radius: var(--r-panel) !important; }
+
+/* Guide de terrain */
+html body:not(#_) .rim { border-radius: var(--r-ctl) !important; }
+html body:not(#_) .rim i { border-radius: var(--r-ctl-sm) !important; }
+html body:not(#_) .rim::after { border-radius: inherit !important; }
+html body:not(#_) .dock { border-radius: calc(var(--r-ctl) + 2px) !important; }
+html body:not(#_) :is(.dock a, .dock button, .cam-pills button, .spec-tabs button) { border-radius: var(--r-ctl-sm) !important; }
+html body:not(#_) :is(.cam-pills, .camera-card) { border-radius: var(--r-ctl) !important; }
+html body:not(#_) .dock a[aria-current="location"] { box-shadow: inset 0 -2px 0 #d4a853 !important; }
+
+/* =============================================================================
+   7. BISEAU SIGNATURE (amélioration progressive : coins de 3 px sinon)
+   ============================================================================= */
+@supports (corner-shape: bevel) {
+  html body:not(#_) :is(
+    #top-tools :is(a, button):not(#compass, .icon-only), .tool-pill, #toggle-ui,
+    .chip, .vbtn, .pbtn, .qbtn, #load #load-enter, .spec-tab-btn, .sp-link,
+    #archeo-close, #profile-close, #tour-close, #vit-close, .poi,
+    .pill-btn, #btn-play, .sd-act-btn, .vit-mini-btn, #vit-visit-site, .rim
+  ) {
+    border-top-right-radius: var(--bevel) !important;
+    corner-shape: round bevel round round;
+  }
+  html body:not(#_) :is(#ui:not(.collapsed), #spec-drawer, #archeo-card, #tour-card, #load #load-box, .lp-choice, .vit-card, #history-panel) {
+    border-top-right-radius: calc(var(--bevel) + 6px) !important;
+    corner-shape: round bevel round round;
+  }
+}
+
+/* =============================================================================
+   8. MOUVEMENT RÉDUIT : on garde les changements de couleur, pas les déplacements
+   ============================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  html body:not(#_) .chip::before { transition: none; }
+  html body:not(#_) :is(#load #load-enter, #btn-play, .rim)::before { transition: opacity 0.18s ease; }
+}
+
+/* =============================================================================
+   9. AJUSTEMENTS DE DENSITÉ (IBM Plex Sans est plus large qu'Inter)
+   ============================================================================= */
+/* Couches du panneau du lac : 2 colonnes au lieu de 3 pour que chaque nom tienne */
+html body:not(#_) #ui .chips { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html body:not(#_) #ui .chip { font-size: 11.5px !important; }
+/* Segments : libellés un peu plus serrés */
+html body:not(#_) :is(.seg button, .seg .pill) {
+  font-size: 11.5px !important;
+  letter-spacing: -0.005em !important;
+  padding-inline: 4px !important;
+}
+/* Carte des zones repliée (src/zoneMapNav.js) */
+html body:not(#_) #zone-map-card { border-radius: var(--r-panel) !important; }
+html body:not(#_) #zone-map-card.collapsed { border-radius: var(--r-ctl) !important; }
+html body:not(#_) #zone-map-card :is(button, #zm-expand) { border-radius: var(--r-ctl-sm) !important; }
+/* Le panneau de réglages passe toujours au-dessus des repères 3D */
+html body:not(#_) #ui { z-index: 22 !important; }
+
+/* =============================================================================
+   10. AUCUNE GRAISSE GRASSE (demande du propriétaire, 2026-11-28)
+   Tout le texte (courant, titres, boutons, repères et valeurs) strictement en 300.
+   Passe devant les 400 / 500 / 600 / 700 / 800 posés ailleurs.
+   ============================================================================= */
+html body:not(#_1):not(#_2):not(#_3) {
+  font-synthesis-weight: none;
+}
+html body:not(#_1):not(#_2):not(#_3),
+html body:not(#_1):not(#_2):not(#_3) *,
+html body:not(#_1):not(#_2):not(#_3) *::before,
+html body:not(#_1):not(#_2):not(#_3) *::after {
+  font-weight: 300 !important;
+}
+/* Jalons : « Bronze −13 m » doit tenir dans sa cellule de 58 px */
+html body:not(#_) .era-btn { font-size: 10px !important; letter-spacing: -0.02em !important; text-overflow: clip !important; }
+html body:not(#_) .era-btn { padding-inline: 1px !important; font-size: 9.6px !important; }

@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Maquette 3D en bloc à parois transparentes de la Baie de Sanguinet et de la vallée engloutie de la Gourgue." />
+  <meta name="theme-color" content="#071019" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23071019%27/%3E%3Cpath d=%27M5 17l11-6 11 6-11 6z%27 fill=%27%2338bdf8%27 fill-opacity=%27.85%27/%3E%3Cpath d=%27M5 17v5l11 6 11-6v-5%27 fill=%27none%27 stroke=%27%23bae6fd%27 stroke-width=%271.4%27/%3E%3C/svg%3E" />
+  <title>Maquette 3D — Vallée engloutie de la Gourgue · Sanguinet</title>
+  <style>
+    :root {
+      --glass-bg: rgba(10, 17, 27, 0.70);
+      --glass-bg-strong: rgba(10, 17, 27, 0.80);
+      --glass-bg-hover: rgba(15, 25, 39, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.11);
+      --glass-highlight: rgba(255, 255, 255, 0.07);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.18);
+      --accent-border: rgba(125, 211, 252, 0.36);
+      --text: #eef5fc;
+      --muted: rgba(203, 219, 236, 0.85);
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #08111b;
+      color: var(--text);
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas { display: block; width: 100%; height: 100%; }
+    canvas:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    body.measure-mode canvas { cursor: crosshair; }
+
+    /* Loading overlay */
+    #load {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 45%, #0f2438 0%, #071019 100%);
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      color: #cfe6fa;
+      transition: opacity 0.45s ease;
+    }
+    #load.done { opacity: 0; pointer-events: none; }
+    .spinner {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.2);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #load-bar {
+      width: 210px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    #load-bar > span {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0.05);
+      transition: transform 0.12s linear;
+    }
+
+    /* POI markers : style dans src/poiLabel.js (design.md § Repères de lieux) */
+    #pois {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    .poi { left: 0; top: 0; will-change: translate; }
+
+    /* Main control panel */
+    #ui {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 20;
+      width: 252px;
+      max-height: calc(100vh - 28px);
+      display: flex;
+      flex-direction: column;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(155%);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-highlight);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    #ui.collapsed {
+      width: auto;
+      border-radius: 999px;
+    }
+    #ui.collapsed #ui-body { display: none; }
+
+    #ui-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      flex-shrink: 0;
+    }
+    #ui.collapsed #ui-head {
+      padding: 7px 10px 7px 12px;
+      border-bottom: none;
+    }
+    .brand { display: flex; flex-direction: column; gap: 1px; }
+    .brand-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+    .brand-sub { font-size: 10.5px; color: var(--muted); }
+    #ui-toggle {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    #ui-toggle:hover { background: var(--glass-bg-hover); border-color: var(--accent-border); }
+
+    #ui-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+    }
+
+    .sec-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .seg {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .seg button {
+      min-height: 25px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .seg button:hover { color: var(--text); }
+    .seg button.active {
+      background: var(--accent-soft);
+      color: #e0f2fe;
+      box-shadow: inset 0 0 0 1px var(--accent-border);
+    }
+
+    .row { display: flex; flex-direction: column; gap: 4px; }
+    .row-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text);
+    }
+    .row-val {
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .row-val.ngf-ref { color: #34d399; }
+    .row-val.ngf-low { color: #fcd34d; }
+
+    input[type="range"] {
+      width: 100%;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chip, .vbtn {
+      min-height: 26px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .chip:hover, .vbtn:hover { background: var(--glass-bg-hover); color: var(--text); border-color: var(--accent-border); }
+    .chip.active {
+      background: var(--accent-soft);
+      color: #e0f2fe;
+      border-color: var(--accent-border);
+    }
+    .chip.archeo.active {
+      background: rgba(251, 191, 36, 0.18);
+      color: #fef3c7;
+      border-color: rgba(251, 191, 36, 0.5);
+    }
+    .chip.ngf-real {
+      border-color: rgba(52, 211, 153, 0.42);
+      color: #6ee7b7;
+    }
+
+    .views-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    /* Top-right quick toolbar */
+    #top-tools {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tool-pill {
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    }
+    .tool-pill:hover { background: var(--glass-bg-hover); border-color: var(--accent-border); }
+    .tool-pill.active {
+      border-color: rgba(255, 209, 102, 0.65);
+      color: #ffd166;
+    }
+    #compass {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    }
+    #compass-needle {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      display: inline-block;
+    }
+
+    /* Archaeology info card */
+    #archeo-card {
+      position: fixed;
+      top: 56px;
+      right: 14px;
+      z-index: 20;
+      width: 282px;
+      padding: 11px 13px;
+      border-radius: 16px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid rgba(251, 191, 36, 0.34);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    #archeo-card.open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    #archeo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+    #archeo-title { font-size: 12.5px; font-weight: 600; color: #fef3c7; line-height: 1.25; }
+    #archeo-close {
+      width: 24px; height: 24px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted); cursor: pointer; font-size: 11px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    #archeo-meta { font-size: 10.5px; font-weight: 500; color: #fbbf24; margin-bottom: 6px; }
+    #archeo-desc { font-size: 11.2px; line-height: 1.45; color: rgba(232, 240, 249, 0.88); }
+
+    /* Bottom HUD: legend + probe readout + sources */
+    #hud-bottom {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      z-index: 15;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #hud-bottom > * { pointer-events: auto; }
+
+    #legend {
+      width: 240px;
+      padding: 8px 11px 7px;
+      border-radius: 11px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+    #legend-title {
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+    }
+    #legend-bar {
+      height: 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    #legend-ticks {
+      position: relative;
+      height: 14px;
+      margin-top: 3px;
+      font-size: 9.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    #legend-ticks span {
+      position: absolute;
+      transform: translateX(-50%);
+    }
+    #legend-ticks span:first-child { transform: translateX(0); }
+    #legend-ticks span:last-child { transform: translateX(-100%); }
+
+    #read {
+      padding: 7px 12px;
+      border-radius: 11px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+    #probe-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 1px solid rgba(224, 242, 254, 0.55);
+      flex-shrink: 0;
+    }
+
+    #src {
+      padding: 6px 10px;
+      border-radius: 11px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      font-size: 10px;
+      color: var(--muted);
+    }
+    #src .short { display: none; }
+
+    /* Floating hover tooltip */
+    #probe-tip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transform: translate(12px, -120%);
+      transition: opacity 0.1s ease;
+    }
+    #probe-tip.show { opacity: 1; }
+
+    /* Profile drawer (transect) */
+    #profile-box {
+      position: fixed;
+      left: 50%;
+      bottom: 66px;
+      transform: translateX(-50%);
+      z-index: 25;
+      width: min(500px, calc(100vw - 28px));
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 209, 102, 0.36);
+      box-shadow: var(--shadow);
+      display: none;
+    }
+    #profile-box.open { display: block; }
+    #profile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      margin-bottom: 6px;
+      color: #ffd166;
+    }
+    #profile-canvas { width: 100%; height: 110px; display: block; }
+
+    @media (max-width: 640px) {
+      #legend { display: none; }
+      #src .full { display: none; }
+      #src .short { display: inline; }
+    }
+    html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after { transition-duration: 0.01ms !important; }
+  </style>
+</head>
+<body>
+  <h1 class="sr-only">Vallée engloutie de la Gourgue — Maquette bathymétrique et archéologique 3D</h1>
+  <div id="load">
+    <div class="spinner"></div>
+    <div id="load-msg">Chargement de la maquette de la Gourgue…</div>
+    <div id="load-bar"><span></span></div>
+  </div>
+
+  <div id="pois"></div>
+  <div id="probe-tip"></div>
+
+  <aside id="ui" aria-label="Panneau de contrôle de la maquette">
+    <div id="ui-head">
+      <div class="brand">
+        <span class="brand-row"><span class="brand-dot"></span><span class="brand-title">Vallée de la Gourgue</span></span>
+        <span class="brand-sub">Maquette 3D · 4,2 × 1,68 km</span>
+      </div>
+      <button id="ui-toggle" type="button" title="Replier le panneau" aria-label="Replier le panneau">−</button>
+    </div>
+    <div id="ui-body">
+      <div>
+        <div class="sec-label"><span>Rendu du bloc</span></div>
+        <div class="seg" role="group" aria-label="Mode de rendu">
+          <button type="button" data-mode="bathy" class="active">Bathymétrie</button>
+          <button type="button" data-mode="nat">Naturel</button>
+          <button type="button" data-mode="dry">Asséché</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label"><span>Relief du fond</span></div>
+        <div class="seg" role="group" aria-label="Style de relief">
+          <button type="button" data-relief="smooth" class="active">Lisse 3 m</button>
+          <button type="button" data-relief="steps1">Gradins 1 m</button>
+          <button type="button" data-relief="steps2">Gradins 2 m</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="exag">Exagération verticale</label>
+          <span id="exag-val" class="row-val">×16</span>
+        </div>
+        <input id="exag" type="range" min="1" max="45" step="1" value="16" />
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="water-alpha">Parois & eau</label>
+          <span id="water-alpha-val" class="row-val">55 %</span>
+        </div>
+        <input id="water-alpha" type="range" min="0" max="100" step="1" value="55" />
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="ngf">Niveau d'eau</label>
+          <span id="ngf-val" class="row-val ngf-ref">20,70 m NGF · réel</span>
+        </div>
+        <input id="ngf" type="range" min="16.0" max="21.5" step="0.05" value="20.70" />
+        <div class="chips">
+          <button type="button" id="btn-ngf-real" class="chip ngf-real">Réel · 20,70 m</button>
+          <button type="button" id="btn-ngf-iron" class="chip">Âge du Fer (−7 m)</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-head">
+          <label for="sun-hour">Lumière</label>
+          <span id="sun-val" class="row-val">15 h 30</span>
+        </div>
+        <input id="sun-hour" type="range" min="7" max="20" step="0.25" value="15.5" />
+      </div>
+
+      <div>
+        <div class="sec-label"><span>Couches</span></div>
+        <div class="chips">
+          <button type="button" id="tog-iso" class="chip active">Isobathes</button>
+          <button type="button" id="tog-archeo" class="chip archeo active">Archéologie</button>
+          <button type="button" id="tog-bldg" class="chip active">Bâtiments</button>
+          <button type="button" id="tog-pois" class="chip active">Repères</button>
+        </div>
+      </div>
+
+      <div id="archeo-mode-wrap">
+        <div class="sec-label"><span>Restitution archéologique</span></div>
+        <div class="seg" role="group" aria-label="Mode de restitution archéologique">
+          <button type="button" data-amode="vestiges" class="active">Vestiges</button>
+          <button type="button" data-amode="strict">Élévations</button>
+          <button type="button" data-amode="domaine">Domaine</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-label"><span>Vues rapides</span></div>
+        <div class="views-grid">
+          <button type="button" class="vbtn" data-view="home">Maquette 3/4</button>
+          <button type="button" class="vbtn" data-view="top">Vue dessus</button>
+          <button type="button" class="vbtn" data-view="wall">Paroi coupe</button>
+          <button type="button" class="vbtn" data-view="sanguinet">Sanguinet</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="top-tools">
+    <button type="button" id="compass" title="Réorienter plein Nord" aria-label="Réorienter plein Nord">
+      <svg id="compass-needle" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="12,3 15.5,12 12,10.5 8.5,12" fill="#f87171"/>
+        <polygon points="12,21 15.5,12 12,13.5 8.5,12" fill="rgba(226,232,240,0.45)"/>
+        <circle cx="12" cy="12" r="1.4" fill="#f8fafc"/>
+      </svg>
+    </button>
+    <button type="button" id="btn-measure" class="tool-pill" title="Tracer une coupe bathymétrique">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/>
+      </svg>
+      <span>Coupe</span>
+    </button>
+  </div>
+
+  <section id="archeo-card" aria-live="polite">
+    <div id="archeo-head">
+      <div id="archeo-title"></div>
+      <button type="button" id="archeo-close" aria-label="Fermer la fiche">✕</button>
+    </div>
+    <div id="archeo-meta"></div>
+    <div id="archeo-desc"></div>
+  </section>
+
+  <section id="profile-box" aria-label="Profil de coupe bathymétrique">
+    <div id="profile-head">
+      <span id="profile-stats">Cliquez deux points sur la maquette</span>
+      <button type="button" id="profile-close" class="chip">Fermer</button>
+    </div>
+    <canvas id="profile-canvas" width="480" height="110"></canvas>
+  </section>
+
+  <div id="hud-bottom">
+    <div id="legend">
+      <div id="legend-title"><span>Profondeur (m)</span><span>0 → 22 m</span></div>
+      <div id="legend-bar"></div>
+      <div id="legend-ticks"></div>
+    </div>
+    <div id="read">
+      <span id="probe-dot"></span>
+      <span id="read-txt">Survolez la maquette</span>
+    </div>
+    <div id="src">
+      <span class="full">© IGN (LiDAR HD · BD ORTHO · BD TOPO) · OpenStreetMap · i-Boating · CRESS Sanguinet</span>
+      <span class="short">© IGN · OpenStreetMap · i-Boating</span>
+    </div>
+  </div>
+
+  <script type="module" src="/src/gourgue.js"></script>
+</body>
+</html>

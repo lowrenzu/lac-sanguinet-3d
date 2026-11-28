@@ -1,0 +1,381 @@
+/* Langage commun aux versions test A / B / C (préfixé par html[data-ui] pour zéro impact normal).
+   Respecte CLAUDE.md & design.md : IBM Plex Sans 300 partout, Geist Mono sur chiffres,
+   var(--glass-bg) / var(--glass-bg-strong), anneaux 1 px, rayons 6 px / 3 px / 2 px, #src toujours visible. */
+
+html[data-ui] {
+  --glass-bg: rgba(10, 17, 27, 0.70);
+  --glass-bg-strong: rgba(10, 17, 27, 0.80);
+  --ut-ring: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --ut-ring-accent: 0 0 0 1px rgba(56, 189, 248, 0.42);
+  --ut-ring-amber: 0 0 0 1px rgba(251, 191, 36, 0.45);
+  --ut-shadow: 0 18px 48px rgba(0, 0, 0, 0.30);
+  --ut-font: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --ut-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --r-ctl: 3px;
+  --r-ctl-sm: 2px;
+  --r-panel: 6px;
+}
+
+/* Zéro police grasse partout, même si modernLakeUi / jeu / pages posent 600–900 */
+html[data-ui] body:not(#_a):not(#_b):not(#_c):not(#_d),
+html[data-ui] body:not(#_a):not(#_b):not(#_c):not(#_d) *,
+html[data-ui] body:not(#_a):not(#_b):not(#_c):not(#_d) *::before,
+html[data-ui] body:not(#_a):not(#_b):not(#_c):not(#_d) *::after {
+  font-family: var(--ut-font);
+  font-weight: 300 !important;
+  font-synthesis-weight: none;
+}
+
+/* Valeurs numériques mesurées en Geist Mono tabulaire */
+html[data-ui] :is(
+  .sval, .row-val, #ngfv, #ngf-delta, #hourv, #exv, #opv, #pwv, #plv,
+  #exag-val, #water-alpha-val, #ngf-val, #sun-val,
+  #sonar-depth, #probe-val, #legend-ticks, #ngf-display, #ngf-delta, #year-display,
+  .era-btn, .kpi-val, .metric strong, #hud-speed, #hud-odo, #hud-loop, #spd, #gta-cash, #race-timer, #race-best, #race-dist,
+  .hud-speed .kmh, .hud-score, #ui-b-title, #ui-b-ruler, #ui-c-sub, .ut-mono
+) {
+  font-family: var(--ut-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Supprime le biseau cranté de buttonSystem.css pour rester fidèle aux maquettes A/B/C (coins nets 3 px / 6 px) */
+@supports (corner-shape: bevel) {
+  html[data-ui] body:not(#_) :is(
+    #top-tools :is(a, button), .tool-pill, #toggle-ui, #ui-toggle,
+    .chip, .vbtn, .pbtn, .qbtn, #load #load-enter, .spec-tab-btn, .sp-link,
+    #archeo-close, #profile-close, #tour-close, #vit-close, .poi,
+    .pill-btn, #btn-play, .sd-act-btn, .vit-mini-btn, #vit-visit-site, .rim,
+    #ui, #spec-drawer, #archeo-card, #tour-card, #load #load-box, .lp-choice, .vit-card, #history-panel
+  ) {
+    corner-shape: round !important;
+  }
+}
+
+/* Couleurs de surfaces & anneaux communs à A, B, C sur les panneaux & modales */
+html[data-ui] body:not(#_) :is(
+  #ui, #ui-head, #archeo-card, #profile-box, #tour-card, #sonar-box, #zone-map-card,
+  #load #load-box, #spec-drawer, #project-card, #profile-menu, #probe-tip, #app-toast,
+  #history-panel, #chrono-hero, #depth-legend, #doc-banner, #dive-hud, #timeline-dock,
+  .vit-card, #hud-dock .panel, #lab-right, #hub, #stage-hud, #hd-toast, #mod-load
+) {
+  background: var(--glass-bg-strong) !important;
+  border: 0 !important;
+  border-radius: var(--r-panel) !important;
+  box-shadow: var(--ut-ring), var(--ut-shadow) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+}
+
+html[data-ui] body:not(#_) :is(#hud-left, #src, #legend-title, #ui-test-menu) {
+  background: var(--glass-bg) !important;
+  border: 0 !important;
+  box-shadow: var(--ut-ring) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+}
+
+/* Curseurs harmonisés (piste 4 px #38bdf8 + pastille blanche 14 px) */
+html[data-ui] input[type="range"] {
+  accent-color: #38bdf8;
+}
+html[data-ui] input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  border: 0;
+}
+
+/* Focus clavier net sans gras */
+html[data-ui] :is(button, a, input, summary, [role="button"]):focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+}
+
+/* Sources toujours visibles (CLAUDE.md / design.md) */
+html[data-ui] #src {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  border-radius: var(--r-ctl) !important;
+  padding: 6px 10px !important;
+  font-size: 11px !important;
+  color: rgba(203, 219, 236, 0.85) !important;
+  z-index: 26;
+}
+
+/* Garde intacte la palette DEPTH_STOPS injectée dans #legend-bar */
+html[data-ui] #legend-bar {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* Badge discret « Test UI A/B/C » en bas à gauche */
+html[data-ui] #ui-test-badge {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-family: var(--ut-font);
+  font-size: 11.5px;
+  pointer-events: auto;
+}
+
+/* Sur les pages qui ont une barre en bas à gauche, remonte le badge juste au-dessus pour zéro chevauchement */
+html[data-ui="a"] body:has(#bottom-bar) #ui-test-badge,
+html[data-ui="a"] body:has(#hud-bottom) #ui-test-badge {
+  left: 20px;
+  bottom: 74px;
+}
+html[data-ui] body:has(#hud .gta-radar) #ui-test-badge {
+  left: 18px;
+  bottom: 210px;
+}
+html[data-ui] body:has(#gta-splash.show) #ui-test-badge,
+html[data-ui] body:has(#gta-menu.show) #ui-test-badge {
+  left: 14px;
+  top: 14px;
+  bottom: auto;
+}
+html[data-ui] body:has(#timeline-dock) #ui-test-badge {
+  left: 14px;
+  bottom: 144px;
+}
+html[data-ui="c"] body:has(#timeline-dock) #ui-test-badge {
+  left: 14px;
+  bottom: 228px;
+}
+html[data-ui="a"] body:has(#hud-dock) #ui-test-badge {
+  left: 14px;
+  bottom: 108px;
+}
+html[data-ui="c"] body:has(#hud-dock) #ui-test-badge {
+  left: 14px;
+  bottom: 172px;
+}
+
+html[data-ui] #ui-test-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: var(--bs-fill, linear-gradient(180deg, rgba(125, 211, 252, 0.10), rgba(4, 10, 20, 0.42))), var(--glass-bg-strong);
+  box-shadow: var(--bs-sheen, var(--ut-ring)), 0 8px 22px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(238, 245, 252, 0.92);
+  font-family: var(--ut-mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: box-shadow 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+html[data-ui] #ui-test-btn:hover {
+  background: var(--bs-fill-hover, rgba(56, 189, 248, 0.18)), var(--glass-bg-strong);
+  box-shadow: var(--ut-ring-accent), 0 10px 24px -4px rgba(56, 189, 248, 0.35);
+  color: #ffffff;
+}
+html[data-ui] #ui-test-btn .utb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+}
+html[data-ui] #ui-test-menu {
+  position: absolute;
+  left: 0;
+  bottom: 34px;
+  min-width: 178px;
+  padding: 4px;
+  border-radius: var(--r-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow: var(--ut-ring), 0 16px 40px rgba(0, 0, 0, 0.5) !important;
+}
+html[data-ui] #ui-test-menu[hidden] {
+  display: none !important;
+}
+html[data-ui] #ui-test-menu button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-ctl-sm);
+  background: transparent;
+  color: rgba(226, 232, 240, 0.88);
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+html[data-ui] #ui-test-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+html[data-ui] #ui-test-menu button[aria-checked="true"] {
+  background: rgba(56, 189, 248, 0.18);
+  box-shadow: inset 2px 0 0 #38bdf8;
+  color: #ffffff;
+}
+
+/* Sécurité mobile globale */
+@media (max-width: 640px) {
+  html[data-ui],
+  html[data-ui] body {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  html[data-ui] #ui-test-badge {
+    left: 10px !important;
+    bottom: 92px !important;
+    top: auto !important;
+  }
+  html[data-ui] body:has(#gta-splash.show) #ui-test-badge,
+  html[data-ui] body:has(#gta-menu.show) #ui-test-badge {
+    top: 10px !important;
+    bottom: auto !important;
+  }
+  html[data-ui="b"] body:has(#bottom-bar) #ui-test-badge {
+    bottom: 148px !important;
+  }
+  html[data-ui="c"] body:has(#ui-c-dock) #ui-test-badge {
+    bottom: 114px !important;
+  }
+  html[data-ui] body:has(#hud .gta-radar) #ui-test-badge {
+    bottom: 172px !important;
+  }
+  html[data-ui="c"] body:has(#timeline-dock) #ui-test-badge {
+    bottom: 266px !important;
+  }
+}
+
+/* =============================================================================
+   Repères sur le lac — version épurée (2026-11-28, demande : « les boutons dans le lac sont moches »)
+   Pastille fine en verre, sans anneau ni carré d'icône : un point de couleur dit le type,
+   le nom en clair, la profondeur en Geist Mono atténuée. Le cadre n'apparaît qu'au survol.
+   Sélecteur renforcé pour passer devant buttonSystem.css et a/b/c.css (position non touchée).
+   ============================================================================= */
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi {
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 10px 0 9px !important;
+  gap: 7px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  corner-shape: round !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--poi-c) 15%, rgba(12, 22, 36, 0.80)) 0%, rgba(8, 15, 26, 0.86) 100%) !important;
+  backdrop-filter: blur(12px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px color-mix(in srgb, var(--poi-c) 26%, rgba(255, 255, 255, 0.08)), 0 4px 14px rgba(0, 0, 0, 0.30) !important;
+  color: #eef5fc !important;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi .poi-ico {
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: var(--poi-c) !important;
+  box-shadow: none !important;
+  scale: 1 !important;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi .poi-ico svg { display: none !important; }
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi .poi-meta {
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-family: var(--font-num, "Geist Mono Variable", "Geist Mono", monospace) !important;
+  font-size: 11px !important;
+  color: rgba(203, 219, 236, 0.85) !important;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi .poi-meta::before { content: none !important; }
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi .poi-tag {
+  border: 0 !important;
+  border-radius: 999px !important;
+  padding: 2px 7px !important;
+  margin: 0 !important;
+  font-family: inherit !important;
+  font-size: 10.5px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--poi-c) 24%, rgba(255, 255, 255, 0.08)), color-mix(in srgb, var(--poi-c) 10%, rgba(10, 17, 27, 0.55))) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--poi-c) 38%, transparent) !important;
+  color: color-mix(in srgb, var(--poi-c) 72%, #ffffff) !important;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi:is([data-kind], .cafe-game, .musee-hist) {
+  color: #eef5fc !important;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi:hover,
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi:focus-visible,
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi.is-selected {
+  background:
+    radial-gradient(120% 140% at 18% 0%, color-mix(in srgb, var(--poi-c) 34%, transparent) 0%, transparent 70%),
+    linear-gradient(135deg, rgba(20, 36, 58, 0.94) 0%, rgba(9, 17, 29, 0.96) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 0 1px color-mix(in srgb, var(--poi-c) 76%, #ffffff),
+    0 10px 24px rgba(0, 0, 0, 0.42),
+    0 0 18px color-mix(in srgb, var(--poi-c) 36%, transparent) !important;
+  color: #ffffff !important;
+}
+/* tige fine et neutre, point posé sur le lieu avec un liseré sombre (lisible sur le sable clair) */
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi::after {
+  width: 1px !important;
+  background: rgba(255, 255, 255, 0.45) !important;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi::before {
+  width: 5px !important;
+  height: 5px !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 1.5px rgba(10, 17, 27, 0.55) !important;
+  animation: none !important;
+}
+html[data-ui] body:not(#_1):not(#_2):not(#_3) .poi.is-selected::before {
+  background: var(--poi-c) !important;
+}
+
+/* Harmonisation Intro Lab & Guide de terrain (maquette A tokens) */
+html[data-ui] body:not(#_) :is(#sim-bar, #hub-console, .camera-card, .dock) {
+  background: var(--glass-bg-strong) !important;
+  border: 0 !important;
+  border-radius: var(--r-panel) !important;
+  box-shadow: var(--ut-ring), var(--ut-shadow) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+}
+html[data-ui] body:not(#_) :is(.sim-btn, .top-link, .cam-pills button, .dock a, .dock button) {
+  border-radius: var(--r-ctl) !important;
+  border: 0 !important;
+  background: var(--bs-fill, linear-gradient(180deg, rgba(125, 211, 252, 0.09), rgba(4, 10, 20, 0.38)));
+  box-shadow: var(--bs-sheen, var(--ut-ring));
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+html[data-ui] body:not(#_) :is(.sim-btn, .top-link, .cam-pills button, .dock a, .dock button):hover:not(.active) {
+  background: var(--bs-fill-hover, rgba(56, 189, 248, 0.16));
+  box-shadow: var(--bs-sheen-hover), var(--bs-glow-hover);
+  color: #ffffff;
+}
+html[data-ui] body:not(#_) :is(.sim-btn.active, .cam-pills button.active, .dock a[aria-current="location"]) {
+  background: rgba(56, 189, 248, 0.16) !important;
+  box-shadow: inset 0 -2px 0 #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui] *,
+  html[data-ui] *::before,
+  html[data-ui] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

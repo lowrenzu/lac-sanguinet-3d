@@ -1,0 +1,16 @@
+{
+  "name": "Le Sherlock — Sanguinet",
+  "units": "metres",
+  "source": "Three Street View captures supplied by user, 2026-11-27",
+  "accuracy": "Facade reconstructed visually; measurements, roof depth and hidden rear estimated. No survey accuracy claimed.",
+  "front_glb": "+Z",
+  "up_glb": "+Y",
+  "approx_width_m": 20.9,
+  "streetview_camera_not_building_location": {
+    "lat": 44.4820235,
+    "lon": -1.0774035
+  },
+  "textures": "Original procedural material textures, packed in GLB; no Google imagery embedded.",
+  "objects": 38,
+  "triangles": 100437
+}

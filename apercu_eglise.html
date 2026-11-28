@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aperçu — église Saint-Sauveur</title>
+<style>
+html,body{margin:0;height:100%;background:#0a111b;overflow:hidden;font-family:"Inter Variable",Inter,system-ui,sans-serif}
+#info{position:fixed;left:16px;bottom:16px;padding:10px 14px;border-radius:11px;background:var(--glass-bg,rgba(10,17,27,.70));color:#e6edf5;font-size:12px;font-weight:300;line-height:1.5}
+</style></head><body>
+<div id="info">Église Saint-Sauveur de Sanguinet<br>glisser : tourner · molette : zoom · clic droit : déplacer</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadLandmarks } from '/src/landmarks.js';
+
+const name = new URLSearchParams(location.search).get('m') || 'eglise_saint_sauveur';
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2));
+r.setSize(innerWidth, innerHeight);
+r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+
+const s = new THREE.Scene();
+s.background = new THREE.Color('#b9cfe0');
+s.fog = new THREE.Fog('#b9cfe0', 120, 320);
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 600);
+cam.position.set(-48, 20, 36);
+const ctl = new OrbitControls(cam, r.domElement);
+ctl.target.set(-4, 10, 0);
+ctl.maxPolarAngle = Math.PI * 0.49;
+ctl.enableDamping = true;
+
+s.add(new THREE.HemisphereLight('#dbe8f2', '#8a7f6a', 1.15));
+const sun = new THREE.DirectionalLight('#fff1d8', 2.7);
+sun.position.set(-30, 50, 28);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 160 });
+s.add(sun);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(300, 64), new THREE.MeshStandardMaterial({ color: '#cdbd96', roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+s.add(ground);
+
+loadLandmarks(u => fetch(u.replace('/models/', '/public/models/'))).then(m => {
+  const g = m[name];
+  if (!g) { document.title = 'modèle introuvable'; return; }
+  s.add(g);
+  document.title = 'prêt';
+});
+
+addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
+r.setAnimationLoop(() => { ctl.update(); r.render(s, cam); });
+</script></body></html>

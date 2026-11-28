@@ -1,0 +1,19 @@
+[build]
+  command = "npm run release"
+  publish = "site_release"
+
+# Cache long pour les assets hashés Vite, orthophotos WebP, données bathymétriques et modèles 3D GLB
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

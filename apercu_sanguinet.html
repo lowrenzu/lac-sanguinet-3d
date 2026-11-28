@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Décors de Sanguinet — aperçu</title>
+<style>
+  :root { --glass-bg-strong: rgba(10,17,27,.80); --text: #eef5fc; --muted: rgba(203,219,236,.85); --accent: #38bdf8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #c9d4d9; }
+  body { font: 300 13px/1.45 "Inter Variable", Inter, system-ui, sans-serif; color: var(--text); }
+  canvas { display: block; }
+  nav, #info { position: fixed; background: var(--glass-bg-strong); backdrop-filter: blur(14px); border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.18); }
+  nav { top: 12px; left: 12px; bottom: 12px; width: 300px; overflow: auto; padding: 10px; scrollbar-width: thin; }
+  h2 { margin: 14px 8px 6px; font-size: 12px; font-weight: 300; color: var(--muted); }
+  button { display: block; width: 100%; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 9px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.08); }
+  button[aria-current="true"] { background: rgba(255,255,255,.14); }
+  button:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); }
+  * { font-weight: 300 !important; }
+  #info { right: 12px; bottom: 12px; max-width: 360px; padding: 12px 14px; }
+  #info strong { display: block; font-weight: 300; font-size: 15px; }
+  #info p { margin: 6px 0 0; color: var(--muted); }
+  a { color: var(--accent); }
+  @media (max-width: 700px) { nav { right: 12px; width: auto; bottom: 68%; } #info { left: 12px; max-width: none; } }
+</style>
+</head>
+<body>
+<nav aria-label="Liste des décors"></nav>
+<div id="info" aria-live="polite">Chargement…</div>
+<script type="module">
+  import '@fontsource-variable/inter';
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  import { loadSanguinetManifest, loadSanguinetDecor } from './src/sanguinetDecors.js';
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#c9d4d9');
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+  scene.environmentIntensity = 0.35;
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 2000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI * 0.495;
+  scene.add(new THREE.HemisphereLight('#eef6ff', '#8a7f66', 1.1));
+  const sun = new THREE.DirectionalLight('#fff2da', 2.4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0005;
+  scene.add(sun, sun.target);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
+    new THREE.ShadowMaterial({ opacity: 0.22 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  let current = null, ticket = 0;
+  const info = document.getElementById('info');
+  const nav = document.querySelector('nav');
+
+  async function show(item, button) {
+    const mine = ++ticket;
+    let model;
+    try { model = await loadSanguinetDecor(item.id); } catch (e) { info.textContent = `Illisible : ${e.message}`; return; }
+    if (mine !== ticket) return;
+    if (current) scene.remove(current);
+    current = model;
+    scene.add(model);
+    const box = new THREE.Box3().setFromObject(model);
+    const c = box.getCenter(new THREE.Vector3());
+    const r = box.getSize(new THREE.Vector3()).length() / 2;
+    const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 1 ? 1 / camera.aspect : 1);
+    controls.target.copy(c);
+    camera.position.copy(c).add(new THREE.Vector3(0.55, 0.4, 0.75).normalize().multiplyScalar(dist * 1.1));
+    ground.scale.setScalar(r * 1.8);
+    ground.position.set(c.x, Math.min(0, box.min.y) - 0.001, c.z);
+    sun.position.copy(c).add(new THREE.Vector3(0.5, 1, 0.65).multiplyScalar(r * 2));
+    sun.target.position.copy(c);
+    Object.assign(sun.shadow.camera, { left: -r * 1.4, right: r * 1.4, top: r * 1.4, bottom: -r * 1.4, near: 0.1, far: r * 6 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = Math.max(0.03, r * 0.006);
+    nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b === button));
+    const [w, h, d] = item.dimensions_m.map(v => v.toLocaleString('fr-FR'));
+    info.replaceChildren();
+    const add = (tag, text) => { const e = info.appendChild(document.createElement(tag)); e.textContent = text; return e; };
+    add('strong', item.label);
+    add('p', `${w} × ${h} × ${d} m · ${item.triangles.toLocaleString('fr-FR')} triangles`);
+    add('p', `Existence : ${item.statut} · ${item.releve ? 'forme d’après photos' : 'forme interprétée'}`);
+    if (item.note) add('p', item.note);
+    const a = add('p', '').appendChild(document.createElement('a'));
+    a.href = item.source; a.target = '_blank'; a.rel = 'noreferrer'; a.textContent = 'Source';
+    history.replaceState(null, '', `#${item.id}`);
+  }
+
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    // sur téléphone, le modèle est centré sous la liste
+    if (innerWidth <= 700) camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * 0.07, innerWidth, innerHeight);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize);
+  resize();
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+  const NAMES = { bourg: 'Bourg', maisons: 'Maisons remarquables', espace_gemme: 'Espace Gemme',
+    conservatoire: 'Conservatoire et gemmage', lac_chasse_peche: 'Chasse et pêche au lac', gourgue: 'La Gourgue',
+    plages_loisirs: 'Plages et loisirs' };
+  loadSanguinetManifest().then(list => {
+    let cat = '';
+    const buttons = list.map((item, i) => {
+      if (item.categorie !== cat) {
+        cat = item.categorie;
+        nav.appendChild(document.createElement('h2')).textContent = NAMES[cat] || cat;
+      }
+      const b = nav.appendChild(document.createElement('button'));
+      b.textContent = `${i + 1}. ${item.label}`;
+      b.onclick = () => show(item, b);
+      return b;
+    });
+    const start = Math.max(0, list.findIndex(i => `#${i.id}` === location.hash));
+    show(list[start], buttons[start]);
+  }).catch(e => { info.textContent = `Chargement impossible : ${e.message}`; });
+</script>
+</body>
+</html>

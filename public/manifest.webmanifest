@@ -1,0 +1,35 @@
+{
+  "name": "Lac de Cazaux-Sanguinet 3D & GTA Sanguinet",
+  "short_name": "Lac Sanguinet 3D",
+  "description": "Carte 3D interactive du lac de Cazaux-Sanguinet et jeu GTA 6 Sanguinet Edition.",
+  "start_url": "/index.html",
+  "display": "fullscreen",
+  "background_color": "#071019",
+  "theme_color": "#071019",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/images/gta_sanguinet_title.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "/og-image.jpg",
+      "sizes": "1200x630",
+      "type": "image/jpeg"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "GTA 6 · Sanguinet Edition",
+      "short_name": "GTA Sanguinet",
+      "url": "/jeu.html"
+    },
+    {
+      "name": "Carte 3D du Lac",
+      "short_name": "Carte 3D",
+      "url": "/index.html"
+    }
+  ]
+}

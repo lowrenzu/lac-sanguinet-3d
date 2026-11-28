@@ -1,0 +1,909 @@
+/* Interface modernisée et raffinée — partagée par la vue du lac (index.html) et les 4 maquettes
+   (ports.html, sanguinet.html, caton.html, gourgue.html).
+   Règles de design.md strictement conservées :
+   - Verre uniquement via --glass-bg / --glass-bg-strong
+   - Arrondis 16 px (grands panneaux) / 11 px (HUD) / 10-9-7 px (contrôles) / 999 px (pastilles)
+   - Palette de profondeur DEPTH_STOPS intouchée
+   - AUCUNE police grasse : tout le texte en graisse légère 300, titres compris */
+
+/* ---------- typographie : pas de gras, rendu optique net */
+html body,
+html body * {
+  font-weight: 300 !important;
+}
+html body {
+  letter-spacing: 0.004em;
+  --ring: 0 0 0 1px rgba(255, 255, 255, 0.085);
+  --ring-hover: 0 0 0 1px rgba(255, 255, 255, 0.16);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- grands panneaux : verre profond, liseré spéculaire haut, ombre douce multi-couches */
+html body :is(#ui, #sonar-box, #archeo-card, #profile-box, #tour-card) {
+  border-color: transparent;
+  contain: layout style;
+  box-shadow:
+    var(--ring),
+    0 24px 64px rgba(0, 0, 0, 0.42),
+    0 6px 18px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    opacity 0.20s var(--ease-spring),
+    transform 0.22s var(--ease-spring),
+    background 0.18s ease;
+}
+html body .brand-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  flex-shrink: 0;
+}
+html body .brand-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+html body .brand-title {
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+html body .it-kicker {
+  background: var(--glass-bg);
+}
+html body:not(.intro) #intro-title {
+  opacity: 0 !important;
+  transition: opacity 0.16s ease-out;
+}
+html body :is(#toggle-ui, #ui-toggle) {
+  border: none;
+  background: rgba(255, 255, 255, 0.07);
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s var(--ease-spring);
+}
+html body :is(#toggle-ui, #ui-toggle):hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+html body :is(#toggle-ui, #ui-toggle):active {
+  transform: scale(0.92);
+}
+
+/* ---------- accordéons de sections (<details class="sec">) fluides et soignés */
+@keyframes secBodyReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+html body :is(.micro-label, .sec-label) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  color: var(--muted);
+  transition: color 0.16s ease;
+}
+html body .sec > summary {
+  min-height: 34px;
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+html body .sec > summary:hover {
+  background: rgba(255, 255, 255, 0.045);
+}
+html body .sec > summary:hover .micro-label {
+  color: var(--text);
+}
+html body .sec > summary svg,
+html body .sec > summary .chev {
+  transition: transform 0.22s var(--ease-spring), opacity 0.16s ease;
+}
+html body .sec[open] > .sec-body {
+  animation: secBodyReveal 0.22s var(--ease-spring);
+}
+
+/* ---------- commutateurs segmentés (Bathymétrie / Naturel / Hybride…) + curseur de verre glissant GPU */
+html body .seg {
+  position: relative;
+  isolation: isolate;
+  background: rgba(255, 255, 255, 0.055);
+  border: none;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+html body .seg > .seg-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 7px;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.155);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  will-change: transform;
+  transition:
+    transform 0.24s var(--ease-spring),
+    width 0.22s var(--ease-spring),
+    height 0.20s var(--ease-spring),
+    background 0.18s ease,
+    opacity 0.16s ease;
+}
+html body .seg > .seg-glider.is-amber {
+  background: rgba(251, 191, 36, 0.19);
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.26), inset 0 0 0 1px rgba(251, 191, 36, 0.32);
+}
+html body :is(.pill, .seg button) {
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 28px;
+  border-radius: 7px;
+  box-shadow: none;
+  transition:
+    background 0.18s var(--ease-spring),
+    color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s var(--ease-spring);
+}
+html body :is(.pill, .seg button):hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+html body :is(.pill, .seg button):active {
+  transform: scale(0.96);
+}
+html body :is(.pill.active, .seg button.active) {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html body #archeo-modes .pill.active:is([data-restit="strict"], [data-restit="domaine"]),
+html body [data-amode].active:is([data-amode="strict"], [data-amode="domaine"]) {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.26), inset 0 0 0 1px rgba(251, 191, 36, 0.30);
+}
+html body .seg:has(> .seg-glider) :is(.pill.active, .seg button.active) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- couches (puces .chip) : fond verre discret, retour tactile */
+html body .chip {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 30px;
+  box-shadow: none;
+  transition:
+    background 0.18s var(--ease-spring),
+    color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s var(--ease-spring);
+}
+html body .chip-dot { display: none; }
+html body .chip:hover {
+  background: rgba(255, 255, 255, 0.095);
+  color: var(--text);
+}
+html body .chip:active {
+  transform: scale(0.96);
+}
+html body :is(.chip:has(input:checked), .chip.active) {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: #e0f2fe;
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* ---------- vues rapides (.vbtn) et choix de port (.pbtn) */
+html body :is(.vbtn, .pbtn) {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(232, 240, 249, 0.9);
+  font-size: 12px;
+  box-shadow: none;
+  transition:
+    background 0.18s var(--ease-spring),
+    color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s var(--ease-spring);
+}
+html body :is(.vbtn, .pbtn):hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+html body :is(.vbtn, .pbtn):active {
+  transform: scale(0.96);
+}
+html body .pbtn.active {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: #e0f2fe;
+  box-shadow: inset 0 0 0 1px var(--accent-border), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+html body .pbtn small { opacity: 0.68; }
+
+/* ---------- jalons historiques sous le curseur Niveau du lac (« Remonter les eaux ») */
+html body .era-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+html body .era-btn {
+  appearance: none;
+  border: none;
+  min-height: 25px;
+  padding: 3px 3px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background 0.18s var(--ease-spring),
+    color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s var(--ease-spring);
+}
+html body .era-btn:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--text);
+}
+html body .era-btn:active {
+  transform: scale(0.95);
+}
+html body .era-btn.active[data-ngf="real"] {
+  background: rgba(52, 211, 153, 0.16);
+  color: #bbf7d0;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+}
+html body .era-btn.active:not([data-ngf="real"]) {
+  background: rgba(251, 191, 36, 0.17);
+  color: #fde68a;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.34);
+}
+
+/* ---------- curseurs : piste fine de 4 px remplie jusqu'à la valeur (--fill, src/rangeFill.js) */
+html body input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent !important;
+  cursor: pointer;
+}
+html body input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), rgba(255, 255, 255, 0.13) var(--fill, 0%));
+  transition: height 0.14s ease;
+}
+html body input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+}
+html body input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+html body input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.50);
+  transition: transform 0.15s var(--ease-spring), box-shadow 0.15s ease;
+}
+html body input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.50);
+  transition: transform 0.15s var(--ease-spring), box-shadow 0.15s ease;
+}
+html body input[type="range"]:hover::-webkit-slider-thumb,
+html body input[type="range"]:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.50), 0 0 0 5px rgba(56, 189, 248, 0.22);
+}
+html body input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.22);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 0 0 7px rgba(56, 189, 248, 0.30);
+}
+html body input[type="range"]:focus-visible { outline: none; }
+
+/* ---------- menu : sections aérées, séparées d'un filet, libellé à gauche / valeur à droite */
+html body #ui-body { padding: 12px 14px 16px; gap: 12px; }
+html body .sec + .sec { margin-top: 0; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+html body .sec-body { gap: 12px; padding: 4px 0 8px; }
+html body :is(.sliders) { gap: 10px; }
+html body :is(.srow) { gap: 2px; }
+html body .block { gap: 7px; }
+html body :is(.shead, .row-head) { font-size: 12px; color: rgba(232, 240, 249, 0.84); }
+html body :is(.sval, .row-val) { font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+html body .row-val.ngf-ref { color: #34d399 !important; }
+html body .row-val.ngf-low { color: #fb923c !important; }
+html body .chip.ngf-real {
+  background: rgba(52, 211, 153, 0.11);
+  color: #6ee7b7;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.34);
+}
+html body .chip.ngf-real:hover {
+  background: rgba(52, 211, 153, 0.20);
+  color: #bbf7d0;
+}
+/* Densité calibrée sur les 4 maquettes pour garder Partager / Capture HD visibles sans défilement dès 900 px de haut */
+html body:has(#hud-bottom) #ui { max-height: calc(100vh - 82px); }
+html body:has(#hud-bottom) #ui-head { padding: 9px 11px 8px 13px; }
+html body:has(#hud-bottom) #ui-body { padding: 8px 12px 10px; gap: 7px; }
+html body:has(#hud-bottom) .sec-label { font-size: 11px; margin-bottom: 3px; }
+html body:has(#hud-bottom) .row { gap: 2px; }
+html body:has(#hud-bottom) input[type="range"] { height: 18px; }
+html body:has(#hud-bottom) .pbtn { padding: 4px 7px; font-size: 11.5px; }
+html body:has(#hud-bottom) .chip { min-height: 26px; padding: 3px 8px; font-size: 11px; }
+html body:has(#hud-bottom) .vbtn { min-height: 26px; padding: 4px 7px; font-size: 11px; }
+html body:has(#hud-bottom) .seg button { min-height: 25px; padding: 3px 4px; font-size: 11px; }
+html body:has(#hud-bottom) .quick-actions { padding-top: 6px; }
+html body:has(#hud-bottom) .qbtn { min-height: 28px; padding: 4px 7px; font-size: 11px; }
+html body #legend-bar {
+  border: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  transition: background 0.32s var(--ease-spring);
+}
+html body #probe-dot {
+  border: none;
+  box-shadow: 0 0 0 1px rgba(224, 242, 254, 0.55);
+  transition: background-color 0.14s ease, box-shadow 0.14s ease;
+}
+html body #tour-dots > span {
+  border-radius: 999px;
+  transition: width 0.28s var(--ease-spring), background 0.22s ease, transform 0.22s var(--ease-spring), box-shadow 0.22s ease;
+}
+html body #tour-dots > span[data-state="now"] {
+  width: 18px;
+  transform: none;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+}
+
+/* ---------- boutons du haut : même pastille en verre pour tous */
+html body #top-tools :is(a, button):not(#compass),
+html body .tool-pill {
+  height: 34px !important;
+  padding: 0 14px !important;
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+  border-color: transparent !important;
+  box-shadow: var(--ring), 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: var(--text) !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0 !important;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.14s var(--ease-spring) !important;
+}
+html body #top-tools :is(a, button):not(#compass):hover,
+html body .tool-pill:hover {
+  background: var(--glass-bg-strong) !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 0 1px var(--accent-border), 0 12px 28px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  transform: translateY(-1px);
+}
+html body #top-tools :is(a, button):not(#compass):active,
+html body .tool-pill:active {
+  transform: scale(0.96);
+}
+html body :is(.tool-pill.active, #btn-cut.active, #btn-measure.active) {
+  background: var(--accent-soft) !important;
+  border-color: transparent !important;
+  color: #e0f2fe !important;
+  box-shadow: 0 0 0 1px var(--accent-border), 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+html body #compass {
+  width: 34px;
+  height: 34px;
+  border-color: transparent;
+  background: var(--glass-bg);
+  box-shadow: var(--ring), 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.15s var(--ease-spring);
+}
+html body #compass svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+html body #compass:hover {
+  background: var(--glass-bg-strong);
+  border-color: transparent;
+  box-shadow: 0 0 0 1px var(--accent-border), 0 12px 28px rgba(0, 0, 0, 0.34);
+  transform: translateY(-1px);
+}
+html body #compass:active { transform: scale(0.93); }
+
+html body :is(#archeo-close, #profile-close, #tour-close, #tour-nav button) {
+  border-color: transparent;
+  box-shadow: var(--ring);
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.14s var(--ease-spring);
+}
+html body :is(#archeo-close, #profile-close, #tour-close, #tour-nav button):hover {
+  border-color: transparent;
+  box-shadow: var(--ring-hover);
+}
+html body :is(#archeo-close, #profile-close, #tour-close, #tour-nav button):active {
+  transform: scale(0.94);
+}
+
+/* Alignement optique : icône à gauche → 2 px de moins de ce côté */
+html body #top-tools > :is(#btn-tour, #btn-cut, #btn-measure, #btn-back-lake):not(#compass) { padding: 0 14px 0 12px !important; }
+
+/* ---------- HUD du bas : surfaces nettes et chiffres tabulaires */
+html body :is(#legend, #read, #src, #hud-bottom > *) {
+  border-color: transparent;
+  border-radius: 11px;
+  box-shadow: var(--ring), 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Zones de clic : 40–44 px sans changer la taille visible, sans chevaucher un voisin */
+html body :is(#toggle-ui, #ui-toggle, #archeo-close, #profile-close, #tour-close, #compass) { position: relative; }
+html body :is(#toggle-ui, #ui-toggle, #archeo-close, #profile-close, #tour-close)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+html body #compass::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+html body #top-tools :is(a, button):not(#compass) { position: relative; }
+html body #top-tools :is(a, button):not(#compass)::after {
+  content: "";
+  position: absolute;
+  inset: -5px -1px;
+}
+@media (max-width: 640px) {
+  html body #top-tools :is(a, button):not(#compass)::after { inset: -4px -1px; }
+  html body #compass::after { inset: -4px; }
+}
+
+/* ---------- barres de défilement fines et discrètes partout (panneau + fiches archéo + visite) */
+html body :is(#ui-body, #ui, #archeo-evidence, #tour-evidence) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+html body :is(#ui-body, #ui, #archeo-evidence, #tour-evidence)::-webkit-scrollbar { width: 5px; }
+html body :is(#ui-body, #ui, #archeo-evidence, #tour-evidence)::-webkit-scrollbar-track { background: transparent; }
+html body :is(#ui-body, #ui, #archeo-evidence, #tour-evidence)::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+html body :is(#ui-body, #ui, #archeo-evidence, #tour-evidence)::-webkit-scrollbar-button { display: none; height: 0; }
+
+html body #top-tools :is(a, button) { white-space: nowrap; }
+@media (max-width: 640px) {
+  html body #top-tools {
+    gap: 6px;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    max-width: calc(100vw - 24px);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  html body #top-tools::-webkit-scrollbar { display: none; }
+  html body #top-tools :is(a, button):not(#compass) { padding: 0 11px !important; font-size: 12px !important; flex-shrink: 0; }
+  html body #top-tools > :is(#btn-tour, #btn-cut, #btn-measure):not(#compass) { padding: 0 11px 0 9px !important; }
+}
+
+/* ---------- Unification des arrondis, tiroirs de coupe, info-bulles GPU et fiches archéologiques ---------- */
+html body #ui.collapsed {
+  width: auto !important;
+  border-radius: 999px !important;
+  background: var(--glass-bg);
+}
+html body #ui.collapsed #ui-head {
+  padding: 7px 10px 7px 14px;
+  border-bottom: none;
+}
+html body #ui.collapsed .brand-sub { display: none; }
+
+html body #profile-box {
+  display: flex !important;
+  flex-direction: column;
+  border-radius: 16px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(12px) scale(0.985);
+  transition: opacity 0.25s var(--ease-spring), transform 0.28s var(--ease-spring);
+}
+html body #profile-box:is(.open, .on) {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+html body #probe-tip {
+  top: 0 !important;
+  left: 0 !important;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border-radius: 10px;
+  border-color: transparent;
+  box-shadow: var(--ring), 0 10px 26px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+  will-change: transform, opacity;
+  transition: opacity 0.14s ease;
+}
+
+/* Fiche archéologique et pastilles de preuves partagées (index.html, gourgue.html, sanguinet.html) */
+html body #archeo-card {
+  position: fixed;
+  top: 60px;
+  right: 14px;
+  z-index: 21;
+  width: min(320px, calc(100vw - 28px));
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.24s var(--ease-spring), transform 0.26s var(--ease-spring), top 0.24s var(--ease-spring);
+}
+html body #archeo-card.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+html body #archeo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+html body #archeo-title { font-size: 13.5px; color: #fef3c7; line-height: 1.25; }
+html body #archeo-close {
+  width: 28px; height: 28px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); color: var(--muted);
+  cursor: pointer; font-size: 12px; display: grid; place-items: center; flex-shrink: 0;
+}
+html body #archeo-close:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+html body #archeo-meta { font-size: 11.5px; color: #fbbf24; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+html body #archeo-desc { font-size: 12px; line-height: 1.5; color: rgba(232, 240, 249, 0.90); }
+html body #archeo-evidence {
+  list-style: none; margin: 10px 0 0; padding: 9px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid; gap: 6px; max-height: 38vh; overflow-y: auto;
+}
+html body #archeo-evidence[hidden] { display: none; }
+html body #archeo-evidence .ev { font-size: 11.5px; line-height: 1.44; color: rgba(232, 240, 249, 0.86); }
+html body #archeo-evidence .ev-tag {
+  display: inline-block; margin-right: 6px; padding: 0 7px;
+  border-radius: 999px; font-size: 10px; line-height: 17px; vertical-align: 1px;
+}
+html body #archeo-evidence .ev-A .ev-tag { background: rgba(134, 239, 172, 0.14); color: #bbf7d0; border: 1px solid rgba(134, 239, 172, 0.28); }
+html body #archeo-evidence .ev-R .ev-tag { background: rgba(251, 191, 36, 0.12); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.28); }
+html body #archeo-evidence .ev-H .ev-tag { background: transparent; color: #cbd5e1; border: 1px dashed rgba(203, 213, 225, 0.4); }
+
+/* Actions rapides (Partager la vue / Capture photo HD) et notification discrète */
+html body .quick-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+html body .qbtn {
+  appearance: none;
+  border: none;
+  min-height: 31px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.12s var(--ease-spring), box-shadow 0.16s ease;
+}
+html body .qbtn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+html body .qbtn:active { transform: scale(0.96); }
+html body .qbtn svg { width: 12px; height: 12px; flex-shrink: 0; opacity: 0.85; }
+
+html body #app-toast {
+  position: fixed;
+  left: 50%;
+  top: 62px;
+  transform: translateX(-50%) translateY(-8px) scale(0.97);
+  z-index: 45;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--ring), 0 14px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-spring), transform 0.22s var(--ease-spring);
+}
+html body #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+
+/* Ergonomie mobile unifiée sur les maquettes (≤ 640 px) */
+@media (max-width: 640px) {
+  html body:has(#hud-bottom) #top-tools { left: 14px; justify-content: flex-end; }
+  html body:has(#hud-bottom):has(#ui.collapsed) #top-tools { top: 62px; }
+  html body:has(#hud-bottom) #ui:not(.collapsed) {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto !important;
+    max-height: 56vh;
+    z-index: 30;
+    border-radius: 20px 20px 0 0 !important;
+    background: var(--glass-bg-strong);
+  }
+  html body:has(#hud-bottom) #ui:not(.collapsed) #ui-body {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  html body:has(#ui:not(.collapsed)) #hud-bottom,
+  html body:has(#archeo-card.open) #hud-bottom,
+  html body:has(#profile-box.on) #hud-bottom,
+  html body:has(#profile-box.open) #hud-bottom { visibility: hidden; }
+  html body #archeo-card {
+    top: auto; left: 0; right: 0; bottom: 0; width: auto;
+    max-height: 60vh; overflow-y: auto; z-index: 31;
+    border-radius: 20px 20px 0 0;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- accessibilité : titre principal masqué visuellement sur les 5 pages */
+html body .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Transitions & micro-interactions cinématiques (100 % GPU compositor : opacity/transform uniquement) ---------- */
+@keyframes dryChipPulse {
+  0%, 100% { opacity: 0.86; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.02); }
+}
+@keyframes brandDotBreathe {
+  0%, 100% { opacity: 0.72; transform: scale(0.92); }
+  50%      { opacity: 1;    transform: scale(1.12); }
+}
+@keyframes poiAppear {
+  from { opacity: 0; scale: 0.90; }
+  to   { opacity: 1; scale: 1; }
+}
+@keyframes poiSelectedRing {
+  0%, 100% { opacity: 0.92; scale: 1; }
+  50%      { opacity: 1;    scale: 1.04; }
+}
+
+html body .brand-dot {
+  animation: brandDotBreathe 3.4s ease-in-out infinite;
+}
+
+html body #dry-chip.animating {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.22);
+  animation: dryChipPulse 1.15s ease-in-out infinite;
+}
+
+/* Toast hydrologique avec barre de progression verre-cyan intégrée (--toast-prog, GPU scaleX) */
+html body #app-toast.hydro {
+  padding: 8px 18px 11px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.28), 0 16px 38px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+html body #app-toast.hydro::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+html body #app-toast.hydro::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8 0%, #58c7cb 65%, #fde68a 100%);
+  transform-origin: left center;
+  transform: scaleX(var(--toast-prog, 0));
+  transition: transform 0.09s linear;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+}
+
+/* Apparition douce des étiquettes POI (propriété scale indépendante de translate / transform) */
+html body .poi {
+  animation: poiAppear 0.34s var(--ease-spring) both;
+}
+html body .poi.selected {
+  animation: poiSelectedRing 2.2s ease-in-out infinite;
+}
+
+/* Micro-reflet spéculaire discret au survol des boutons d'action (GPU transform) */
+html body :is(.vbtn, .pbtn, .qbtn) {
+  position: relative;
+  overflow: hidden;
+}
+html body :is(.vbtn, .pbtn, .qbtn)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.11) 48%, transparent 76%);
+  transform: translateX(-115%);
+  transition: transform 0.52s var(--ease-spring);
+}
+html body :is(.vbtn, .pbtn, .qbtn):hover::before {
+  transform: translateX(115%);
+}
+
+/* Halo respirant subtil quand Visite guidée ou Coupe est actif */
+html body :is(#btn-tour.active, #btn-cut.active, #btn-measure.active) {
+  animation: dryChipPulse 2.4s ease-in-out infinite;
+}
+
+html.reduced-motion body .brand-dot,
+html.reduced-motion body #dry-chip.animating,
+html.reduced-motion body .poi,
+html.reduced-motion body .poi.selected,
+html.reduced-motion body :is(#btn-tour.active, #btn-cut.active, #btn-measure.active) {
+  animation: none !important;
+}
+html.reduced-motion body :is(.vbtn, .pbtn, .qbtn)::before {
+  display: none;
+}
+html.reduced-motion body #app-toast.hydro::after {
+  transition: none;
+}
+
+/* Pastille HUD flottante de chargement des couches HD (Mairie, Église, orthos HD) */
+#hd-load-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -14px);
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 10px;
+  border-radius: 999px;
+  background: var(--glass-bg-strong, rgba(10, 22, 34, 0.82));
+  border: 1px solid var(--glass-border, rgba(148, 210, 240, 0.22));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #e6f4fb;
+  font-family: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.25;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.28s ease, transform 0.28s ease, border-color 0.28s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+#hd-load-pill.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#hd-load-pill.done {
+  border-color: rgba(52, 211, 153, 0.52);
+}
+#hd-load-pill .hd-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.3);
+  border-top-color: #38bdf8;
+  flex: none;
+  animation: hdSpin 0.85s linear infinite;
+}
+#hd-load-pill.done .hd-dot {
+  animation: none;
+  border-color: #34d399;
+  background: #34d399;
+}
+@keyframes hdSpin {
+  to { transform: rotate(360deg); }
+}
+#hd-load-pill .hd-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+#hd-load-pill .hd-main {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+#hd-load-pill .hd-sub {
+  font-size: 11px;
+  color: rgba(206, 232, 246, 0.78);
+}
+#hd-load-pill .hd-pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #7dd3fc;
+  min-width: 34px;
+  text-align: right;
+}
+#hd-load-pill.done .hd-pct {
+  color: #34d399;
+}
+#hd-load-pill .hd-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(148, 210, 240, 0.16);
+}
+#hd-load-pill .hd-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.2s linear;
+}
+@media (max-width: 720px) {
+  #hd-load-pill {
+    top: 62px;
+    max-width: calc(100vw - 24px);
+    padding: 7px 12px 9px;
+  }
+}
