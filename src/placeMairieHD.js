@@ -4,10 +4,10 @@
 // 2. Intégration des modèles GLB de Sanguinet (Ancienne Poste, Maison de Maître 1770, Maisons Basco-Landaises,
 //    Marché des producteurs, Marché nocturne, Fontaine Sainte-Rose, parasols & rack vélos).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
 import { applyPoliigonPbr } from './pbrTextures.js';
 import { loadSanguinetDecor } from './sanguinetDecors.js';
+import { createStaticMerger } from './staticMerge.js';
 
 function makeSignTexture(title, subtitle, {
   bg = '#0f172a',
@@ -65,6 +65,7 @@ export function createPlaceMairieHD(scene, {
   fetcher = url => fetch(url),
   maxAniso = 8,
   nightLights = false,
+  skipOverlappedQuartiers = false,
 } = {}) {
   const root = new THREE.Group();
   root.name = 'PlaceMairieHD';
@@ -74,22 +75,19 @@ export function createPlaceMairieHD(scene, {
   const track = r => { if (r) owned.push(r); return r; };
   const placements = [];
   const emissives = [];
-  const pointLights = [];
   let disposed = false;
   let nightLevel = 0;
 
   // Matériaux partagés
-  const glassMat = track(new THREE.MeshPhysicalMaterial({
+  const glassMat = track(new THREE.MeshStandardMaterial({
     color: '#1b3146',
     emissive: new THREE.Color('#ffd38a'),
     emissiveIntensity: 0.16,
-    roughness: 0.12,
-    metalness: 0.18,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.10,
-    reflectivity: 0.96,
-    envMapIntensity: 1.6,
+    roughness: 0.10,
+    metalness: 0.22,
+    envMapIntensity: 1.65,
   }));
+  glassMat.userData.dynamicMat = true;
   emissives.push({ mat: glassMat, col: new THREE.Color('#ffd38a'), base: 0.14, boost: 1.45 });
 
   const frameMat = track(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.45 }));
@@ -187,11 +185,11 @@ export function createPlaceMairieHD(scene, {
       const sTex = track(makeSignTexture(signTitle, signSub || '', signColors));
       const sMat = track(new THREE.MeshStandardMaterial({
         map: sTex,
-        emissiveMap: sTex,
-        emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 0.25,
+        emissive: new THREE.Color('#fff7ed'),
+        emissiveIntensity: 0.12,
         roughness: 0.35,
       }));
+      sMat.userData.dynamicMat = true;
       emissives.push({ mat: sMat, col: new THREE.Color('#fff7ed'), base: 0.22, boost: 1.05 });
       const signMesh = new THREE.Mesh(track(new THREE.BoxGeometry(Math.min(vitW + 0.2, 5.4), 0.72, 0.14)), sMat);
       signMesh.position.set(0, 3.12, fz + 0.11);
@@ -201,7 +199,7 @@ export function createPlaceMairieHD(scene, {
     // Store banne rayé
     if (awningColors) {
       const aTex = track(makeAwningTexture(awningColors[0], awningColors[1]));
-      const aMat = track(new THREE.MeshStandardMaterial({ map: aTex, roughness: 0.72, side: THREE.DoubleSide }));
+      const aMat = track(new THREE.MeshStandardMaterial({ map: aTex, roughness: 0.72 }));
       const awning = new THREE.Mesh(track(new THREE.BoxGeometry(vitW + 0.2, 0.1, 1.35)), aMat);
       awning.position.set(0, 2.66, fz + 0.65);
       awning.rotation.x = 0.24;
@@ -237,14 +235,6 @@ export function createPlaceMairieHD(scene, {
       }
     }
 
-    if (nightLights) {
-      const pl = new THREE.PointLight('#ffd699', 0, 14, 1.7);
-      pl.position.set(0, 2.3, fz + 1.8);
-      pl.castShadow = false;
-      grp.add(pl);
-      pointLights.push({ light: pl, maxI: 3.4 });
-    }
-
     root.add(grp);
     placements.push({ obj: grp, x, z, yOff: 0 });
     return grp;
@@ -271,31 +261,33 @@ export function createPlaceMairieHD(scene, {
     hasBalcony: false,
   });
 
-  // 3. Glacier · Crêperie du Bourg (4978.90, -275.80)
-  buildShopHouse({
-    x: 4978.90, z: -275.80, yaw: -0.92,
-    w: 11.4, d: 9.2, h: 6.1,
-    wallMat: wallCreamMat, roofMat: roofTileMat, shutterMat: shutterBlueMat,
-    signTitle: 'GLACIER · CRÊPERIE', signSub: 'Artisanal · Place de la Mairie',
-    signColors: { bg: '#0c233c', fg: '#f0f9ff', accent: '#38bdf8', border: '#7dd3fc' },
-    awningColors: ['#0284c7', '#f0f9ff'],
-  });
+  // 3. Glacier · Crêperie du Bourg (4978.90, -275.80) — inclus dans rond_point_mairie.glb quand actif
+  if (!skipOverlappedQuartiers) {
+    buildShopHouse({
+      x: 4978.90, z: -275.80, yaw: -0.92,
+      w: 11.4, d: 9.2, h: 6.1,
+      wallMat: wallCreamMat, roofMat: roofTileMat, shutterMat: shutterBlueMat,
+      signTitle: 'GLACIER · CRÊPERIE', signSub: 'Artisanal · Place de la Mairie',
+      signColors: { bg: '#0c233c', fg: '#f0f9ff', accent: '#38bdf8', border: '#7dd3fc' },
+      awningColors: ['#0284c7', '#f0f9ff'],
+    });
 
-  // 4. Agence du Lac & Résidence (4985.50, -307.50) + Maison Landaise attenante (4990.40, -301.70)
-  buildShopHouse({
-    x: 4985.50, z: -307.50, yaw: -0.92,
-    w: 11.8, d: 9.0, h: 5.4,
-    wallMat: wallStoneMat, roofMat: roofSlateMat, shutterMat: shutterPineMat,
-    signTitle: 'AGENCE DU LAC', signSub: 'Immobilier des Grands Lacs',
-    signColors: { bg: '#0f172a', fg: '#f8fafc', accent: '#10b981', border: '#34d399' },
-    awningColors: ['#065f46', '#ecfdf5'],
-  });
-  buildShopHouse({
-    x: 4990.40, z: -301.70, yaw: -2.48,
-    w: 9.8, d: 8.6, h: 4.8,
-    wallMat: wallBrickMat, roofMat: roofTileMat, shutterMat: shutterBlueMat,
-    hasBalcony: false,
-  });
+    // 4. Agence du Lac & Résidence (4985.50, -307.50) + Maison Landaise attenante (4990.40, -301.70)
+    buildShopHouse({
+      x: 4985.50, z: -307.50, yaw: -0.92,
+      w: 11.8, d: 9.0, h: 5.4,
+      wallMat: wallStoneMat, roofMat: roofSlateMat, shutterMat: shutterPineMat,
+      signTitle: 'AGENCE DU LAC', signSub: 'Immobilier des Grands Lacs',
+      signColors: { bg: '#0f172a', fg: '#f8fafc', accent: '#10b981', border: '#34d399' },
+      awningColors: ['#065f46', '#ecfdf5'],
+    });
+    buildShopHouse({
+      x: 4990.40, z: -301.70, yaw: -2.48,
+      w: 9.8, d: 8.6, h: 4.8,
+      wallMat: wallBrickMat, roofMat: roofTileMat, shutterMat: shutterBlueMat,
+      hasBalcony: false,
+    });
+  }
 
   // 5. Intégration des modèles GLB patrimoine / marché / terrasses déjà dans public/models/
   const SANGUINET_GLB_PLACEMENTS = [
@@ -304,7 +296,7 @@ export function createPlaceMairieHD(scene, {
     // Demeures patrimoniales à l'est du bourg
     { id: 'maison_maitre_1770', x: 4998.7, z: -283.9, yaw: -0.94, targetMax: 13.5 },
     { id: 'maison_basco_landaise_lillot_a', x: 5001.6, z: -275.7, yaw: 1.95, targetMax: 10.5 },
-    { id: 'maison_basco_landaise_lillot_b', x: 4986.1, z: -257.4, yaw: -2.61, targetMax: 10.5 },
+    ...(!skipOverlappedQuartiers ? [{ id: 'maison_basco_landaise_lillot_b', x: 4986.1, z: -257.4, yaw: -2.61, targetMax: 10.5 }] : []),
     // Marché de Sanguinet sur la pelouse/placette du Parc de la Mairie (24–30 m hors chaussée)
     { id: 'etal_marche_producteur', x: 4918.0, z: -282.0, yaw: 0.42 },
     { id: 'etal_marche_producteur', x: 4924.0, z: -279.0, yaw: 0.42 },
@@ -330,7 +322,16 @@ export function createPlaceMairieHD(scene, {
     });
   };
 
-  const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+  const loader = createSharedGltfLoader();
+  const merger = createStaticMerger(root);
+
+  const updateLayout = () => {
+    for (const p of placements) {
+      p.obj.position.y = sampleGroundYAt(p.x, p.z) + (p.yOff || 0);
+    }
+    root.updateMatrixWorld(true);
+    merger.run();
+  };
 
   const ready = (async () => {
     // Charge chaque décor Sanguinet
@@ -382,13 +383,11 @@ export function createPlaceMairieHD(scene, {
         console.warn('[PlaceMairieHD prop]', p.file, e);
       }
     }));
+
+    if (!disposed) updateLayout();
   })();
 
-  const updateLayout = () => {
-    for (const p of placements) {
-      p.obj.position.y = sampleGroundYAt(p.x, p.z) + (p.yOff || 0);
-    }
-  };
+  updateLayout();
 
   const setNightGlow = lvl => {
     nightLevel = Math.max(0, Math.min(1, lvl));
@@ -396,19 +395,17 @@ export function createPlaceMairieHD(scene, {
       e.mat.emissive.copy(e.col);
       e.mat.emissiveIntensity = e.base + nightLevel * e.boost;
     }
-    for (const nl of pointLights) {
-      nl.light.intensity = nightLevel * nl.maxI;
-    }
   };
   setNightGlow(nightLevel);
 
   const dispose = () => {
     disposed = true;
-    for (const nl of pointLights) nl.light.dispose();
+    merger.dispose();
     const seen = new Set();
     for (const r of owned) {
-      if (!r || seen.has(r)) continue;
+      if (!r || seen.has(r) || r.userData?.shared) continue;
       seen.add(r);
+      if (r.isMaterial) r.userData.disposed = true;
       r.dispose?.();
     }
     root.removeFromParent();

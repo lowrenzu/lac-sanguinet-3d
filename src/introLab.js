@@ -3,6 +3,7 @@
 // 2) Chargement Express (~1,9 Mo grâce à ortho_wide_preview.webp 123 Ko) avec simulateur de débit Fibre/4G/4G faible
 // 3) Enchaînement cinématique : filaire → vrai lac 3D → explosion/crue de remplissage (60 ips)
 // 4) Streaming HD différé APRÈS la crue (remplacement live de l'ortho 123 Ko → 6,1 Mo, Sanguinet HD, Ports HD, 5 m)
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (design.md § Texte)
 import './buttonSystem.css';
 import './uiTest.js';
@@ -220,7 +221,7 @@ async function startRealLakeSequence(
   const cam = new THREE.PerspectiveCamera(wireState.fov || 40, window.innerWidth / window.innerHeight, 10, 95000);
   const ctl = new MapControls(cam, renderer.domElement);
   Object.assign(ctl, {
-    enableDamping: true, dampingFactor: 0.07, screenSpacePanning: false,
+    enableDamping: true, dampingFactor: 0.07, screenSpacePanning: false, zoomToCursor: true,
     maxPolarAngle: Math.PI * 0.492, minDistance: 120, maxDistance: 24000,
   });
 

@@ -1,0 +1,359 @@
+/* Écran de chargement des vues du lac, au design du portail (index.html).
+   Balisage écrit dans le HTML par tools/loaderShellPlugin.mjs : il est là dès la première image,
+   et src/loadingUi.js le reprend sans le remplacer. Sélecteurs « html body #load.ld-shell » :
+   priorité sur le <style> de chaque page, sur src/lakeProfiles.js et sur src/buttonSystem.css. */
+@import './uiFont.css';
+
+/* hauteur du titre : partagée par l'écran et par #intro-title (le titre ne bouge pas à l'entrée) */
+:root { --ld-head-y: clamp(150px, 19vh, 190px); }
+@media (max-width: 520px) { :root { --ld-head-y: clamp(116px, 17vh, 150px); } }
+
+html body #load.ld-shell {
+  --bg: #05080d;
+  --ld-text: #f5f7fa;
+  --ld-muted: rgba(226, 233, 242, 0.62);
+  --ld-faint: rgba(226, 233, 242, 0.38);
+  --ld-line: rgba(255, 255, 255, 0.08);
+  --ld-line-strong: rgba(255, 255, 255, 0.16);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0;
+  padding: 0 16px max(22px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  color: var(--ld-text);
+  font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px; font-weight: 350; letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(70% 55% at 50% -10%, rgba(56, 132, 196, 0.22) 0%, transparent 70%),
+    radial-gradient(60% 50% at 100% 100%, rgba(40, 70, 120, 0.12) 0%, transparent 70%),
+    var(--bg);
+}
+html body #load.ld-shell.done { pointer-events: none; }
+
+/* grain du portail */
+html body #load.ld-shell .ld-grain {
+  position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0.05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── le lac (même tracé que le fond du portail) ── */
+html body #load.ld-shell .imd-stage {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: none;
+}
+html body #load.ld-shell .imd-tilt {
+  /* repli avant le calage par introMotionDesign.js : entre le titre et la carte de chargement */
+  position: absolute; left: 4vw; right: 4vw; top: calc(var(--ld-head-y) + 70px); bottom: 320px;
+  max-width: 660px; max-height: 760px; margin: auto;
+  mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent 100%);
+}
+html body #load.ld-shell .imd-svg { width: 100%; height: 100%; overflow: visible; }
+html body #load.ld-shell .ld-shore {
+  fill: none; stroke: rgba(159, 210, 245, 0.62); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: ld-draw 2.6s var(--ease) 0.05s forwards;
+}
+html body #load.ld-shell .ld-iso {
+  stroke: #9fd2f5; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: ld-draw 2.6s var(--ease) calc(0.15s + var(--i) * 0.12s) forwards,
+             ld-shimmer 7s ease-in-out calc(3s + var(--i) * 0.45s) infinite;
+}
+@keyframes ld-draw { to { stroke-dashoffset: 0; } }
+@keyframes ld-shimmer { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+/* comètes de lumière qui parcourent les isobathes (signature du portail) */
+html body #load.ld-shell .ld-comet {
+  fill: none; stroke: #bfe3fb; stroke-width: 1.8; stroke-linecap: round;
+  stroke-dasharray: 0.035 0.965; stroke-dashoffset: 1;
+  animation-name: ld-comet; animation-timing-function: linear; animation-iteration-count: infinite;
+}
+html body #load.ld-shell .ld-comets { opacity: 0; animation: ld-fade 1.2s var(--ease) 2.4s forwards; }
+@keyframes ld-comet { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ld-fade { to { opacity: 1; } }
+html body #load.ld-shell .imd-marker {
+  opacity: 0; transition: opacity 0.26s ease-out;
+  animation: ld-fade 0.9s var(--ease) calc(2.6s + var(--i) * 0.18s) forwards;
+}
+html body #load.ld-shell .imd-marker-lbl {
+  font-family: inherit; font-size: 34px; font-weight: 350; fill: #eaf3fb; letter-spacing: -0.01em;
+}
+html body #load.ld-shell .imd-marker-stat {
+  font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 27px; font-weight: 400;
+  fill: color-mix(in srgb, var(--c) 85%, #fff);
+}
+/* sortie : on ne garde que le dessin du lac pour le fondu vers la 3D */
+html body #load.ld-shell.exiting .imd-marker,
+html body #load.ld-shell.exiting .ld-comets { opacity: 0 !important; animation: none; transition: opacity 0.24s ease-out; }
+
+/* ── barre supérieure (identique au portail) ── */
+html body #load.ld-shell .ld-top {
+  position: absolute; z-index: 3; top: 14px; left: 14px; right: 14px; margin: 0 auto; max-width: 1124px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 8px 8px 8px 18px; border-radius: 999px;
+  background: rgba(12, 17, 25, 0.55);
+  border: 1px solid var(--ld-line);
+  backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+  animation: ld-rise 0.9s var(--ease) both;
+}
+html body #load.ld-shell .ld-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+html body #load.ld-shell .ld-logo {
+  width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0; display: grid; place-items: center;
+  background: linear-gradient(145deg, #1b3550, #0b1622); border: 1px solid var(--ld-line-strong);
+}
+html body #load.ld-shell .ld-brand-name { font-size: 14px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+html body #load.ld-shell .ld-status {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 11px; color: var(--ld-muted);
+  padding-left: 12px; border-left: 1px solid var(--ld-line);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html body #load.ld-shell .ld-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; position: relative; background: var(--c); }
+html body #load.ld-shell .ld-dot::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 1px solid var(--c); animation: ld-ping 2.4s var(--ease) infinite;
+}
+@keyframes ld-ping { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(1.6); opacity: 0; } }
+html body #load.ld-shell .ld-back {
+  height: 36px; padding: 0 16px 0 13px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+  border: 1px solid var(--ld-line-strong); background: rgba(255, 255, 255, 0.06);
+  color: var(--ld-text); font-size: 12.5px; font-weight: 450; text-decoration: none;
+  transition: background 0.25s var(--ease), border-color 0.25s var(--ease), transform 0.25s var(--ease);
+}
+html body #load.ld-shell .ld-back:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.28); }
+html body #load.ld-shell .ld-back:active { transform: scale(0.97); }
+html body #load.ld-shell .ld-back svg { transition: transform 0.35s var(--ease); }
+html body #load.ld-shell .ld-back:hover svg { transform: translateX(-2px); }
+
+/* ── titre : mêmes place et style que #intro-title, qui prend le relais pendant le vol d'ouverture ── */
+html body :is(#intro-title, #load.ld-shell .load-stage-head) {
+  position: fixed; left: 50%; top: var(--ld-head-y);
+  width: min(92vw, 760px); z-index: 40;
+  transform: translate(-50%, -50%);
+  text-align: center; pointer-events: none;
+  color: #fff; text-shadow: none;
+  font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-weight: 350;
+  filter: drop-shadow(0 4px 22px rgba(0, 0, 0, 0.55));
+}
+html body #load.ld-shell .load-stage-head { position: absolute; z-index: 2; }
+html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-kicker {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 0; margin: 0 0 14px; border-radius: 0; background: none; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ld-muted, rgba(226, 233, 242, 0.62));
+}
+html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-kicker::before,
+html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-kicker::after {
+  content: ""; width: 22px; height: 1px; background: currentColor; opacity: 0.6;
+}
+html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-dot { display: none; }
+html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-name {
+  font-size: clamp(32px, 4.8vw, 56px); line-height: 1.04; font-weight: 500; letter-spacing: -0.035em;
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 45%, rgba(214, 226, 240, 0.78) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-sub {
+  margin-top: 12px; font-size: clamp(13px, 1.25vw, 15.5px); line-height: 1.5; letter-spacing: 0;
+  color: rgba(226, 233, 242, 0.66);
+}
+/* entrée en cascade du portail */
+html body #load.ld-shell .load-stage-head > * { animation: ld-rise 0.9s var(--ease) both; }
+html body #load.ld-shell .load-stage-head > :nth-child(2) { animation-delay: 90ms; }
+html body #load.ld-shell .load-stage-head > :nth-child(3) { animation-delay: 180ms; }
+@keyframes ld-rise { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
+
+/* ── carte de chargement (verre des cartes du portail, teinte de l'espace) ── */
+html body #load.ld-shell #load-box {
+  position: relative; z-index: 2; margin-top: auto;
+  width: min(560px, calc(100vw - 24px)); padding: 20px 22px 18px; border-radius: 16px;
+  display: flex; flex-direction: column; gap: 12px; text-align: left;
+  overflow-y: auto; overscroll-behavior: contain;
+  background:
+    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--c) 13%, transparent) 0%, transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c) 6%, rgba(16, 22, 32, 0.72)), rgba(12, 17, 25, 0.74));
+  border: 1px solid color-mix(in srgb, var(--c) 16%, var(--ld-line));
+  backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  animation: ld-rise 0.9s var(--ease) 0.27s both;
+  transition: opacity 0.36s var(--ease), transform 0.42s var(--ease);
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+html body #load.ld-shell #load-box > * { flex-shrink: 0; }
+html body #load.ld-shell.exiting #load-box { opacity: 0; transform: translateY(12px) scale(0.985); }
+html body #load.ld-shell .lp-fixed-head { display: none; }
+
+html body #load.ld-shell #load-status-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+html body #load.ld-shell #load-msg {
+  font-size: 13.5px; color: var(--ld-text); letter-spacing: -0.005em;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+html body #load.ld-shell #load-pct {
+  font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 12.5px;
+  color: color-mix(in srgb, var(--c) 80%, #fff); font-variant-numeric: tabular-nums;
+}
+html body #load.ld-shell #load-master-bar {
+  position: relative; height: 3px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.08);
+}
+html body #load.ld-shell #load-master-fill {
+  display: block; width: 100%; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, #0b2236), var(--c) 70%, #fff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
+  transform-origin: left center; transform: scaleX(0.03);
+  transition: transform 0.5s var(--ease);
+}
+/* reflet qui court sur la barre pendant le chargement */
+html body #load.ld-shell #load-master-bar::after {
+  content: ""; position: absolute; inset: 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: ld-sweep 1.8s ease-in-out infinite;
+}
+html body #load.ld-shell:has(#load-enter.ready) #load-master-bar::after { animation: none; opacity: 0; }
+@keyframes ld-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+
+html body #load.ld-shell .load-stages {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px;
+  margin: 2px 0 0; padding: 0; list-style: none; border: 0; background: none;
+  font-size: 11.5px; line-height: 1.35;
+}
+html body #load.ld-shell .load-st {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  color: var(--ld-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: color 0.4s var(--ease);
+}
+html body #load.ld-shell .load-st-dot {
+  position: relative; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  background: rgba(226, 233, 242, 0.22); transition: background 0.4s var(--ease);
+}
+html body #load.ld-shell .load-st[data-s="active"] { color: var(--ld-text); font-weight: 350; }
+html body #load.ld-shell .load-st[data-s="active"] .load-st-dot { background: var(--c); }
+html body #load.ld-shell .load-st[data-s="active"] .load-st-dot::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 1px solid var(--c); animation: ld-ping 1.8s var(--ease) infinite;
+}
+html body #load.ld-shell .load-st[data-s="done"] { color: var(--ld-muted); }
+html body #load.ld-shell .load-st[data-s="done"] .load-st-dot { background: #5fd3a0; }
+
+html body #load.ld-shell #load-zones[hidden] { display: none; }
+html body #load.ld-shell #load-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--ld-line);
+}
+html body #load.ld-shell #load-spin { display: none !important; }
+html body #load.ld-shell #load-meta {
+  font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 11px; color: var(--ld-faint);
+  font-variant-numeric: tabular-nums;
+}
+/* bouton d'entrée = .pt-cta du portail */
+html body #load.ld-shell #load-enter {
+  position: relative; overflow: hidden; isolation: isolate;
+  margin-left: auto; height: 44px; min-height: 44px; padding: 0 7px 0 18px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 12px;
+  border: 0; background: #f2f5f8; color: #0a0f16; box-shadow: none;
+  font: inherit; font-size: 13.5px; font-weight: 500; letter-spacing: -0.005em; cursor: pointer;
+  transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), opacity 0.3s var(--ease), background 0.3s var(--ease);
+}
+html body #load.ld-shell #load-enter::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--c) 55%, #fff), #fff);
+  transform: translateX(-101%); transition: transform 0.55s var(--ease);
+}
+html body #load.ld-shell #load-enter:hover:not(:disabled)::before { transform: translateX(0); }
+html body #load.ld-shell #load-enter:hover:not(:disabled) { box-shadow: 0 14px 36px -12px color-mix(in srgb, var(--c) 60%, transparent); transform: none; }
+html body #load.ld-shell #load-enter:active:not(:disabled) { transform: scale(0.97); }
+html body #load.ld-shell #load-enter:disabled { opacity: 1; cursor: progress; background: rgba(255, 255, 255, 0.07); color: var(--ld-muted); }
+html body #load.ld-shell #load-enter:focus-visible { outline: 2px solid #9fd2f5; outline-offset: 3px; }
+html body #load.ld-shell .ld-cta-arrow {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  position: relative; background: #0a0f16; color: #fff; transition: background 0.3s var(--ease);
+}
+html body #load.ld-shell #load-enter:disabled .ld-cta-arrow { background: rgba(255, 255, 255, 0.08); color: var(--ld-muted); }
+html body #load.ld-shell .ld-cta-arrow svg { transition: transform 0.45s var(--ease); }
+html body #load.ld-shell .ld-cta-arrow svg + svg { position: absolute; transform: translateX(-24px); }
+html body #load.ld-shell #load-enter:hover:not(:disabled) .ld-cta-arrow svg:first-child { transform: translateX(24px); }
+html body #load.ld-shell #load-enter:hover:not(:disabled) .ld-cta-arrow svg + svg { transform: translateX(0); }
+/* pendant le chargement, la flèche respire doucement */
+html body #load.ld-shell #load-enter:disabled .ld-cta-arrow svg:first-child { animation: ld-nudge 1.6s var(--ease) infinite; }
+@keyframes ld-nudge { 0%, 100% { transform: translateX(-2px); opacity: 0.5; } 50% { transform: translateX(2px); opacity: 1; } }
+
+html body #load.ld-shell #load-details { border-top: 1px solid var(--ld-line); padding-top: 10px; }
+html body #load.ld-shell #load-details > summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 12px; color: var(--ld-muted); cursor: pointer; padding: 2px 0; user-select: none;
+  transition: color 0.25s var(--ease);
+}
+html body #load.ld-shell #load-details > summary::-webkit-details-marker { display: none; }
+html body #load.ld-shell #load-details > summary:hover { color: var(--ld-text); }
+html body #load.ld-shell #load-pack-summary {
+  font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 11px; color: var(--ld-faint);
+}
+
+@media (max-width: 860px) {
+  html body #load.ld-shell .ld-status { display: none; }
+}
+@media (max-width: 520px) {
+  html body #load.ld-shell .load-stages { grid-template-columns: 1fr; }
+  html body #load.ld-shell .load-st:not([data-s="active"]) { display: none; }
+  html body #load.ld-shell #load-box { padding: 16px 16px 14px; }
+  html body :is(#intro-title, #load.ld-shell .load-stage-head) .it-name { font-size: 30px; }
+}
+@media (max-height: 520px) {
+  html body #load.ld-shell .load-stages, html body #load.ld-shell .imd-marker { display: none; }
+}
+
+
+/* ══ Loader minimal (07/12/2026) ══════════════════════════════════════════════════════════════════════════
+   Le portail ouvre directement l'animation : pas de page intermédiaire. On ne garde que le lac qui se dessine,
+   le titre et une fine jauge lumineuse ; l'entrée est automatique dès que la scène est prête (autoEnter).
+   Les éléments masqués restent dans le DOM (src/loadingUi.js les lit). Retirer la classe « ld-minimal »
+   dans tools/loaderShellPlugin.mjs rétablit l'écran complet. */
+html body #load.ld-shell.ld-minimal .ld-top,
+html body #load.ld-shell.ld-minimal .load-stages,
+html body #load.ld-shell.ld-minimal #load-actions,
+html body #load.ld-shell.ld-minimal #load-details,
+html body #load.ld-shell.ld-minimal #load-zones { display: none !important; }
+
+/* !important + :not(#…) : des feuilles de la page ciblent #load-box avec !important et jusqu'à 3 identifiants factices */
+html body:not(#_):not(#_s):not(#_l):not(#_m) #load.ld-shell.ld-minimal #load-box {
+  width: min(380px, calc(100vw - 64px)) !important; padding: 0 !important; margin-bottom: clamp(34px, 7vh, 76px);
+  gap: 13px; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; overflow: visible !important;
+  animation: ld-rise 1.1s var(--ease) 0.5s both;
+}
+/* la jauge d'abord, le texte dessous */
+html body #load.ld-shell.ld-minimal #load-master-bar { order: 1; }
+html body #load.ld-shell.ld-minimal #load-status-row { order: 2; align-items: center; }
+
+html body #load.ld-shell.ld-minimal #load-master-bar {
+  height: 2px; overflow: visible; background: rgba(255, 255, 255, 0.07);
+}
+html body #load.ld-shell.ld-minimal #load-master-fill {
+  background: linear-gradient(90deg, rgba(159, 210, 245, 0.05), color-mix(in srgb, var(--c) 85%, #fff) 82%, #ffffff);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent), 0 0 26px color-mix(in srgb, var(--c) 22%, transparent);
+  transition: transform 0.9s var(--ease);
+}
+/* reflet très doux qui parcourt la jauge */
+html body #load.ld-shell.ld-minimal #load-master-bar::after {
+  width: 22%; border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: ld-sweep 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+html body #load.ld-shell.ld-minimal #load-msg {
+  font-size: 11.5px; font-weight: 350; color: var(--ld-faint); letter-spacing: 0.01em;
+  transition: color 0.4s var(--ease);
+}
+html body #load.ld-shell.ld-minimal #load-pct {
+  font-size: 11.5px; color: color-mix(in srgb, var(--c) 70%, #fff); letter-spacing: 0.02em;
+}
+/* le lac respire pendant l'attente (opacité seule : aucun effet sur le calage caméra de l'intro) */
+html body #load.ld-shell.ld-minimal:not(.exiting) .ld-water { animation: ld-breathe 5.5s ease-in-out 5.6s infinite; }
+@keyframes ld-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.78; } }
+/* sortie : la jauge s'efface avec le lac */
+html body #load.ld-shell.ld-minimal.exiting #load-box { opacity: 0; transform: translateY(6px); }
+
+@media (prefers-reduced-motion: reduce) {
+  html body #load.ld-shell.ld-minimal #load-master-bar::after,
+  html body #load.ld-shell.ld-minimal .ld-water { animation: none; }
+}

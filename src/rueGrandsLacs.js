@@ -3,12 +3,12 @@
 // Chaque « pièce » (bâtiment ou élément de rue) est posée au sol séparément, puis fusionnée par tronçon et par
 // classe de matériau : 3 THREE.LOD, une vingtaine d'appels de dessin au niveau le plus détaillé.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fetchT, waitUnpaused } from './dataLoader.js';
-import { landmarkMaterials, getSharedDracoLoader } from './landmarks.js';
+import { landmarkMaterials, createSharedGltfLoader, prepareLandmarkGeometry } from './landmarks.js';
 import { RUE_META } from './rueGrandsLacs.data.js';
 import { createStreetSurfaces } from './surfaces.js';
+import { projectSlopeRoofUVs, ROOF_TILE_SCALE_M } from './roofTilesPbr.js';
 
 const FILES = ['rue_grands_lacs', 'rue_grands_lacs_lod1', 'rue_grands_lacs_lod2'];
 const DISTANCES = [0, 190, 520];                  // distance caméra → centre du tronçon (m)
@@ -40,12 +40,14 @@ const fallbackMaterials = () => {
     map.image = canvas;
     map.needsUpdate = true;
     mats.plaster = base.clone();
+    mats.plaster.userData.shared = false;
     mats.plaster.map = map;
-    mats.plaster.bumpScale = base.bumpScale * (1 - PLASTER_SOFTNESS);
+    if (base.bumpMap && base.bumpScale) mats.plaster.bumpScale = base.bumpScale * (1 - PLASTER_SOFTNESS);
     owned.push(map, mats.plaster);
   }
   mats.boards = mats.plaster;
   mats.brick = mats.plaster.clone();              // les sommets de la brique sont neutres : teinte portée ici
+  mats.brick.userData.shared = false;
   mats.brick.color.set('#a8604a');
   owned.push(mats.brick);
   return { mats, owned };
@@ -68,6 +70,13 @@ export function createRueGrandsLacs(parentGroup, {
     ownResources = owned;
     if (!surfaces) return mats;
     const photo = await createStreetSurfaces(mats, { maxAniso });
+    if (photo.materials.plaster) {
+      mats.plaster?.map?.dispose?.();
+      mats.plaster?.dispose?.();
+    }
+    if (photo.materials.brick) {
+      mats.brick?.dispose?.();
+    }
     ownResources.push(photo);
     return { ...mats, ...photo.materials };
   };
@@ -94,13 +103,21 @@ export function createRueGrandsLacs(parentGroup, {
       if (!o.isMesh) return;
       const cut = o.name.lastIndexOf('_');
       const piece = o.name.slice(0, cut), cls = o.name.slice(cut + 1);
-      // b3903 + mtb remplacés par le modèle 3D dédié Le Sherlock (src/leSherlockBuilding.js)
-      if (piece === 'b3903' || piece === 'mtb') return;
+      // b3903 + mtb remplacés par Le Sherlock (src/leSherlockBuilding.js) ;
+      // b3730..b3744 + b6407 (ancien bloc en U démoli) remplacés par le complexe 2026 L'Amassa + Halle + École maternelle
+      if (piece === 'b3903' || piece === 'mtb' || piece === 'b3730' || piece === 'b3731' || piece === 'b3732'
+        || piece === 'b3733' || piece === 'b3743' || piece === 'b3744' || piece === 'b6407') return;
       const meta = RUE_META.pieces[piece];
       if (!meta) return;
       const key = `${meta.c}|${cls in mats ? cls : 'misc'}`;
       if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push({ piece, geometry: o.geometry });
+      let geo = prepareLandmarkGeometry(o.geometry);
+      if (cls === 'roof') {
+        const slopeGeo = projectSlopeRoofUVs(geo, null, ROOF_TILE_SCALE_M);
+        geo.dispose();
+        geo = slopeGeo;
+      }
+      buckets.get(key).push({ piece, geometry: geo });
     });
     const groups = RUE_META.chunks.map(() => new THREE.Group());
     for (const [key, list] of buckets) {
@@ -120,7 +137,6 @@ export function createRueGrandsLacs(parentGroup, {
       const pos = geometry.attributes.position;
       const baseY = new Float32Array(pos.count);
       for (let i = 0; i < pos.count; i++) baseY[i] = pos.getY(i);
-      if (cls === 'roof') geometry.computeVertexNormals();
       merged.push({ geometry, baseY, ranges });
       const mesh = new THREE.Mesh(geometry, mats[cls]);
       mesh.name = `rue-${c}-${cls}`;
@@ -132,7 +148,7 @@ export function createRueGrandsLacs(parentGroup, {
   };
 
   const ready = (async () => {
-    const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+    const loader = createSharedGltfLoader();
     const lods = RUE_META.chunks.map(([x, z], i) => {
       const lod = new THREE.LOD();
       lod.name = `rue-troncon-${i}`;
@@ -166,7 +182,7 @@ export function createRueGrandsLacs(parentGroup, {
       disposed = true;
       merged.forEach(m => m.geometry.dispose());
       merged.length = 0;
-      ownResources.forEach(r => r.dispose());
+      ownResources.forEach(r => { if (r && !r.userData?.shared) r.dispose?.(); });
       ownResources = [];
       root.removeFromParent();
     },

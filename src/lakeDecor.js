@@ -5,6 +5,10 @@ import * as THREE from 'three';
 import { createDecorMaterials } from './decorMaterials.js';
 import { createDetailedBoatFleet } from './boatModels.js';
 import { createBeachNautics } from './beachNautics.js';
+import { APP_SCOPE } from './appScope.js';
+import { getEzTreePrototypes } from './ezTreePrototypes.js';
+import { getPackLakeshoreAssets } from './foliageTreeUpgrade.js';
+import { isClearSwimmingBeach } from './shoreFoliage.js';
 
 // Générateur pseudo-aléatoire à graine (même décor à chaque visite)
 const rngFrom = seed => () => {
@@ -118,10 +122,23 @@ export function createLakeDecor(scene, ctx) {
 
   // ---------- inventaire des placements : nom du modèle → [{ x, z, yaw, s, y0, water }]
   const placements = {};
+  const ezTreeSpots = { pineA: [], pineB: [], oak: [] };
   // Maquettes (src/ports.js) : seuls les objets du bloc affiché sont gardés
   const keep = ctx.clip || (() => true);
+  const addEzTree = (species, x, z, r, h, yaw) => {
+    if (!keep(x, z)) return;
+    (ezTreeSpots[species] ||= []).push({ x, z, r, h, yaw });
+  };
+  const BOAT_PROP_NAMES = new Set(['remorque_bateau', 'chandelle_calage', 'corps_mort_bouee', 'bouee_kite']);
+  const SUPERFLUOUS_PROP_NAMES = new Set([
+    'parasol_ouvert_rouge', 'parasol_ouvert_bleu', 'parasol_ouvert_ocre',
+    'serviette_plage_a', 'serviette_plage_b', 'serviette_plage_c',
+    'transat', 'bain_de_soleil', 'ballon_plage', 'drapeau_baignade_vert', 'cordon_bouees_module',
+  ]);
   const add = (name, x, z, o = {}) => {
     if (!models[name] || !keep(x, z)) return;
+    if (!APP_SCOPE.boats && BOAT_PROP_NAMES.has(name)) return;
+    if (!APP_SCOPE.superfluousProps && SUPERFLUOUS_PROP_NAMES.has(name)) return;
     (placements[name] ||= []).push({ x, z, yaw: o.yaw || 0, s: o.s || 1, y0: o.y0 || 0, water: Boolean(o.water) });
   };
   // Monuments texturés (src/landmarks.js) : un groupe par monument, posé à la hauteur du sol dans layout()
@@ -278,17 +295,17 @@ export function createLakeDecor(scene, ctx) {
       }
     }
     const beachTrees = [];
-    const TREE_NAMES = ['pin_maritime_a', 'pin_maritime_b', 'pin_maritime_c', 'chene'];
     for (let k = 0; k < treeCands.length * 2 && beachTrees.length < 12; k++) {
       const p = treeCands[(rnd() * treeCands.length) | 0];
       if (!p) break;
       if (beachTrees.some(t => Math.hypot(t[0] - p[0], t[1] - p[1]) < 16)) continue;
       if (used.some(u => Math.hypot(u[0] - p[0], u[1] - p[1]) < 9)) continue;
       beachTrees.push(p);
-      const tName = rnd() < 0.22 ? 'chene' : TREE_NAMES[(rnd() * 3) | 0];
-      const opts = { yaw: rnd() * 6.28, s: 0.85 + rnd() * 0.33 };
-      add(`${tName}_lod0`, p[0], p[1], opts);
-      add(`${tName}_lod1`, p[0], p[1], opts);
+      const isOak = rnd() < 0.24;
+      const sp = isOak ? 'oak' : (rnd() < 0.55 ? 'pineA' : 'pineB');
+      const r = isOak ? 2.6 + rnd() * 0.9 : 2.7 + rnd() * 1.0;
+      const h = isOak ? 9.0 + rnd() * 3.2 : 12.0 + rnd() * 4.2;
+      addEzTree(sp, p[0], p[1], r, h, rnd() * 6.283);
     }
   }
 
@@ -312,6 +329,7 @@ export function createLakeDecor(scene, ctx) {
       const tx = (x1 - x0) / segL, tz = (z1 - z0) / segL;
       for (let d = 0; d < segL; d += 0.5) {
         const pos = acc + d, x = x0 + tx * d, z = z0 + tz * d;
+        if (ctx.skipBeaurivage && x >= 4780 && x <= 5160 && z >= -930 && z <= -600) continue;
         // côté lac = sens où sd augmente
         let nx = -tz, nz = tx;
         if (sampleSdfAt(x + nx * 6, z + nz * 6) < sampleSdfAt(x - nx * 6, z - nz * 6)) { nx = -nx; nz = -nz; }
@@ -319,12 +337,14 @@ export function createLakeDecor(scene, ctx) {
         if (pos >= nextTree) {
           const px = x + nx * 8 + (rnd() - 0.5), pz = z + nz * 8 + (rnd() - 0.5);
           if (sampleSdfAt(px, pz) < -3) {
-            const o = { yaw: rnd() * 6.28, s: 0.85 + rnd() * 0.3 };   // mêmes valeurs pour les deux niveaux de détail
-            add('peuplier_ete_lod0', px, pz, o);
-            add('peuplier_ete_lod1', px, pz, o);
+            const isOak = rnd() < 0.65;
+            const sp = isOak ? 'oak' : (rnd() < 0.6 ? 'pineA' : 'pineB');
+            const r = isOak ? 2.4 + rnd() * 0.85 : 2.5 + rnd() * 0.85;
+            const h = isOak ? 9.5 + rnd() * 3.0 : 11.5 + rnd() * 3.5;
+            addEzTree(sp, px, pz, r, h, rnd() * 6.283);
             promTrees.push([px, pz]);
           }
-          nextTree += 8.5 + rnd() * 2;
+          nextTree += 9.5 + rnd() * 2.5;
         }
         if (pos >= nextRail) {
           const px = x + nx * 4, pz = z + nz * 4;
@@ -382,17 +402,15 @@ export function createLakeDecor(scene, ctx) {
       if (!keep(tx, tz) || sampleSdfAt(tx, tz) >= -18) continue;
       if (nearBuilding(tx, tz, 9) || nearRoad(tx, tz, 7)) continue;
       if (placedMobiles.some(([mx, mz]) => Math.hypot(tx - mx, tz - mz) < 11)) continue;
-      const tName = rnd() < 0.3 ? 'chene' : 'pin_maritime_b';
-      const opts = { yaw: rnd() * 6.283, s: 0.88 + rnd() * 0.25 };
-      add(`${tName}_lod0`, tx, tz, opts);
-      add(`${tName}_lod1`, tx, tz, opts);
+      const isOak = rnd() < 0.3;
+      const sp = isOak ? 'oak' : 'pineB';
+      addEzTree(sp, tx, tz, isOak ? 2.7 + rnd() * 0.8 : 2.8 + rnd() * 0.9, isOak ? 9.2 + rnd() * 2.8 : 12.2 + rnd() * 3.6, rnd() * 6.283);
       shadeCount++;
     }
   }
 
-  // ---------- roselières observées : marais au sud-ouest de la digue de Beau-Rivage (photos du 24/11/2026,
-  // Photosdulac/beau_rivage), contour relevé sur la photo IGN. Roseaux debout dans l'eau peu profonde.
-  const REEDBEDS = [
+  // ---------- roselières observées : marais au sud-ouest de la digue de Beau-Rivage (désactivées si port_beaurivage HD est actif)
+  const REEDBEDS = ctx.skipBeaurivage ? [] : [
     { seed: 911, step: 2.4, poly: [[4880, -770], [4930, -780], [4977, -747], [4993, -723], [4970, -707],
       [4920, -703], [4887, -723], [4870, -747]] },
   ];
@@ -422,7 +440,7 @@ export function createLakeDecor(scene, ctx) {
   // ---------- ports et balisage réels d'OpenStreetMap (public/data/marine.json, tools/fetch_marine.py) :
   // pontons fixes ou flottants, digues, cales, bouées (zone de tir et interdictions, latérales, baignade).
   // L'Estey, Beau Rivage et le Pavillon ont déjà leurs pontons modélisés (src/*Props.js) : on n'y ajoute rien.
-  const PORT_BOXES = [[2700, 3050, -225, 55], [4895, 5065, -830, -700], [4040, 4360, -840, -500]];
+  const PORT_BOXES = [[2700, 3050, -225, 55], [4780, 5160, -930, -600], [4040, 4360, -840, -500]];
   const inPortBox = (x, z) => PORT_BOXES.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   const walk = (pts, step, fn) => {                // un point tous les `step` m le long de la ligne (centre de module)
     let carry = step / 2;
@@ -584,14 +602,16 @@ export function createLakeDecor(scene, ctx) {
     if (sampleSdfAt(x, z) > 4) add('cordon_bouees_module', x, z, { yaw: yawX(tx, tz), water: true });
   });
 
-  // 3) Port & Plage de Beaurivage : remorque près du terre-plein, râtelier vélos, ponton pêche & cordon de baignade
-  add('rack_velos', 5032, -733, { yaw: 0.42 });
-  add('remorque_bateau', 5046, -743, { yaw: -2.35 });
-  add('bouee_sauvetage_support', 5016, -745, { yaw: 2.4 });
-  add('ponton_peche', 5003, -722, { yaw: yawX(-0.78, -0.62), water: true });
-  walk([[4952, -816], [4992, -844]], 10, (x, z, tx, tz) => {
-    if (sampleSdfAt(x, z) > 4) add('cordon_bouees_module', x, z, { yaw: yawX(tx, tz), water: true });
-  });
+  // 3) Port & Plage de Beaurivage : désactivé quand l'asset complet port_beaurivage HD est monté (zéro doublon)
+  if (!ctx.skipBeaurivage) {
+    add('rack_velos', 5032, -733, { yaw: 0.42 });
+    add('remorque_bateau', 5046, -743, { yaw: -2.35 });
+    add('bouee_sauvetage_support', 5016, -745, { yaw: 2.4 });
+    add('ponton_peche', 5003, -722, { yaw: yawX(-0.78, -0.62), water: true });
+    walk([[4952, -816], [4992, -844]], 10, (x, z, tx, tz) => {
+      if (sampleSdfAt(x, z) > 4) add('cordon_bouees_module', x, z, { yaw: yawX(tx, tz), water: true });
+    });
+  }
 
   // 4) Plage de Caton : poste de secours / sanitaires / boîte à livres octogonal (tools/build_poste_secours_caton.py),
   //    corps-morts au large & balisage. Côté lac = entre les faces 5 et 6 du modèle (angle local 247,5°, d'après les photos).
@@ -624,7 +644,29 @@ export function createLakeDecor(scene, ctx) {
   add('feu_de_port_rouge', -2959, 4936, { water: true });
   add('feu_de_port_vert', -2986, 4934, { water: true });
 
-  const decorBoatFleet = createDetailedBoatFleet(root, decorBoats);
+  const decorBoatZones = [];
+  {
+    const boatBuckets = new Map();
+    const BCELL = 700;
+    for (const b of decorBoats) {
+      const gx = Math.floor(b.x / BCELL), gz = Math.floor(b.z / BCELL);
+      const key = `${gx},${gz}`;
+      let list = boatBuckets.get(key);
+      if (!list) { list = []; boatBuckets.set(key, list); }
+      list.push(b);
+    }
+    for (const list of boatBuckets.values()) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const b of list) {
+        if (b.x < minX) minX = b.x; if (b.x > maxX) maxX = b.x;
+        if (b.z < minZ) minZ = b.z; if (b.z > maxZ) maxZ = b.z;
+      }
+      const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
+      const radius = Math.max(40, Math.hypot(maxX - minX, maxZ - minZ) * 0.5 + 25);
+      const fleet = createDetailedBoatFleet(root, list);
+      decorBoatZones.push({ fleet, cx, cz, radius, shadowOn: true });
+    }
+  }
   // Évite tout chevauchement entre les embarcations légères de plage et le mobilier/passerelles/pontons
   const beachObstacles = [];
   const OBS_RAD = {
@@ -650,6 +692,7 @@ export function createLakeDecor(scene, ctx) {
     toXZ, sampleSdfAt, sampleGroundYAt, sampleRawDepthAt, getWaterY,
     clip: keep, nearBuilding, nearRoad, obstacles: beachObstacles, sdGrad,
   });
+  if (!APP_SCOPE.boats) beachNautics.root.visible = false;   // catamarans, kayaks, paddles : src/appScope.js
   const buoyModel = t => {
     const ty = t['seamark:type'];
     const shape = t[`seamark:${ty}:shape`], col = t[`seamark:${ty}:colour`];
@@ -684,9 +727,6 @@ export function createLakeDecor(scene, ctx) {
   // Seuls les grands volumes (arbres, cabines, mobil-homes, pavillons, parasols, pontons) projettent une ombre :
   // économise ~75 appels InstancedMesh par passe d'ombre (micro-flore, serviettes, bouées, galets, mobilier bas).
   const shadowCastModels = new Set([
-    'pin_maritime_a_lod0', 'pin_maritime_b_lod0', 'pin_maritime_c_lod0',
-    'pin_maritime_a_lod1', 'pin_maritime_b_lod1', 'pin_maritime_c_lod1',
-    'chene_lod0', 'chene_lod1',
     'mobil_home', 'cabine_changement', 'poste_secours',
     'palissade_bois_module', 'remorque_bateau', 'filet_volley_lod0', 'ponton_peche',
     'parasol_ouvert_rouge', 'parasol_ouvert_bleu', 'parasol_ouvert_ocre',
@@ -709,18 +749,126 @@ export function createLakeDecor(scene, ctx) {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   };
 
+  const CELL_DECOR = 600;
+  const ezTreeSets = [];
+  if (Object.values(ezTreeSpots).some(l => l.length > 0)) {
+    const protos = getEzTreePrototypes();
+    const folCol = new THREE.Color();
+    for (const [sp, list] of Object.entries(ezTreeSpots)) {
+      if (!list.length || !protos[sp]) continue;
+      const { trunkGeo, crownGeo, trunkMat, crownMat, midTrunkGeo, midCrownGeo, farCrownGeo } = protos[sp];
+      const cellMap = new Map();
+      for (const item of list) {
+        const key = `${Math.floor(item.x / CELL_DECOR)},${Math.floor(item.z / CELL_DECOR)}`;
+        let arr = cellMap.get(key);
+        if (!arr) { arr = []; cellMap.set(key, arr); }
+        arr.push(item);
+      }
+      for (const cellList of cellMap.values()) {
+        const n = cellList.length;
+        const trunkIm = new THREE.InstancedMesh(trunkGeo, trunkMat, n);
+        const crownIm = new THREE.InstancedMesh(crownGeo, crownMat, n);
+        const midTrunkIm = new THREE.InstancedMesh(midTrunkGeo, trunkMat, n);
+        const midCrownIm = new THREE.InstancedMesh(midCrownGeo, crownMat, n);
+        const farCrownIm = new THREE.InstancedMesh(farCrownGeo, crownMat, n);
+        trunkIm.name = `décor:ez-trunk-${sp}`;
+        crownIm.name = `décor:ez-crown-${sp}`;
+        midTrunkIm.name = `décor:ez-trunk1-${sp}`;
+        midCrownIm.name = `décor:ez-crown1-${sp}`;
+        farCrownIm.name = `décor:ez-crown2-${sp}`;
+        for (const im of [trunkIm, crownIm, midTrunkIm, midCrownIm, farCrownIm]) {
+          im.castShadow = false;
+          im.receiveShadow = im !== farCrownIm;
+          im.frustumCulled = true;
+        }
+        const rnd = rngFrom(5101 + n + Math.round(cellList[0].x));
+        for (let k = 0; k < n; k++) {
+          const lum = 0.86 + rnd() * 0.24;
+          const warm = (rnd() - 0.5) * 0.12;
+          folCol.setRGB(
+            THREE.MathUtils.clamp(lum + warm, 0.72, 1.15),
+            THREE.MathUtils.clamp(lum + warm * 0.3, 0.72, 1.15),
+            THREE.MathUtils.clamp(lum - warm * 0.75, 0.68, 1.12),
+          );
+          crownIm.setColorAt(k, folCol);
+          midCrownIm.setColorAt(k, folCol);
+          farCrownIm.setColorAt(k, folCol);
+        }
+        if (crownIm.instanceColor) crownIm.instanceColor.needsUpdate = true;
+        if (midCrownIm.instanceColor) midCrownIm.instanceColor.needsUpdate = true;
+        if (farCrownIm.instanceColor) farCrownIm.instanceColor.needsUpdate = true;
+        midTrunkIm.visible = false;
+        midCrownIm.visible = false;
+        farCrownIm.visible = false;
+        root.add(trunkIm, crownIm, midTrunkIm, midCrownIm, farCrownIm);
+        ezTreeSets.push({
+          trunkIm, crownIm, midTrunkIm, midCrownIm, farCrownIm,
+          list: cellList, cx: 0, cz: 0, radius: 50, tier: 0,
+        });
+      }
+    }
+  }
+
+  // Micro-flore & petit mobilier (< 2,5 m, sub-pixel au-delà de 900 m d'altitude) : masqués en vue éloignée
+  const microModels = new Set([
+    'ajonc_bruyere', 'fougere_aigle', 'isoete_de_bory', 'jonc_bulbeux', 'littorelle_uniflore',
+    'lobelie_dortmann_fleurie', 'faux_cresson_de_thore', 'sagittaire_graminee_exotique',
+    'characee_touffe_lod0', 'characee_touffe_lod1', 'lagarosiphon_touffe_lod0', 'lagarosiphon_touffe_lod1',
+    'pelouse_isoetides_patch_a', 'pelouse_isoetides_patch_b', 'pelouse_isoetides_patch_c',
+    'souche', 'tronc_couche',
+    'bain_de_soleil', 'ballon_plage', 'banc', 'bitte_quai_bois', 'borne_bois', 'borne_incendie',
+    'borne_services_ponton', 'bouee_ba120', 'bouee_baignade', 'bouee_kite',
+    'bouee_laterale_cone_jaune', 'bouee_laterale_cone_vert', 'bouee_laterale_cylindre_jaune',
+    'bouee_laterale_cylindre_rouge', 'bouee_sauvetage_support', 'chandelle_calage',
+    'cordon_bouees_module', 'corps_mort_bouee', 'douche_plage', 'drapeau_baignade_vert',
+    'echelle_ponton', 'feu_de_port_rouge', 'feu_de_port_vert', 'ganivelle_module',
+    'lampadaire_promenade', 'lisse_bois_double_module', 'lisse_bois_module',
+    'panneau_information', 'pieu_amarrage', 'piquet_bois_a', 'piquet_bois_b',
+    'poubelle', 'rack_velos', 'serviette_plage_a', 'serviette_plage_b', 'serviette_plage_c',
+    'table_pique_nique', 'transat',
+  ]);
+  const detailOnlyModels = new Set([...microModels, 'roseaux', 'remorque_bateau']);
+
+  const setByNameAndCell = new Map();
   for (const [name, list] of Object.entries(placements)) {
-    const im = new THREE.InstancedMesh(models[name], dm.forModel(name), list.length);
-    im.name = `décor:${name}`;
-    im.castShadow = shadowCastModels.has(name);
-    im.receiveShadow = true;
-    root.add(im);
-    sets.push({ im, list });
-    // roseaux : teintes d'automne variées, de la paille au roux (photos de Beau-Rivage, novembre)
-    if (name === 'roseaux') tintReeds(im, list.length, 4242);
-    else if (/^(pin_maritime|chene|peuplier)/.test(name)) tintOrganic(im, list.length, 1301 + list.length, 0.10, 0.84, 1.12);
-    else if (/digue_enrochement/.test(name)) tintOrganic(im, list.length, 2107 + list.length, 0.08, 0.80, 1.14);
-    else if (/^(ganivelle|lisse|ponton|passerelle|banc|table_pique|cabine)/.test(name)) tintOrganic(im, list.length, 3309 + list.length, 0.06, 0.88, 1.08);
+    const wantShadow = shadowCastModels.has(name);
+    const isDetail = detailOnlyModels.has(name);
+    const cellSize = isDetail ? CELL_DECOR : 950;
+    const cellMap = new Map();
+    for (const p of list) {
+      const key = `${Math.floor(p.x / cellSize)},${Math.floor(p.z / cellSize)}`;
+      let arr = cellMap.get(key);
+      if (!arr) { arr = []; cellMap.set(key, arr); }
+      arr.push(p);
+    }
+    const isLod0 = /_lod0$/.test(name);
+    for (const [cellKey, cellList] of cellMap.entries()) {
+      const im = new THREE.InstancedMesh(models[name], dm.forModel(name), cellList.length);
+      im.name = `décor:${name}`;
+      im.castShadow = wantShadow;
+      im.receiveShadow = true;
+      im.frustumCulled = true;
+      root.add(im);
+      const entry = {
+        im, list: cellList, name, cellKey, wantShadow, isDetail, isLod0,
+        cx: 0, cz: 0, radius: 50, farEntry: null, pairedWithLod0: false, visibleFlag: true,
+      };
+      sets.push(entry);
+      setByNameAndCell.set(`${name}:${cellKey}`, entry);
+      if (name === 'roseaux') tintReeds(im, cellList.length, 4242 + cellList.length);
+      else if (/^(pin_maritime|chene|peuplier)/.test(name)) tintOrganic(im, cellList.length, 1301 + cellList.length, 0.10, 0.84, 1.12);
+      else if (/digue_enrochement/.test(name)) tintOrganic(im, cellList.length, 2107 + cellList.length, 0.08, 0.80, 1.14);
+      else if (/^(ganivelle|lisse|ponton|passerelle|banc|table_pique|cabine)/.test(name)) tintOrganic(im, cellList.length, 3309 + cellList.length, 0.06, 0.88, 1.08);
+    }
+  }
+  for (const s of sets) {
+    if (!s.isLod0) continue;
+    const farName = s.name.replace(/_lod0$/, '_lod1');
+    const farEntry = setByNameAndCell.get(`${farName}:${s.cellKey}`);
+    if (farEntry) {
+      s.farEntry = farEntry;
+      farEntry.pairedWithLod0 = true;
+    }
   }
   // Si le poste de secours GLB de Caton est présent, masquer sa version procédurale (pavillon) pour éviter tout doublon
   const swappedProps = [];
@@ -747,7 +895,7 @@ export function createLakeDecor(scene, ctx) {
   const dummy = new THREE.Object3D();
   const layout = () => {
     const wy = getWaterY();
-    decorBoatFleet.update(0, wy, false);
+    for (const zf of decorBoatZones) zf.fleet.update(0, wy, false);
     beachNautics.updateLayout();
     const surfaceY = ctx.sampleSurfaceYAt || sampleGroundYAt;
     for (const l of landmarkSpots) {
@@ -755,14 +903,45 @@ export function createLakeDecor(scene, ctx) {
       l.obj.position.set(l.x, y + l.y0, l.z);
       l.obj.rotation.y = l.yaw;
     }
-    for (const { im, list } of sets) {
-      list.forEach((p, k) => {
+    for (const cell of ezTreeSets) {
+      const { trunkIm, crownIm, midTrunkIm, midCrownIm, farCrownIm, list: cellList } = cell;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      cellList.forEach((p, k) => {
+        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+        if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
+        dummy.position.set(p.x, surfaceY(p.x, p.z) - 0.12, p.z);
+        dummy.rotation.set(0, p.yaw, 0);
+        dummy.scale.set(p.r, p.h, p.r);
+        dummy.updateMatrix();
+        trunkIm.setMatrixAt(k, dummy.matrix);
+        crownIm.setMatrixAt(k, dummy.matrix);
+        midTrunkIm.setMatrixAt(k, dummy.matrix);
+        midCrownIm.setMatrixAt(k, dummy.matrix);
+        farCrownIm.setMatrixAt(k, dummy.matrix);
+      });
+      cell.cx = (minX + maxX) * 0.5;
+      cell.cz = (minZ + maxZ) * 0.5;
+      cell.radius = Math.max(20, Math.hypot(maxX - minX, maxZ - minZ) * 0.5 + 15);
+      for (const im of [trunkIm, crownIm, midTrunkIm, midCrownIm, farCrownIm]) {
+        im.instanceMatrix.needsUpdate = true;
+        im.computeBoundingSphere();
+      }
+    }
+    for (const s of sets) {
+      const { im, list: cellList } = s;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      cellList.forEach((p, k) => {
+        if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x;
+        if (p.z < minZ) minZ = p.z; if (p.z > maxZ) maxZ = p.z;
         dummy.position.set(p.x, (p.water ? wy : sampleGroundYAt(p.x, p.z)) + p.y0, p.z);
         dummy.rotation.set(0, p.yaw, 0);
         dummy.scale.setScalar(p.s);
         dummy.updateMatrix();
         im.setMatrixAt(k, dummy.matrix);
       });
+      s.cx = (minX + maxX) * 0.5;
+      s.cz = (minZ + maxZ) * 0.5;
+      s.radius = Math.max(15, Math.hypot(maxX - minX, maxZ - minZ) * 0.5 + 12);
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
     }
@@ -803,7 +982,7 @@ export function createLakeDecor(scene, ctx) {
   root.add(lifeRoot);
   // Au-dessus de 80 m, les plantes ne se lisent plus et ressemblaient à des saletés sur l'eau (audit du 24/11) : masquées
   // Dans une maquette, la caméra regarde le bloc de plus haut : ctx.lifeMaxCamH relève ce plafond
-  const CH = 160, RADIUS = 230, MAX_CAM_H = ctx.lifeMaxCamH || 80, LOD_NEAR = 75;
+  const CH = 120, RADIUS = 135, MAX_CAM_H = ctx.lifeMaxCamH || 80, LOD_NEAR = 42;
   const hash2 = (x, z) => {
     const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
     return s - Math.floor(s);
@@ -815,31 +994,55 @@ export function createLakeDecor(scene, ctx) {
     return (a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv;
   };
   const beachXZ = BEACHES.map(b => toXZ(b.lat, b.lon));
-  const nearBeach = (x, z) => beachXZ.some(([bx, bz], k) => Math.hypot(x - bx, z - bz) < BEACHES[k].r + 40);
+  const nearBeach = (x, z) => isClearSwimmingBeach(x, z) || beachXZ.some(([bx, bz], k) => Math.hypot(x - bx, z - bz) < BEACHES[k].r + 40);
+  const packUpgrades = {};
+  const ownedPackGeos = [];
+  const geoFor = name => packUpgrades[name]?.geo || models[name];
+  const matFor = name => packUpgrades[name]?.mat || dm.forModel(name);
+  const scaleToMatch = (srcGeo, refGeo) => {
+    const g = srcGeo.clone();
+    g.computeBoundingBox();
+    const sh = Math.max(0.01, g.boundingBox.max.y - g.boundingBox.min.y);
+    let rh = sh;
+    if (refGeo) {
+      refGeo.computeBoundingBox();
+      rh = Math.max(0.01, refGeo.boundingBox.max.y - refGeo.boundingBox.min.y);
+    }
+    const k = rh / sh;
+    if (Math.abs(k - 1) > 0.01) g.scale(k, k, k);
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    ownedPackGeos.push(g);
+    return g;
+  };
+
   // [modèle (ou variantes), modèle lod1, pas de grille (m), profondeur min/max, test supplémentaire, échelle min/max]
   const SPECIES = [
-    { names: ['pelouse_isoetides_patch_a', 'pelouse_isoetides_patch_b', 'pelouse_isoetides_patch_c'], step: 8,
+    { names: ['pelouse_isoetides_patch_a', 'pelouse_isoetides_patch_b', 'pelouse_isoetides_patch_c'], step: 11,
       d: [0.35, 1.8], ok: (x, z) => vnoise(x, z, 1 / 55) > 0.46, s: [1.5, 2.3] },
-    { names: ['jonc_bulbeux'], step: 9, d: [0.2, 1.0], ok: (x, z) => hash2(x * 0.3, z * 0.7) < 0.3, s: [1.2, 1.8] },
-    { names: ['characee_touffe_lod0'], lod1: 'characee_touffe_lod1', step: 7, d: [1.4, 4.2],
+    { names: ['jonc_bulbeux'], step: 11, d: [0.2, 1.0], ok: (x, z) => hash2(x * 0.3, z * 0.7) < 0.3, s: [1.2, 1.8] },
+    { names: ['characee_touffe_lod0'], lod1: 'characee_touffe_lod1', step: 10, d: [1.4, 4.2],
       ok: (x, z) => vnoise(x + 900, z, 1 / 70) > 0.52, s: [1.4, 2.4] },
-    { names: ['lagarosiphon_touffe_lod0'], lod1: 'lagarosiphon_touffe_lod1', step: 7, d: [2.0, 5.5],
+    { names: ['lagarosiphon_touffe_lod0'], lod1: 'lagarosiphon_touffe_lod1', step: 10, d: [2.0, 5.5],
       ok: (x, z) => vnoise(x, z + 1700, 1 / 90) > 0.58, s: [1.1, 1.9] },
-    { names: ['roseaux'], step: 3.5, d: [0, 0.9], sd: [0.5, 4], ok: (x, z) => vnoise(x + 300, z + 300, 1 / 120) > 0.6 && !nearBeach(x, z), s: [0.9, 1.4] },
+    { names: ['roseaux'], step: 5.0, d: [0, 0.9], sd: [0.5, 4], ok: (x, z) => vnoise(x + 300, z + 300, 1 / 120) > 0.6 && !nearBeach(x, z), s: [0.9, 1.4] },
+    { names: ['dead_grass_v2'], step: 5.5, d: [0, 0.55], sd: [-1.5, 2.2], ok: (x, z) => vnoise(x + 620, z - 180, 1 / 95) > 0.54 && !nearBeach(x, z), s: [0.85, 1.35] },
+    { names: ['dune_grass_v2'], land: true, step: 7.5, sd: [-15, -2.5],
+      ok: (x, z) => vnoise(x - 240, z + 510, 1 / 52) > 0.56, s: [0.80, 1.30] },
     // Flore rare littorale peu profonde (Lot B)
-    { names: ['lobelie_dortmann_fleurie'], step: 9, d: [0.18, 0.85], sd: [1.5, 25], ok: (x, z) => vnoise(x + 410, z, 1 / 48) > 0.56, s: [1.4, 2.2] },
-    { names: ['isoete_de_bory'], step: 9, d: [0.25, 1.1], sd: [2.0, 28], ok: (x, z) => vnoise(x, z + 520, 1 / 50) > 0.54, s: [1.3, 2.0] },
-    { names: ['littorelle_uniflore'], step: 8, d: [0.10, 0.55], sd: [1.2, 18], ok: (x, z) => vnoise(x + 710, z + 190, 1 / 42) > 0.58, s: [1.6, 2.4] },
-    { names: ['faux_cresson_de_thore'], step: 10, d: [0.08, 0.45], sd: [1.2, 16], ok: (x, z) => vnoise(x - 320, z + 810, 1 / 45) > 0.60, s: [1.3, 1.9] },
-    { names: ['sagittaire_graminee_exotique'], step: 11, d: [0.20, 0.90], sd: [2.0, 26], ok: (x, z) => vnoise(x + 1150, z - 410, 1 / 60) > 0.62, s: [1.2, 1.8] },
+    { names: ['lobelie_dortmann_fleurie'], step: 12, d: [0.18, 0.85], sd: [1.5, 25], ok: (x, z) => vnoise(x + 410, z, 1 / 48) > 0.56, s: [1.4, 2.2] },
+    { names: ['isoete_de_bory'], step: 12, d: [0.25, 1.1], sd: [2.0, 28], ok: (x, z) => vnoise(x, z + 520, 1 / 50) > 0.54, s: [1.3, 2.0] },
+    { names: ['littorelle_uniflore'], step: 11, d: [0.10, 0.55], sd: [1.2, 18], ok: (x, z) => vnoise(x + 710, z + 190, 1 / 42) > 0.58, s: [1.6, 2.4] },
+    { names: ['faux_cresson_de_thore'], step: 12, d: [0.08, 0.45], sd: [1.2, 16], ok: (x, z) => vnoise(x - 320, z + 810, 1 / 45) > 0.60, s: [1.3, 1.9] },
+    { names: ['sagittaire_graminee_exotique'], step: 13, d: [0.20, 0.90], sd: [2.0, 26], ok: (x, z) => vnoise(x + 1150, z - 410, 1 / 60) > 0.62, s: [1.2, 1.8] },
     // Sous-bois landais & dunes hors plages, routes et bâtiments (Lot B)
-    { names: ['fougere_aigle'], land: true, step: 7, sd: [-110, -14],
+    { names: ['fougere_aigle'], land: true, step: 10.5, sd: [-110, -14],
       ok: (x, z) => vnoise(x + 210, z - 180, 1 / 42) > 0.48, s: [0.85, 1.35] },
-    { names: ['ajonc_bruyere'], land: true, step: 8, sd: [-65, -10],
+    { names: ['ajonc_bruyere'], land: true, step: 11.5, sd: [-65, -10],
       ok: (x, z) => vnoise(x - 450, z + 390, 1 / 38) > 0.54, s: [0.80, 1.25] },
-    { names: ['souche'], land: true, step: 16, sd: [-110, -18],
+    { names: ['souche'], land: true, step: 18, sd: [-110, -18],
       ok: (x, z) => hash2(x * 0.21, z * 0.37) < 0.08, s: [0.75, 1.15] },
-    { names: ['tronc_couche'], land: true, step: 20, sd: [-110, -22],
+    { names: ['tronc_couche'], land: true, step: 22, sd: [-110, -22],
       ok: (x, z) => hash2(x * 0.17 + 4.3, z * 0.29) < 0.05, s: [0.80, 1.15] },
   ];
   const chunks = new Map();
@@ -863,20 +1066,27 @@ export function createLakeDecor(scene, ctx) {
           }
           if (!sp.ok(px, pz)) continue;
           const name = sp.names[(rnd() * sp.names.length) | 0];
-          if (!models[name]) continue;
+          if (!geoFor(name)) continue;
           (byName[name] ||= { sp, list: [] }).list.push({ x: px, z: pz, yaw: rnd() * 6.283, s: sp.s[0] + rnd() * (sp.s[1] - sp.s[0]), y0: 0 });
         }
       }
     }
     const sets = [];
     for (const [name, { sp, list }] of Object.entries(byName)) {
-      const near = new THREE.InstancedMesh(models[name], dm.forModel(name), list.length);
+      const near = new THREE.InstancedMesh(geoFor(name), matFor(name), list.length);
+      near.castShadow = false;
+      near.frustumCulled = true;
       lifeRoot.add(near);
-      const far = sp.lod1 && models[sp.lod1] ? new THREE.InstancedMesh(models[sp.lod1], dm.forModel(sp.lod1), list.length) : null;
-      if (far) lifeRoot.add(far);
-      sets.push({ near, far, list });
+      const far = sp.lod1 && geoFor(sp.lod1) ? new THREE.InstancedMesh(geoFor(sp.lod1), matFor(sp.lod1), list.length) : null;
+      if (far) {
+        far.castShadow = false;
+        far.frustumCulled = true;
+        lifeRoot.add(far);
+      }
+      sets.push({ near, far, list, name });
     }
-    const ch = { ci, cj, cx: x0 + CH / 2, cz: z0 + CH / 2, sets, dirty: true };
+    const cx = x0 + CH / 2, cz = z0 + CH / 2;
+    const ch = { ci, cj, cx, cy: sampleGroundYAt(cx, cz), cz, r: CH * 0.78, sets, dirty: true, active: false, nearLod: false };
     chunks.set(`${ci},${cj}`, ch);
     return ch;
   };
@@ -902,72 +1112,131 @@ export function createLakeDecor(scene, ctx) {
     for (const { near, far } of ch.sets) for (const im of [near, far]) if (im) { lifeRoot.remove(im); im.dispose(); }
     chunks.delete(`${ch.ci},${ch.cj}`);
   };
+  let disposed = false;
   let lastX = Infinity, lastZ = Infinity, lastH = Infinity;
-  // Peupliers : modèle détaillé (5,5 k triangles) près de la caméra, modèle léger au-delà
-  const popNear = sets.find(s => s.im.name === 'décor:peuplier_ete_lod0');
-  const popFar = sets.find(s => s.im.name === 'décor:peuplier_ete_lod1');
-  // Pins maritimes & chênes sculptés : modèle détaillé sous 220 m d'altitude, modèle léger au-delà
-  const treePairs = sets
-    .filter(s => /décor:(pin_maritime|chene).*_lod0$/.test(s.im.name))
-    .map(s => [s, sets.find(o => o.im.name === s.im.name.replace(/_lod0$/, '_lod1'))])
-    .filter(([, far]) => far);
-  // Pontons et digues : modèle détaillé sous 500 m d'altitude de caméra, modèle léger au-dessus
-  const heightPairs = sets
-    .filter(s => /_lod0$/.test(s.im.name) && !/peuplier|pin_maritime|chene/.test(s.im.name))
-    .map(s => [s, sets.find(o => o.im.name === s.im.name.replace(/_lod0$/, '_lod1'))])
-    .filter(([, far]) => far);
-  // Micro-flore & petit mobilier (< 2,5 m, sub-pixel au-delà de 900 m d'altitude) : masqués en vue éloignée
-  const microModels = new Set([
-    'ajonc_bruyere', 'fougere_aigle', 'isoete_de_bory', 'jonc_bulbeux', 'littorelle_uniflore',
-    'lobelie_dortmann_fleurie', 'faux_cresson_de_thore', 'sagittaire_graminee_exotique',
-    'characee_touffe_lod0', 'characee_touffe_lod1', 'lagarosiphon_touffe_lod0', 'lagarosiphon_touffe_lod1',
-    'pelouse_isoetides_patch_a', 'pelouse_isoetides_patch_b', 'pelouse_isoetides_patch_c',
-    'souche', 'tronc_couche',
-    'bain_de_soleil', 'ballon_plage', 'banc', 'bitte_quai_bois', 'borne_bois', 'borne_incendie',
-    'borne_services_ponton', 'bouee_ba120', 'bouee_baignade', 'bouee_kite',
-    'bouee_laterale_cone_jaune', 'bouee_laterale_cone_vert', 'bouee_laterale_cylindre_jaune',
-    'bouee_laterale_cylindre_rouge', 'bouee_sauvetage_support', 'chandelle_calage',
-    'cordon_bouees_module', 'corps_mort_bouee', 'douche_plage', 'drapeau_baignade_vert',
-    'echelle_ponton', 'feu_de_port_rouge', 'feu_de_port_vert', 'ganivelle_module',
-    'lampadaire_promenade', 'lisse_bois_double_module', 'lisse_bois_module',
-    'panneau_information', 'pieu_amarrage', 'piquet_bois_a', 'piquet_bois_b',
-    'poubelle', 'rack_velos', 'serviette_plage_a', 'serviette_plage_b', 'serviette_plage_c',
-    'table_pique_nique', 'transat',
-  ]);
-  const microSets = sets.filter(s => microModels.has(s.im.name.slice(6)));
   let showMicro = true;
   let showNautics = true;
+  let nauticsShadowOn = true;
+  let lastCullCamX = 1e9, lastCullCamY = 1e9, lastCullCamZ = 1e9;
+  const _lifeProjMat = new THREE.Matrix4();
+  const _lifeFrustum = new THREE.Frustum();
+  const _lifeSphere = new THREE.Sphere();
+  let prevSceneBeforeRender = scene.onBeforeRender;
+  const decorBeforeRender = function (...args) {
+    if (typeof prevSceneBeforeRender === 'function') prevSceneBeforeRender.apply(this, args);
+    if (disposed || !root.visible || !lifeRoot.visible) return;
+    const cam = args[2];
+    if (!cam || !cam.isPerspectiveCamera) return;
+    _lifeProjMat.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    _lifeFrustum.setFromProjectionMatrix(_lifeProjMat);
+    for (const ch of chunks.values()) {
+      if (!ch.active) continue;
+      _lifeSphere.center.set(ch.cx, ch.cy, ch.cz);
+      _lifeSphere.radius = ch.r;
+      const inF = _lifeFrustum.intersectsSphere(_lifeSphere);
+      for (const { near, far } of ch.sets) {
+        near.visible = inF && (!far || ch.nearLod);
+        if (far) far.visible = inF && !ch.nearLod;
+      }
+    }
+  };
+  decorBeforeRender._prev = prevSceneBeforeRender;
+  decorBeforeRender._setPrev = fn => { prevSceneBeforeRender = fn; };
+  scene.onBeforeRender = decorBeforeRender;
+
   const update = (camPos, elapsed = 0) => {
     if (!root.visible) return;
     dm.setTime(elapsed);
     const wy = getWaterY();
-    decorBoatFleet.update(elapsed, wy, false, camPos);
-    const nextMicro = showMicro ? camPos.y < 920 : camPos.y < 820;
-    if (nextMicro !== showMicro) {
-      showMicro = nextMicro;
-      for (const s of microSets) s.im.visible = showMicro;
+
+    const camMoved = Math.hypot(camPos.x - lastCullCamX, camPos.y - lastCullCamY, camPos.z - lastCullCamZ) > 10;
+    if (camMoved) {
+      lastCullCamX = camPos.x; lastCullCamY = camPos.y; lastCullCamZ = camPos.z;
+
+      showMicro = showMicro ? camPos.y < 520 : camPos.y < 440;
+      let minBeachDist = Infinity;
+      for (let i = 0; i < beachXZ.length; i++) {
+        const bd = Math.hypot(camPos.x - beachXZ[i][0], camPos.z - beachXZ[i][1]);
+        if (bd < minBeachDist) minBeachDist = bd;
+      }
+      const nextNautics = minBeachDist < (showNautics ? 1550 : 1350) && (showNautics ? camPos.y < 780 : camPos.y < 680);
+      if (nextNautics !== showNautics) {
+        showNautics = nextNautics;
+        beachNautics.root.visible = showNautics && APP_SCOPE.boats;   // catamarans, kayaks, paddles : src/appScope.js
+      }
+      const wantNauticShadow = showNautics && camPos.y <= 140 && minBeachDist <= 185;
+      if (wantNauticShadow !== nauticsShadowOn) {
+        nauticsShadowOn = wantNauticShadow;
+        beachNautics.root.traverse(o => { if (o.isMesh) o.castShadow = wantNauticShadow; });
+      }
+
+      // 3-tier LOD + spatial cell culling on ezTreeSets
+      for (const cell of ezTreeSets) {
+        const d = Math.max(0, Math.hypot(cell.cx - camPos.x, cell.cz - camPos.z) - cell.radius);
+        let nextTier;
+        if (d > (cell.tier === -1 ? 1450 : 1550)) nextTier = -1;
+        else if (d <= (cell.tier === 0 ? 265 : 240)) nextTier = 0;
+        else if (d <= (cell.tier === 1 ? 785 : 750)) nextTier = 1;
+        else nextTier = 2;
+        if (nextTier !== cell.tier) {
+          cell.tier = nextTier;
+          cell.trunkIm.visible = nextTier === 0;
+          cell.crownIm.visible = nextTier === 0;
+          cell.midTrunkIm.visible = nextTier === 1;
+          cell.midCrownIm.visible = nextTier === 1;
+          cell.farCrownIm.visible = nextTier === 2;
+        }
+        cell.crownIm.castShadow = nextTier === 0 && d <= 150 && camPos.y <= 320;
+      }
+
+      // Spatial + altitude culling on macro/detail placements & _lod0/_lod1 pairs
+      const lowCam = camPos.y < 360;
+      for (const s of sets) {
+        if (s.pairedWithLod0) continue;
+        const d = Math.max(0, Math.hypot(s.cx - camPos.x, s.cz - camPos.z) - s.radius);
+        const maxD = s.isDetail ? (s.visibleFlag ? 1000 : 900) : (s.visibleFlag ? 1750 : 1600);
+        const vis = d <= maxD && (!s.isDetail || showMicro);
+        s.visibleFlag = vis;
+        if (s.farEntry) {
+          const useNear = vis && lowCam && d <= 450;
+          s.im.visible = useNear;
+          s.farEntry.im.visible = vis && !useNear;
+        } else {
+          s.im.visible = vis;
+        }
+        if (s.wantShadow) s.im.castShadow = vis && camPos.y <= 320 && d <= 220;
+      }
+
+      // Spatial culling + near-only shadows on decorBoatZones
+      for (const zf of decorBoatZones) {
+        const d = Math.max(0, Math.hypot(zf.cx - camPos.x, zf.cz - camPos.z) - zf.radius);
+        const vis = camPos.y <= 700 && d <= 1350;
+        zf.fleet.group.visible = vis;
+        const wantSh = vis && camPos.y <= 240 && d <= 180;
+        if (wantSh !== zf.shadowOn) {
+          zf.shadowOn = wantSh;
+          zf.fleet.group.traverse(o => { if (o.isMesh) o.castShadow = wantSh; });
+        }
+      }
+
+      if (!ctx.clip) {
+        for (const rs of reedSwaps) {
+          const bs = rs.im.boundingSphere;
+          if (!bs) continue;
+          const rd = Math.max(0, Math.hypot(camPos.x - bs.center.x, camPos.z - bs.center.z) - bs.radius);
+          rs.im.visible = rs.im.visible ? rd <= 780 : rd <= 700;
+        }
+      }
     }
-    const nextNautics = showNautics ? camPos.y < 980 : camPos.y < 880;
-    if (nextNautics !== showNautics) {
-      showNautics = nextNautics;
-      beachNautics.root.visible = showNautics;
+
+    for (const zf of decorBoatZones) {
+      if (zf.fleet.group.visible) zf.fleet.update(elapsed, wy, false, camPos);
     }
-    if (showNautics) beachNautics.update(elapsed, wy);
-    const lowCam = camPos.y < 500;
-    for (const [near, far] of heightPairs) { near.im.visible = lowCam; far.im.visible = !lowCam; }
-    const closeTrees = camPos.y < 220;
-    for (const [near, far] of treePairs) { near.im.visible = closeTrees; far.im.visible = !closeTrees; }
-    if (popNear && popFar) {
-      let dmin = Infinity;
-      for (let k = 0; k < promTrees.length; k += 4) dmin = Math.min(dmin, Math.hypot(promTrees[k][0] - camPos.x, promTrees[k][1] - camPos.z));
-      const close = dmin < 260 && camPos.y < 220;
-      popNear.im.visible = close;
-      popFar.im.visible = !close;
-    }
+    if (showNautics && APP_SCOPE.boats) beachNautics.update(elapsed, wy);
     const high = camPos.y > MAX_CAM_H;
     lifeRoot.visible = !high;
     if (high) return;
-    const moved = Math.hypot(camPos.x - lastX, camPos.z - lastZ) > 12 || Math.abs(camPos.y - lastH) > 15;
+    const moved = Math.hypot(camPos.x - lastX, camPos.z - lastZ) > 10 || Math.abs(camPos.y - lastH) > 15;
     if (moved) {
       lastX = camPos.x; lastZ = camPos.z; lastH = camPos.y;
       const i0 = Math.floor((camPos.x - RADIUS) / CH), i1 = Math.floor((camPos.x + RADIUS) / CH);
@@ -976,7 +1245,7 @@ export function createLakeDecor(scene, ctx) {
       for (let i = i0; i <= i1; i++) {
         for (let j = j0; j <= j1; j++) {
           const cx = i * CH + CH / 2, cz = j * CH + CH / 2;
-          if (Math.hypot(cx - camPos.x, cz - camPos.z) > RADIUS + CH * 0.7) continue;
+          if (Math.hypot(cx - camPos.x, cz - camPos.z) > RADIUS + CH * 0.55) continue;
           if (!chunks.has(`${i},${j}`) && built < 2) { buildChunk(i, j); built++; }   // 2 carrés par image au plus
         }
       }
@@ -984,10 +1253,12 @@ export function createLakeDecor(scene, ctx) {
     }
     for (const ch of chunks.values()) {
       const dist = Math.hypot(ch.cx - camPos.x, ch.cz - camPos.z);
-      if (dist > RADIUS * 2.2) { disposeChunk(ch); continue; }
-      const on = dist < RADIUS + CH * 0.7;
+      if (dist > RADIUS * 1.9) { disposeChunk(ch); continue; }
+      const on = dist < RADIUS + CH * 0.55;
+      ch.active = on;
       if (on && ch.dirty) layoutChunk(ch);
-      const nearLod = dist < LOD_NEAR + CH * 0.7 && camPos.y < 120;
+      const nearLod = dist < LOD_NEAR + CH * 0.55 && camPos.y < 90;
+      ch.nearLod = nearLod;
       for (const { near, far } of ch.sets) {
         near.visible = on && (!far || nearLod);
         if (far) far.visible = on && !nearLod;
@@ -997,20 +1268,28 @@ export function createLakeDecor(scene, ctx) {
   const relayoutLife = () => { for (const ch of chunks.values()) ch.dirty = true; };
 
   // ---------- roselières de Caton et Beau Rivage : les cartes croisées d'origine (taches brunes vues d'en haut) sont
-  // remplacées par le modèle « roseaux », aux mêmes emplacements. Les scènes d'origine gardent le placement
-  // (userData.reedbed) ; on recopie leurs matrices à chaque mise en page.
+  // remplacées par les quenouilles du pack V2 (ou « roseaux » en repli), aux mêmes emplacements.
   const reedSwaps = [];
+  const applyPackReedSwap = (im, count, seed) => {
+    const up = packUpgrades.roseaux;
+    if (!up) return;
+    im.geometry = up.geo;
+    im.material = up.mat;
+    tintOrganic(im, count, seed, 0.08, 0.88, 1.06);
+  };
+
   const upgradeReeds = () => {
-    const geo = models.roseaux;
+    const geo = geoFor('roseaux');
     if (!geo) return 0;
     const hr = geo.boundingBox.max.y - geo.boundingBox.min.y;
     scene.traverse(o => {
-      if (!o.isInstancedMesh || !o.userData.reedbed || o.userData.reedSwapped) return;
+      if (!o.isInstancedMesh || !o.userData.reedbed || o.userData.reedSwapped || o.geometry?.userData?.reedUpgradedV2) return;
       o.geometry.computeBoundingBox();
       const h0 = o.geometry.boundingBox.max.y - o.geometry.boundingBox.min.y;
-      const im = new THREE.InstancedMesh(geo, dm.forModel('roseaux'), o.count);
+      const im = new THREE.InstancedMesh(geo, matFor('roseaux'), o.count);
       im.name = 'roselière (roseaux)';
-      tintReeds(im, o.count, 77 + reedSwaps.length);
+      if (packUpgrades.roseaux) tintOrganic(im, o.count, 77 + reedSwaps.length, 0.08, 0.88, 1.06);
+      else tintReeds(im, o.count, 77 + reedSwaps.length);
       o.parent.add(im);
       o.visible = false;
       o.userData.reedSwapped = true;
@@ -1032,10 +1311,53 @@ export function createLakeDecor(scene, ctx) {
     }
   };
 
+  getPackLakeshoreAssets().then(lake => {
+    if (disposed || !lake) return;
+    if (lake.cattail) {
+      packUpgrades.roseaux = { geo: scaleToMatch(lake.cattail.geo, models.roseaux), mat: lake.cattail.mat };
+    }
+    if (lake.fern) {
+      packUpgrades.fougere_aigle = { geo: scaleToMatch(lake.fern.geo, models.fougere_aigle), mat: lake.fern.mat };
+    }
+    if (lake.deadGrass) {
+      packUpgrades.dead_grass_v2 = { geo: lake.deadGrass.geo, mat: lake.deadGrass.mat };
+    }
+    if (lake.duneGrass) {
+      packUpgrades.dune_grass_v2 = { geo: lake.duneGrass.geo, mat: lake.duneGrass.mat };
+    }
+    for (const s of sets) {
+      const up = packUpgrades[s.name];
+      if (!up) continue;
+      s.im.geometry = up.geo;
+      s.im.material = up.mat;
+      if (s.name === 'roseaux') tintOrganic(s.im, s.list.length, 4242 + s.list.length, 0.08, 0.88, 1.06);
+    }
+    for (const { im } of reedSwaps) {
+      applyPackReedSwap(im, im.count, 77);
+    }
+    for (const ch of [...chunks.values()]) disposeChunk(ch);
+    lastX = Infinity;
+  }).catch(() => {});
+
   const dispose = () => {
-    decorBoatFleet.dispose?.();
+    disposed = true;
+    if (scene.onBeforeRender === decorBeforeRender) {
+      scene.onBeforeRender = prevSceneBeforeRender;
+    } else {
+      let cur = scene.onBeforeRender;
+      while (cur && typeof cur === 'function') {
+        if (cur._prev === decorBeforeRender) {
+          cur._prev = prevSceneBeforeRender;
+          cur._setPrev?.(prevSceneBeforeRender);
+          break;
+        }
+        cur = cur._prev;
+      }
+    }
+    for (const zf of decorBoatZones) zf.fleet.dispose?.();
     beachNautics.dispose?.();
     for (const ch of [...chunks.values()]) disposeChunk(ch);
+    for (const g of ownedPackGeos) g.dispose?.();
     for (const { src, im } of reedSwaps) {
       src.visible = true;
       delete src.userData.reedSwapped;
@@ -1045,6 +1367,13 @@ export function createLakeDecor(scene, ctx) {
     for (const o of swappedProps) {
       o.visible = true;
       delete o.userData.decorSwapped;
+    }
+    for (const { trunkIm, crownIm, midTrunkIm, midCrownIm, farCrownIm } of ezTreeSets) {
+      trunkIm.dispose?.();
+      crownIm.dispose?.();
+      midTrunkIm.dispose?.();
+      midCrownIm.dispose?.();
+      farCrownIm.dispose?.();
     }
     for (const { im } of sets) im.dispose?.();
     dm.dispose();

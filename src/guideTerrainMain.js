@@ -1,3 +1,4 @@
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';
 import './guideTerrain.css';
 import './buttonSystem.css';
@@ -167,7 +168,7 @@ pauseBtn?.addEventListener('click', () => {
   isPaused = !isPaused;
   valley.setPaused(isPaused);
   survey.setPaused(isPaused);
-  pauseBtn.textContent = isPaused ? '▶ Lecture' : '⏸ Pause';
+  pauseBtn.textContent = isPaused ? 'Lecture' : 'Pause';
 });
 
 // État initial (deep link prioritaire)

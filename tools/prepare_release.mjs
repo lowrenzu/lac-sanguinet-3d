@@ -9,5 +9,10 @@ if (existsSync(output)) {
     throw new Error('Le dossier site_release doit être un répertoire local.');
   }
   const archive = resolve(root, 'dist_release_' + Date.now());
-  renameSync(output, archive);
+  try {
+    renameSync(output, archive);
+  } catch (err) {
+    // Windows peut refuser le renommage (dossier verrouillé) : on reconstruit par-dessus, sans bloquer la mise en ligne
+    console.warn(`site_release non archivé (${err.code}) : reconstruction par-dessus.`);
+  }
 }

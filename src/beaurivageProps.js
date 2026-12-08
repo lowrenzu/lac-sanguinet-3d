@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createDetailedBoatFleet } from './boatModels.js';
 import { applyDeckPlanks } from './deckTexture.js';
 import { createStaticMerger } from './staticMerge.js';
-import { getEzTreePrototypes } from './ezTreePrototypes.js';
+import { getEzTreePrototypes, createTreeLodCluster } from './ezTreePrototypes.js';
+import { getReedTexture } from './ezTreeTextures.js';
 import { applyPoliigonPbr } from './pbrTextures.js';
+import { loadDecorModels } from './decorAssets.js';
 
 /**
  * High-realism Three.js 3D reconstruction of Port de Beaurivage (Sanguinet)
@@ -16,120 +19,6 @@ import { applyPoliigonPbr } from './pbrTextures.js';
  * - Sandy beach wooden picnic table & small slatted wooden footbridge
  * - Sheltered harbor cove reedbeds, green channel buoy & 18 moored boats (sailboat + motorboats)
  */
-
-function makeBarkTexture(isOak = false) {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = isOak ? '#4a433a' : '#5a3d2e';
-  ctx.fillRect(0, 0, 256, 512);
-  let s = isOak ? 4051 : 2719;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 420; i++) {
-    const x = rnd() * 256, y = rnd() * 512;
-    const w = 3 + rnd() * 14, h = 24 + rnd() * 88;
-    const tone = rnd();
-    ctx.fillStyle = isOak
-      ? (tone < 0.38 ? '#2f2b25' : tone < 0.75 ? '#5b5348' : '#6e685c')
-      : (tone < 0.35 ? '#352219' : tone < 0.72 ? '#6e4936' : '#855c44');
-    ctx.globalAlpha = 0.45 + rnd() * 0.45;
-    ctx.fillRect(x, y, w, h);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 2);
-  return tex;
-}
-
-function makePineFoliageTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 7331;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  ctx.strokeStyle = '#5c402c';
-  ctx.lineCap = 'round';
-  for (let b = 0; b < 9; b++) {
-    const a = (b / 9) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
-    const len = 110 + rnd() * 85;
-    ctx.lineWidth = 4 + rnd() * 3;
-    ctx.beginPath();
-    ctx.moveTo(256, 256);
-    ctx.lineTo(256 + Math.cos(a) * len, 256 + Math.sin(a) * len);
-    ctx.stroke();
-  }
-  for (let c = 0; c < 44; c++) {
-    const ang = rnd() * Math.PI * 2;
-    const dist = Math.sqrt(rnd()) * 185;
-    const cx = 256 + Math.cos(ang) * dist;
-    const cy = 256 + Math.sin(ang) * dist;
-    const needles = 34 + Math.floor(rnd() * 24);
-    for (let n = 0; n < needles; n++) {
-      const na = rnd() * Math.PI * 2;
-      const nlen = 22 + rnd() * 34;
-      const shade = rnd();
-      ctx.strokeStyle = shade < 0.35 ? '#1b3a22' : shade < 0.72 ? '#29512d' : '#3e6b36';
-      ctx.lineWidth = 1.6 + rnd() * 1.4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(na) * nlen, cy + Math.sin(na) * nlen);
-      ctx.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeOakFoliageTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 4481;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 160; i++) {
-    const ang = rnd() * Math.PI * 2;
-    const dist = Math.sqrt(rnd()) * 185;
-    const cx = 256 + Math.cos(ang) * dist;
-    const cy = 256 + Math.sin(ang) * dist;
-    const rx = 14 + rnd() * 18, ry = 10 + rnd() * 14;
-    const shade = rnd();
-    ctx.fillStyle = shade < 0.32 ? '#264621' : shade < 0.68 ? '#3d682d' : '#588237';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeReedTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
-  let s = 8821;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 84; i++) {
-    const x0 = 18 + rnd() * 220;
-    const lean = (rnd() - 0.5) * 56;
-    const topY = 22 + rnd() * 72;
-    const tone = rnd();
-    ctx.strokeStyle = tone < 0.35 ? '#c4b178' : tone < 0.72 ? '#a8a665' : '#859153';
-    ctx.lineWidth = 2.4 + rnd() * 1.8;
-    ctx.beginPath();
-    ctx.moveTo(x0, 256);
-    ctx.quadraticCurveTo(x0 + lean * 0.45, (256 + topY) * 0.5, x0 + lean, topY);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 function makePlankTexture() {
   const cv = document.createElement('canvas');
@@ -146,6 +35,9 @@ function makePlankTexture() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   tex.repeat.set(1, 12);
   return tex;
 }
@@ -186,6 +78,9 @@ function makeBridgeSideTexture() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -205,117 +100,10 @@ function makeSignTexture(label, bg = '#f8fafc', border = '#dc2626', fg = '#0f172
   ctx.fillText(label, 64, 68);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   return tex;
-}
-
-function mergeGeos(list, sphericalCrownY = null) {
-  let totalV = 0;
-  const nonIdx = list.map(g => (g.index ? g.toNonIndexed() : g));
-  for (const g of nonIdx) totalV += g.attributes.position.count;
-  const pos = new Float32Array(totalV * 3);
-  const nrm = new Float32Array(totalV * 3);
-  const uv = new Float32Array(totalV * 2);
-  let off = 0;
-  for (const g of nonIdx) {
-    const p = g.attributes.position.array;
-    const n = g.attributes.normal.array;
-    const u = g.attributes.uv ? g.attributes.uv.array : null;
-    pos.set(p, off * 3);
-    nrm.set(n, off * 3);
-    if (u) uv.set(u, off * 2);
-    off += g.attributes.position.count;
-  }
-  if (sphericalCrownY !== null) {
-    for (let i = 0; i < totalV; i++) {
-      const x = pos[i * 3] * 0.88, y = (pos[i * 3 + 1] - sphericalCrownY) * 1.25 + 0.35, z = pos[i * 3 + 2] * 0.88;
-      const l = Math.hypot(x, y, z) || 1;
-      nrm[i * 3] = x / l; nrm[i * 3 + 1] = y / l; nrm[i * 3 + 2] = z / l;
-    }
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return out;
-}
-
-function buildPineTrunkGeo(variant = 0) {
-  const parts = [];
-  const main = new THREE.CylinderGeometry(0.11, 0.24, 0.78, 6);
-  main.translate(0, 0.39, 0);
-  parts.push(main);
-  const nB = variant === 0 ? 4 : 5;
-  for (let i = 0; i < nB; i++) {
-    const a = (i / nB) * Math.PI * 2 + variant * 0.5;
-    const br = new THREE.CylinderGeometry(0.04, 0.08, 0.34, 5);
-    br.translate(0, 0.17, 0);
-    br.rotateZ(0.75);
-    br.rotateY(a);
-    br.translate(0, variant === 0 ? 0.66 : (i % 2 === 0 ? 0.58 : 0.74), 0);
-    parts.push(br);
-  }
-  return mergeGeos(parts);
-}
-
-function buildPineCrownGeo(variant = 0) {
-  const cards = [];
-  const layers = variant === 0
-    ? [[0.72, 1.0, 0], [0.80, 0.92, 0.5], [0.88, 0.74, 1.1], [0.95, 0.48, 1.7]]
-    : [[0.56, 0.72, 0.2], [0.68, 0.92, 0.9], [0.80, 0.84, 1.5], [0.91, 0.55, 2.2]];
-  for (const [y, s, rot] of layers) {
-    const p = new THREE.PlaneGeometry(s * 1.9, s * 1.9);
-    p.rotateX(-Math.PI / 2 + 0.14);
-    p.rotateY(rot);
-    p.translate(0, y, 0);
-    cards.push(p);
-  }
-  for (let k = 0; k < 3; k++) {
-    const v = new THREE.PlaneGeometry(1.5, 0.36);
-    v.rotateY((k / 3) * Math.PI);
-    v.translate(0, 0.82, 0);
-    cards.push(v);
-  }
-  return mergeGeos(cards, 0.68);
-}
-
-function buildOakTrunkGeo() {
-  const parts = [];
-  const base = new THREE.CylinderGeometry(0.18, 0.28, 0.44, 6);
-  base.translate(0, 0.22, 0);
-  parts.push(base);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.35;
-    const limb = new THREE.CylinderGeometry(0.06, 0.13, 0.42, 5);
-    limb.translate(0, 0.21, 0);
-    limb.rotateZ(0.55);
-    limb.rotateY(a);
-    limb.translate(0, 0.36, 0);
-    parts.push(limb);
-  }
-  return mergeGeos(parts);
-}
-
-function buildOakCrownGeo() {
-  const cards = [];
-  const specs = [
-    [0.52, 0.92, 0, 0, 0], [0.68, 1.05, 0.25, 0.18, 0.6],
-    [0.64, 0.96, -0.24, -0.15, 1.2], [0.80, 0.85, 0.12, -0.22, 1.9],
-    [0.88, 0.65, -0.10, 0.14, 2.5],
-  ];
-  for (const [y, s, ox, oz, rot] of specs) {
-    const p = new THREE.PlaneGeometry(s * 1.7, s * 1.7);
-    p.rotateX(-Math.PI / 2 + 0.22);
-    p.rotateY(rot);
-    p.translate(ox, y, oz);
-    cards.push(p);
-  }
-  for (let k = 0; k < 3; k++) {
-    const v = new THREE.PlaneGeometry(1.55, 0.56);
-    v.rotateY((k / 3) * Math.PI + 0.2);
-    v.translate(0, 0.66, 0);
-    cards.push(v);
-  }
-  return mergeGeos(cards, 0.68);
 }
 
 function buildReedClumpGeo() {
@@ -332,7 +120,9 @@ function buildReedClumpGeo() {
   cap.rotateX(-Math.PI / 2 + 0.12);
   cap.translate(0, 0.58, 0);
   cards.push(cap);
-  return mergeGeos(cards);
+  const out = mergeGeometries(cards, false);
+  for (const g of cards) g.dispose();
+  return out;
 }
 
 export function createBeaurivageScenery(parentGroup, {
@@ -394,30 +184,20 @@ export function createBeaurivageScenery(parentGroup, {
   }
 
   const ez = getEzTreePrototypes();
-
-  const makeTreeInstPair = (list, tGeo, cGeo, tMat, cMat, warmBias = 0) => {
-    const tInst = new THREE.InstancedMesh(tGeo, tMat, Math.max(1, list.length));
-    const cInst = new THREE.InstancedMesh(cGeo, cMat, Math.max(1, list.length));
-    tInst.castShadow = true;
-    cInst.castShadow = true;
-    cInst.receiveShadow = true;
-    const tmpCol = new THREE.Color();
-    for (let i = 0; i < list.length; i++) {
-      const t = list[i].tone;
-      tmpCol.setRGB(0.80 + t * 0.22 + warmBias * 0.06, 0.84 + t * 0.18, 0.74 + t * 0.15 - warmBias * 0.05);
-      cInst.setColorAt(i, tmpCol);
-    }
-    if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
-    tInst.count = list.length;
-    cInst.count = list.length;
-    root.add(tInst, cInst);
-    return { list, tInst, cInst };
-  };
-
-  const pineGroupA = makeTreeInstPair(pinesA, ez.pineA.trunkGeo, ez.pineA.crownGeo, ez.pineA.trunkMat, ez.pineA.crownMat, 0);
-  const pineGroupB = makeTreeInstPair(pinesB, ez.pineB.trunkGeo, ez.pineB.crownGeo, ez.pineB.trunkMat, ez.pineB.crownMat, 0);
-  const oakGroup = makeTreeInstPair(oaks, ez.oak.trunkGeo, ez.oak.crownGeo, ez.oak.trunkMat, ez.oak.crownMat, 1);
-  const shrubGroup = makeTreeInstPair(shrubs, ez.shrub.trunkGeo, ez.shrub.crownGeo, ez.shrub.trunkMat, ez.shrub.crownMat, 1);
+  const treeLod = createTreeLodCluster(root, {
+    name: 'BeaurivageTreesLOD',
+    cellSize: 220,
+    shadowDist: 135,
+    lod1Dist: 260,
+    lod2Dist: 900,
+    cullDist: 1600,
+    species: [
+      { proto: ez.pineA, list: pinesA, radScale: 1.28, warmBias: 0 },
+      { proto: ez.pineB, list: pinesB, radScale: 1.20, warmBias: 0 },
+      { proto: ez.oak, list: oaks, radScale: 1.26, warmBias: 1 },
+      { proto: ez.shrub, list: shrubs, radScale: 1.05, warmBias: 1 },
+    ],
+  });
 
   // =========================================================================
   // 2. STREET VIEW LANDMARKS (exact Z=18 ortho coordinates)
@@ -444,7 +224,8 @@ export function createBeaurivageScenery(parentGroup, {
   const jx0 = 5017, jz0 = -747, jx1 = 4985, jz1 = -774;
   const jLen = Math.hypot(jx1 - jx0, jz1 - jz0);
   const jYaw = Math.atan2(jx1 - jx0, jz1 - jz0);
-  const jettyDeckMat = new THREE.MeshStandardMaterial({ map: plankMat.map, color: '#d4cec3', roughness: 0.82 });
+  const jettyDeckMat = new THREE.MeshStandardMaterial({ color: '#dcd4c6', roughness: 0.86 });
+  applyPoliigonPbr(jettyDeckMat, 'weathered_planks', { repeat: [1, Math.max(4, Math.round(jLen / 2))], normalScale: 0.85, tint: '#dcd4c6', roughness: 0.86 });
   const bvIronMat = new THREE.MeshStandardMaterial({ color: '#262d35', roughness: 0.45, metalness: 0.72 });
   const bvInoxMat = new THREE.MeshStandardMaterial({ color: '#dde5ee', roughness: 0.22, metalness: 0.85 });
   const bvAlgaeMat = new THREE.MeshStandardMaterial({ color: '#2e442b', roughness: 0.95 });
@@ -466,28 +247,32 @@ export function createBeaurivageScenery(parentGroup, {
   ramp.rotation.x = 0.16;
   jettyGroup.add(ramp);
   const pileGeo = new THREE.CylinderGeometry(0.09, 0.11, 3.4, 7);
+  const jAlgGeo = new THREE.CylinderGeometry(0.105, 0.11, 0.36, 7);
+  const jBraceGeo = new THREE.BoxGeometry(1.75, 0.09, 0.09);
+  const jCrossGeo = new THREE.BoxGeometry(2.05, 0.14, 0.14);
+  const jCleatGeo = new THREE.BoxGeometry(0.08, 0.065, 0.22);
   for (let d = 0.8; d <= jLen - 0.4; d += 2.6) {
     for (const side of [-0.82, 0.82]) {
       const p = new THREE.Mesh(pileGeo, darkWoodMat);
       p.position.set(side, -0.82, d);
-      const alg = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.11, 0.36, 7), bvAlgaeMat);
+      const alg = new THREE.Mesh(jAlgGeo, bvAlgaeMat);
       alg.position.set(side, 0.02, d);
       jettyGroup.add(p, alg);
     }
     if (d <= 9.0) {
       for (const tilt of [-0.42, 0.42]) {
-        const brace = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.09, 0.09), darkWoodMat);
+        const brace = new THREE.Mesh(jBraceGeo, darkWoodMat);
         brace.position.set(0, 0.18, d);
         brace.rotation.z = tilt;
         jettyGroup.add(brace);
       }
     }
-    const cross = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.14, 0.14), darkWoodMat);
+    const cross = new THREE.Mesh(jCrossGeo, darkWoodMat);
     cross.position.set(0, 0.58, d);
     jettyGroup.add(cross);
     if (Math.round(d * 10) % 52 < 26) {
       for (const side of [-0.88, 0.88]) {
-        const cl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.065, 0.22), bvIronMat);
+        const cl = new THREE.Mesh(jCleatGeo, bvIronMat);
         cl.position.set(side, 0.82, d);
         jettyGroup.add(cl);
       }
@@ -560,44 +345,9 @@ export function createBeaurivageScenery(parentGroup, {
   mast.add(mPole, mBox, mFoot);
   anchorAt(mast, 5018, -736, 0);
 
-  // 2E. Tapered white/silver lampposts with flared conical luminaires
-  const makeLamppost = () => {
-    const g = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.10, 5.2, 8), whiteMetalMat);
-    pole.position.y = 2.6;
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.12, 0.42, 10), lampGlowMat);
-    cone.position.y = 5.35;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.09, 10), new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.45 }));
-    cap.position.y = 5.58;
-    g.add(pole, cone, cap);
-    return g;
-  };
-  for (const [lx, lz] of [[5026, -752], [5046, -758], [5056, -742], [5020, -728]]) {
-    anchorAt(makeLamppost(), lx, lz, 0);
-  }
+  // 2E & 2F. Lampadaires de promenade HQ & table de pique-nique HQ désormais chargés depuis la Bibliothèque via src/lakeShorePropsHQ.js
 
-  // 2F. Weathered wooden picnic table with benches on sandy beach (5037, -759)
-  const picnic = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.85), weatheredWoodMat);
-  top.position.y = 0.78;
-  picnic.add(top);
-  for (const bz of [-0.72, 0.72]) {
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.07, 0.30), weatheredWoodMat);
-    bench.position.set(0, 0.45, bz);
-    picnic.add(bench);
-  }
-  for (const lx of [-0.75, 0.75]) {
-    for (const dir of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.92, 0.11), darkWoodMat);
-      leg.position.set(lx, 0.40, dir * 0.25);
-      leg.rotation.x = dir * 0.42;
-      picnic.add(leg);
-    }
-  }
-  picnic.rotation.y = 0.55;
-  anchorAt(picnic, 5037, -759, 0);
-
-  // 2G. Wooden footbridges: small ditch bridge (5058,-746) & ARCHED WOODEN BRIDGE over La Gourgue (pont_gourgue_beaurivage.jpg: 5022,-711)
+  // 2G. Passerelle d'accès fossé (remplacée par passerelle_acces.glb) & PONT ARQUÉ EN BOIS sur La Gourgue (pont_gourgue_beaurivage.jpg)
   const makeFlatFootbridge = (w, len) => {
     const bridge = new THREE.Group();
     const bDeck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, len), plankMat);
@@ -718,12 +468,8 @@ export function createBeaurivageScenery(parentGroup, {
   gaugeGroup.rotation.y = gbYaw;
   anchorAt(gaugeGroup, gbMidX - 0.75, gbMidZ + 0.75, -0.35);
 
-  // 5 bornes cylindriques bois patinées le long de la pelouse d'approche gauche
-  const approachBollardGeo = new THREE.CylinderGeometry(0.085, 0.09, 0.58, 8);
-  approachBollardGeo.translate(0, 0.29, 0);
-  for (const [bx, bz] of [[5003, -711], [5005, -713], [5007.5, -715], [5010, -717], [5012.5, -719]]) {
-    anchorAt(new THREE.Mesh(approachBollardGeo, weatheredWoodMat), bx, bz, 0);
-  }
+  // 5 bornes bois GLB (borne_bois.glb) posées lors de l'hydratation Bibliothèque plus bas
+  const approachBollardCoords = [[5003, -711], [5005, -713], [5007.5, -715], [5010, -717], [5012.5, -719]];
 
   // 2H-bis. Ruisseau de la Gourgue (passe exactement sous gbMidX/gbMidZ, prolongé jusqu'au pont D652)
   const gourgueCtrl = [
@@ -796,18 +542,24 @@ export function createBeaurivageScenery(parentGroup, {
     vertexShader: `
       varying vec2 vUv;
       varying vec3 vW;
+      varying vec3 vOrthoViewDir;
       void main() {
         vUv = uv;
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vW = wp.xyz;
+        vOrthoViewDir = projectionMatrix[3][3] > 0.5
+          ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))
+          : vec3(0.0);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
       varying vec2 vUv;
       varying vec3 vW;
+      varying vec3 vOrthoViewDir;
       uniform float uTime;
       uniform vec3 uSun, uSunCol, uSkyH, uSkyZ;
 
+      vec3 srgbR(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
       float hash21(vec2 p) {
         p = fract(p * vec2(123.34, 456.21));
         p += dot(p, p + 45.32);
@@ -831,7 +583,9 @@ export function createBeaurivageScenery(parentGroup, {
         float hy = vnoise(flow1 + vec2(0.0, 0.08)) * 0.6 + vnoise(flow2 + vec2(0.0, 0.08)) * 0.4;
         vec3 N = normalize(vec3((h0 - hx) * 1.55, 1.0, (h0 - hy) * 1.55));
 
-        vec3 V = normalize(cameraPosition - vW);
+        vec3 V = dot(vOrthoViewDir, vOrthoViewDir) > 0.25
+          ? normalize(vOrthoViewDir)
+          : normalize(cameraPosition - vW);
         float cosT = max(dot(N, V), 0.0);
         float F = 0.02 + 0.98 * pow(1.0 - cosT, 4.8);
 
@@ -843,11 +597,11 @@ export function createBeaurivageScenery(parentGroup, {
         // Eau de rivière bleu-vert profond à reflets ciel lumineux (lisible en vue aérienne comme sur la photo satellite)
         float inland = smoothstep(0.0, 0.20, vUv.y);
         float centerMask = smoothstep(0.0, 0.32, vUv.x) * smoothstep(1.0, 0.68, vUv.x);
-        vec3 coveCol    = vec3(0.08, 0.22, 0.26);
-        vec3 shallowCol = mix(coveCol, vec3(0.07, 0.17, 0.19), inland);
-        vec3 deepCol    = mix(vec3(0.04, 0.14, 0.20), vec3(0.04, 0.11, 0.16), inland);
+        vec3 coveCol    = srgbR(vec3(0.10, 0.25, 0.29));
+        vec3 shallowCol = mix(coveCol, srgbR(vec3(0.09, 0.20, 0.22)), inland);
+        vec3 deepCol    = mix(srgbR(vec3(0.05, 0.16, 0.22)), srgbR(vec3(0.05, 0.13, 0.18)), inland);
         vec3 bodyCol    = mix(shallowCol, deepCol, centerMask);
-        bodyCol += vec3(0.04, 0.06, 0.07) * smoothstep(0.55, 0.92, h0);
+        bodyCol += srgbR(vec3(0.05, 0.08, 0.09)) * smoothstep(0.55, 0.92, h0);
 
         float reflW = clamp(F * 0.56 + 0.16, 0.0, 0.68);
         vec3 col = mix(bodyCol, skyc, reflW) + uSunCol * spec * 0.68;
@@ -857,6 +611,8 @@ export function createBeaurivageScenery(parentGroup, {
         float alpha = bankAlpha * endAlpha * clamp(0.84 + F * 0.14, 0.0, 0.95);
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
   const gourgueRiverMesh = new THREE.Mesh(gourgueRiverGeo, gourgueRiverMat);
@@ -900,32 +656,12 @@ export function createBeaurivageScenery(parentGroup, {
   warnSign.rotation.y = -0.5;
   anchorAt(warnSign, 5002, -736, 0);
 
-  // Wooden park bench on east sandy glade (from beaurivage_est.jpg: 5050, -782)
-  const benchG = new THREE.Group();
-  const bSeat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.07, 0.42), weatheredWoodMat);
-  bSeat.position.set(0, 0.46, 0);
-  const bBack = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.36, 0.06), weatheredWoodMat);
-  bBack.position.set(0, 0.74, -0.20);
-  bBack.rotation.x = -0.18;
-  for (const lx of [-0.72, 0.72]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.48, 0.40), darkWoodMat);
-    leg.position.set(lx, 0.24, 0);
-    benchG.add(leg);
-  }
-  benchG.add(bSeat, bBack);
-  benchG.rotation.y = -1.2;
-  anchorAt(benchG, 5050, -782, 0);
-
-  // 2H. Short cylindrical wooden bollards around the turnaround edge
-  const bollardGeo = new THREE.CylinderGeometry(0.09, 0.10, 0.68, 7);
-  bollardGeo.translate(0, 0.34, 0);
+  // Banc de parc bois HQ à [5050, -782] désormais chargé via src/lakeShorePropsHQ.js (banc_bois_parc_hq.glb)
+  // 2H. Bornes bois autour de la raquette (hydratées via borne_bois.glb de la Bibliothèque)
   const bollardCoords = [
     [5014, -741], [5017, -742], [5020, -744], [5023, -745],
     [5027, -748], [5033, -753], [5036, -755], [5040, -757],
   ];
-  for (const [bx, bz] of bollardCoords) {
-    anchorAt(new THREE.Mesh(bollardGeo, darkWoodMat), bx, bz, 0);
-  }
 
   // 2I. DIGUE DE BEAU-RIVAGE : axe exact relevé sur ortho_ports.jpg (4988,-736 -> 4928,-781), quai bois côté bassin NE (-X local),
   //     10 catways sur pieux et plateforme carrée en bois clair à l'extrémité nord-est du musoir
@@ -943,8 +679,9 @@ export function createBeaurivageScenery(parentGroup, {
 
   // Plateforme carrée en platelage bois clair à l'extrémité nord-est du musoir (exactement comme sur la vue satellite)
   const tipPlanks = 12;
+  const tipPlankGeo = new THREE.BoxGeometry(6.2, 0.12, 0.52);
   for (let k = 0; k < tipPlanks; k++) {
-    const pk = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.12, 0.52), catwayMat);
+    const pk = new THREE.Mesh(tipPlankGeo, catwayMat);
     pk.position.set(-7.1, 0.56, dLen - 6.4 + k * 0.56);
     digueGroup.add(pk);
   }
@@ -955,14 +692,17 @@ export function createBeaurivageScenery(parentGroup, {
   bvBeaconTop.position.set(-9.4, 3.28, dLen - 0.8);
   digueGroup.add(bvBeaconMast, bvBeaconTop);
 
+  const dStrGeo = new THREE.BoxGeometry(0.14, 0.16, 6.8);
+  const dStrPileGeo = new THREE.CylinderGeometry(0.10, 0.12, 2.4, 7);
+  const dStrAlgGeo = new THREE.CylinderGeometry(0.115, 0.12, 0.34, 7);
   for (const px of [-4.3, -9.9]) {
-    const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 6.8), darkWoodMat);
+    const stringer = new THREE.Mesh(dStrGeo, darkWoodMat);
     stringer.position.set(px, 0.44, dLen - 3.2);
     digueGroup.add(stringer);
     for (const pz of [dLen - 6.2, dLen - 3.2, dLen - 0.2]) {
-      const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 2.4, 7), darkWoodMat);
+      const tp = new THREE.Mesh(dStrPileGeo, darkWoodMat);
       tp.position.set(px, -0.65, pz);
-      const alg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.34, 7), bvAlgaeMat);
+      const alg = new THREE.Mesh(dStrAlgGeo, bvAlgaeMat);
       alg.position.set(px, 0.02, pz);
       digueGroup.add(tp, alg);
     }
@@ -970,30 +710,38 @@ export function createBeaurivageScenery(parentGroup, {
 
   // 10 catways sur pieux côté bassin nord-est (-X local) + bittes d'amarrage en bois & taquets fonte
   const catwayZs = [];
+  const cwDeckGeo = new THREE.BoxGeometry(5.6, 0.11, 0.68);
+  const cwTipGeo = new THREE.BoxGeometry(0.10, 0.18, 0.72);
+  const cwBolGeo = new THREE.BoxGeometry(0.20, 0.46, 0.20);
+  const cwRingGeo = new THREE.TorusGeometry(0.08, 0.016, 5, 10);
+  const cwCleatGeo = new THREE.BoxGeometry(0.20, 0.06, 0.07);
+  const cwPileGeo = new THREE.CylinderGeometry(0.08, 0.095, 2.4, 7);
+  const cwAlgGeo = new THREE.CylinderGeometry(0.092, 0.096, 0.32, 7);
+  const cwCapGeo = new THREE.ConeGeometry(0.09, 0.08, 7);
   for (let i = 0; i < 10; i++) {
     const cz = 6.2 + i * 6.3;
     catwayZs.push(cz);
-    const cw = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.11, 0.68), catwayMat);
+    const cw = new THREE.Mesh(cwDeckGeo, catwayMat);
     cw.position.set(-4.2 - 2.8, 0.50, cz);
-    const cwTip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 0.72), darkWoodMat);
+    const cwTip = new THREE.Mesh(cwTipGeo, darkWoodMat);
     cwTip.position.set(-4.2 - 5.62, 0.48, cz);
-    const qBollard = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.46, 0.20), darkWoodMat);
+    const qBollard = new THREE.Mesh(cwBolGeo, darkWoodMat);
     qBollard.position.set(-4.15, 0.72, cz + 1.4);
-    const qRing = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.016, 5, 10), bvIronMat);
+    const qRing = new THREE.Mesh(cwRingGeo, bvIronMat);
     qRing.rotation.y = Math.PI / 2;
     qRing.position.set(-4.28, 0.80, cz + 1.4);
     digueGroup.add(cw, cwTip, qBollard, qRing);
     for (const clX of [-5.2, -9.2]) {
-      const cl = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.06, 0.07), bvIronMat);
+      const cl = new THREE.Mesh(cwCleatGeo, bvIronMat);
       cl.position.set(clX, 0.58, cz + 0.24);
       digueGroup.add(cl);
     }
     for (const px of [-4.5, -9.5]) {
-      const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 2.4, 7), darkWoodMat);
+      const pile = new THREE.Mesh(cwPileGeo, darkWoodMat);
       pile.position.set(px, -0.45, cz);
-      const alg = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.096, 0.32, 7), bvAlgaeMat);
+      const alg = new THREE.Mesh(cwAlgGeo, bvAlgaeMat);
       alg.position.set(px, 0.02, cz);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.08, 7), bvInoxMat);
+      const cap = new THREE.Mesh(cwCapGeo, bvInoxMat);
       cap.position.set(px, 0.79, cz);
       digueGroup.add(pile, alg, cap);
     }
@@ -1008,29 +756,22 @@ export function createBeaurivageScenery(parentGroup, {
   const curbMat = new THREE.MeshStandardMaterial({ color: '#c4c0b6', roughness: 0.88 });
   const railWoodMat = new THREE.MeshStandardMaterial({ color: '#6b5642', roughness: 0.93 });
 
-  // 3D Wooden post-and-rail log barriers (lisses bois) & concrete turnaround curbs from Street View!
+  // Lisses bois collectées pour hydratation via lisse_bois_module.glb de la Bibliothèque
   const borderNodes = [];
-  const addLogFence = (pts, railH = 0.62, spacing = 2.6) => {
+  const logFenceSegments = [];
+  const addLogFence = (pts, _railH = 0.62, spacing = 2.5) => {
     const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], 0, p[1])));
     const len = curve.getLength();
     const nSeg = Math.max(2, Math.round(len / spacing));
     const samples = curve.getPoints(nSeg);
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.09, railH + 0.22, 7);
-    postGeo.translate(0, (railH + 0.22) * 0.5, 0);
-    for (let i = 0; i < samples.length; i++) {
-      const p = samples[i];
-      const post = new THREE.Mesh(postGeo, darkWoodMat);
-      anchorAt(post, p.x, p.z, 0);
-      if (i < samples.length - 1) {
-        const q = samples[i + 1];
-        const segLen = Math.hypot(q.x - p.x, q.z - p.z);
-        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, segLen + 0.08, 7), railWoodMat);
-        rail.rotation.x = Math.PI / 2;
-        const wrap = new THREE.Group();
-        wrap.add(rail);
-        wrap.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
-        anchorAt(wrap, (p.x + q.x) * 0.5, (p.z + q.z) * 0.5, railH);
-      }
+    for (let i = 0; i < samples.length - 1; i++) {
+      const p = samples[i], q = samples[i + 1];
+      logFenceSegments.push([
+        (p.x + q.x) * 0.5,
+        (p.z + q.z) * 0.5,
+        Math.atan2(q.x - p.x, q.z - p.z) + Math.PI * 0.5,
+        Math.hypot(q.x - p.x, q.z - p.z) / 2.5,
+      ]);
     }
   };
 
@@ -1109,13 +850,14 @@ export function createBeaurivageScenery(parentGroup, {
     }
   }
   const reedMat = new THREE.MeshStandardMaterial({
-    map: makeReedTexture(),
+    map: getReedTexture(),
     color: '#8e815c',
     alphaTest: 0.34,
     side: THREE.DoubleSide,
     roughness: 0.94,
   });
   const reedInst = new THREE.InstancedMesh(buildReedClumpGeo(), reedMat, Math.max(1, reedData.length));
+  import('./foliageTreeUpgrade.js').then(m => m.upgradeReedSets({ geo: reedInst.geometry, reedMats: [reedMat] })).catch(() => {});
   reedInst.count = reedData.length;
   reedInst.userData.reedbed = true;   // remplacé par le modèle « roseaux » quand les Décors 3D sont chargés (src/lakeDecor.js)
   root.add(reedInst);
@@ -1150,51 +892,85 @@ export function createBeaurivageScenery(parentGroup, {
     beaurivageBoats.push({ x: bx, z: bz, yaw, lenScale: 0.86, widScale: 0.88, phase: bx * 0.1, hasMast: sail });
   }
   const boatFleet = createDetailedBoatFleet(root, beaurivageBoats);
+  const boatHullShadowMeshes = [];
+  boatFleet.group.children.forEach((m, idx) => {
+    if (!m.isMesh) return;
+    const slot = idx % 6;
+    if (slot === 0 || slot === 1) boatHullShadowMeshes.push(m);
+    else m.castShadow = false;
+  });
+  let bvBoatShadowOn = true;
 
-  // Channel & swimming zone buoys floating in the bay (green + red + yellow from vue_plage_beaurivage (2).jpg!)
-  const makeBuoy = (bx, bz, col, phase) => {
+  // Bouées de chenal & baignade + bornes bois & lisses bois chargées depuis les GLB de la Bibliothèque
+  const bvDecorMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.76,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  const makeBuoy = (bx, bz, col, phase, decorKey) => {
     const buoy = new THREE.Group();
-    const bBase = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.48, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));
+    const bMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.43 });
+    const bBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.40, 0.46, 10), bMat);
     bBase.position.y = 0.22;
-    const bTop = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.58, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.40 }));
-    bTop.position.y = 0.72;
-    buoy.add(bBase, bTop);
+    buoy.add(bBase);
+    buoy.userData.decorKey = decorKey;
     buoy.position.set(bx, 0, bz);
     root.add(buoy);
     floatingCrafts.push({ mesh: buoy, x: bx, z: bz, phase });
   };
-  makeBuoy(4998, -786, '#15803d', 2.4); // green channel buoy
-  makeBuoy(4968, -818, '#dc2626', 1.1); // red channel buoy
-  makeBuoy(4982, -804, '#eab308', 3.7); // yellow swimming zone buoy
+  makeBuoy(4998, -786, '#15803d', 2.4, 'bouee_laterale_cone_vert');
+  makeBuoy(4968, -818, '#dc2626', 1.1, 'bouee_laterale_cylindre_rouge');
+  makeBuoy(4982, -804, '#eab308', 3.7, 'bouee_baignade');
+
+  loadDecorModels().then(geos => {
+    if (!root.parent) return;
+    for (const [bx, bz] of [...approachBollardCoords, ...bollardCoords]) {
+      if (!geos.borne_bois) break;
+      const m = new THREE.Mesh(geos.borne_bois, bvDecorMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      anchorAt(m, bx, bz, 0);
+    }
+    for (const [fx, fz, fy, sx] of logFenceSegments) {
+      if (!geos.lisse_bois_module) break;
+      const m = new THREE.Mesh(geos.lisse_bois_module, bvDecorMat);
+      m.scale.set(sx, 1, 1);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const wrap = new THREE.Group();
+      wrap.add(m);
+      wrap.rotation.y = fy;
+      anchorAt(wrap, fx, fz, 0);
+    }
+    if (geos.passerelle_acces && bParking) {
+      bParking.clear();
+      const m = new THREE.Mesh(geos.passerelle_acces, bvDecorMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      bParking.add(m);
+    }
+    for (const c of floatingCrafts) {
+      const g = geos[c.mesh.userData?.decorKey];
+      if (g) {
+        c.mesh.clear();
+        const m = new THREE.Mesh(g, bvDecorMat);
+        m.castShadow = true;
+        c.mesh.add(m);
+      }
+    }
+    updateLayout(curDryBv);
+  }).catch(() => {});
 
   // =========================================================================
   // 5. DYNAMIC HEIGHT SYNC + GENTLE WATER BOBBING
   // =========================================================================
   const dummy = new THREE.Object3D();
-  const syncTreePair = (pair, crownRadScale, trunkRadScale) => {
-    for (let i = 0; i < pair.list.length; i++) {
-      const p = pair.list[i];
-      const baseY = evalTerrainY(p.sd, p.rawD, p.relM) - 0.35;
-      dummy.position.set(p.x, baseY, p.z);
-      dummy.rotation.set(p.tiltX, p.yaw, p.tiltZ);
-      const sxz = Math.max(1.2, p.r * crownRadScale);
-      dummy.scale.set(sxz, p.h, sxz);
-      dummy.updateMatrix();
-      pair.tInst.setMatrixAt(i, dummy.matrix);
-      pair.cInst.setMatrixAt(i, dummy.matrix);
-    }
-    pair.tInst.instanceMatrix.needsUpdate = true;
-    pair.cInst.instanceMatrix.needsUpdate = true;
-    pair.tInst.computeBoundingSphere();
-    pair.cInst.computeBoundingSphere();
-  };
 
   let curDryBv = false;
   const updateLayout = (isDry = false) => {
-    syncTreePair(pineGroupA, 1.28, 1.0);
-    syncTreePair(pineGroupB, 1.20, 0.95);
-    syncTreePair(oakGroup, 1.26, 1.12);
-    syncTreePair(shrubGroup, 1.05, 0.85);
+    treeLod.sync(p => evalTerrainY(p.sd, p.rawD, p.relM));
 
     const wy = getWaterY();
     jettyGroup.position.y = wy;
@@ -1256,7 +1032,7 @@ export function createBeaurivageScenery(parentGroup, {
     }
     merger.run();   // objets fixes fusionnés par matériau (les embarcations qui tanguent restent à part)
     root.traverse(o => {
-      if (o.isMesh && o !== reedInst && o !== gourgueRiverMesh) {
+      if (o.isMesh && !o.isInstancedMesh && o !== gourgueRiverMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
       }
@@ -1266,6 +1042,14 @@ export function createBeaurivageScenery(parentGroup, {
   const update = (elapsed, camPos = null) => {
     const wy = getWaterY();
     gourgueRiverU.uTime.value = elapsed;
+    if (camPos) {
+      const d = Math.hypot(camPos.x - 4980, camPos.z + 760);
+      const wantSh = camPos.y <= 240 && (bvBoatShadowOn ? d <= 260 : d <= 220);
+      if (wantSh !== bvBoatShadowOn) {
+        bvBoatShadowOn = wantSh;
+        for (const m of boatHullShadowMeshes) m.castShadow = wantSh;
+      }
+    }
     boatFleet.update(elapsed, wy, curDryBv, camPos);
     for (const c of floatingCrafts) {
       if (!c.mesh.visible) continue;
@@ -1281,6 +1065,7 @@ export function createBeaurivageScenery(parentGroup, {
   const merger = createStaticMerger(root, { exclude: floatingCrafts.map(c => c.mesh) });
   const dispose = () => {
     merger.dispose();
+    treeLod.dispose();
     boatFleet.dispose?.();
     const seenGeo = new Set(), seenMat = new Set(), seenTex = new Set();
     root.traverse(o => {
@@ -1290,10 +1075,13 @@ export function createBeaurivageScenery(parentGroup, {
       }
       const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
       for (const m of mats) {
-        if (!m || seenMat.has(m)) continue;
+        if (!m || m.userData?.shared || seenMat.has(m)) continue;
         seenMat.add(m);
         for (const k of ['map', 'roughnessMap', 'bumpMap', 'normalMap', 'alphaMap']) {
-          if (m[k] && !seenTex.has(m[k])) { seenTex.add(m[k]); m[k].dispose(); }
+          if (m[k] && !m[k].userData?.shared && !seenTex.has(m[k])) {
+            seenTex.add(m[k]);
+            m[k].dispose();
+          }
         }
         m.dispose();
       }

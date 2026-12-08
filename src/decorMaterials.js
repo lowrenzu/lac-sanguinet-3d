@@ -88,6 +88,10 @@ export const decorCategory = name => {
 
 // Renvoie { forModel(name), setTime(sec), dispose() } ; `base` est le matériau commun d'origine (repli).
 export function createDecorMaterials(base) {
+  const tslMod = globalThis.__LAKE_TSL__;
+  if (tslMod?.createDecorNodeMaterials) {
+    return tslMod.createDecorNodeMaterials(base);
+  }
   const cache = new Map();
   const ownedTextures = [];
   const uTimeShared = { value: 0 };
@@ -152,7 +156,7 @@ float _decorDetailLum = 0.5;
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(roughnessFactor + (0.5 - _decorDetailLum) * uRoughVar, 0.14, 0.98);`);
       };
-      m.customProgramCacheKey = () => `decor-triplanar-${swayAmp > 0 ? 'sway' : 'static'}`;
+      m.customProgramCacheKey = () => 'decor-triplanar';
     } else if (spec.wetBase || spec.emissivePulse) {
       const uniforms = { uTime: uTimeShared, uWetBase: { value: spec.wetBase ? 1 : 0 }, uBeacon: { value: spec.emissivePulse ? 1 : 0 } };
       m.onBeforeCompile = shader => {
@@ -173,7 +177,7 @@ if (uBeacon > 0.5 && vObjP.y > 1.8) {
   totalEmissiveRadiance += diffuseColor.rgb * (1.25 * pulse);
 }`);
       };
-      m.customProgramCacheKey = () => (spec.emissivePulse ? 'decor-beacon' : 'decor-plastic');
+      m.customProgramCacheKey = () => 'decor-plastic';
     }
     return m;
   };

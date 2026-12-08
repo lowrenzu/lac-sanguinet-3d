@@ -6,12 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-const DIR = 'public/data';
+const DIR = 'public_v2/data';
 const GZ_JSON = new Set([
   'buildings.json', 'sanguinet_forest_trees.json', 'roads_cycleways.json',
   'marine.json', 'sanguinet_ports_trees.json', 'beaurivage_trees.json',
-  'caton_trees.json', 'sanguinet_parks.json', 'admin_borders.json',
-  'lake.json', 'zone.json',
+  'caton_trees.json', 'sanguinet_parks.json', 'sanguinet_plots.json',
+  'admin_borders.json', 'lake.json', 'zone.json',
 ]);
 
 // Pré-encodage sans perte pour grilles 16 bits (*_u16.bin / *_i16.bin) : réduit les .bin.gz de 19,3 Mo à 4,9 Mo.

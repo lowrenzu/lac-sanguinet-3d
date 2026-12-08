@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createDetailedBoatFleet } from './boatModels.js';
 import { applyDeckPlanks } from './deckTexture.js';
 import { createStaticMerger } from './staticMerge.js';
-import { getEzTreePrototypes } from './ezTreePrototypes.js';
+import { getEzTreePrototypes, createTreeLodCluster } from './ezTreePrototypes.js';
+import { getReedTexture } from './ezTreeTextures.js';
 import { applyPoliigonPbr } from './pbrTextures.js';
+import { APP_SCOPE } from './appScope.js';
+import { loadDecorModels } from './decorAssets.js';
 
 /**
  * High-realism Three.js 3D reconstruction of Sanguinet's remaining beaches & marinas
@@ -24,94 +28,6 @@ import { applyPoliigonPbr } from './pbrTextures.js';
  *    - 1 290 REAL IGN LiDAR HD trees
  */
 
-function makeBarkTexture(isOak = false) {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = isOak ? '#4a433a' : '#5a3d2e';
-  ctx.fillRect(0, 0, 256, 512);
-  let s = isOak ? 5119 : 3571;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 380; i++) {
-    const x = rnd() * 256, y = rnd() * 512;
-    const w = 3 + rnd() * 14, h = 24 + rnd() * 88;
-    const tone = rnd();
-    ctx.fillStyle = isOak
-      ? (tone < 0.38 ? '#2f2b25' : tone < 0.75 ? '#5b5348' : '#6e685c')
-      : (tone < 0.35 ? '#352219' : tone < 0.72 ? '#6e4936' : '#855c44');
-    ctx.globalAlpha = 0.45 + rnd() * 0.45;
-    ctx.fillRect(x, y, w, h);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 2);
-  return tex;
-}
-
-function makePineFoliageTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 6197;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  ctx.strokeStyle = '#5c402c';
-  ctx.lineCap = 'round';
-  for (let b = 0; b < 9; b++) {
-    const a = (b / 9) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
-    const len = 110 + rnd() * 85;
-    ctx.lineWidth = 4 + rnd() * 3;
-    ctx.beginPath();
-    ctx.moveTo(256, 256);
-    ctx.lineTo(256 + Math.cos(a) * len, 256 + Math.sin(a) * len);
-    ctx.stroke();
-  }
-  for (let c = 0; c < 44; c++) {
-    const ang = rnd() * Math.PI * 2;
-    const dist = Math.sqrt(rnd()) * 185;
-    const cx = 256 + Math.cos(ang) * dist;
-    const cy = 256 + Math.sin(ang) * dist;
-    for (let n = 0; n < 42; n++) {
-      const na = rnd() * Math.PI * 2;
-      const nlen = 22 + rnd() * 34;
-      const shade = rnd();
-      ctx.strokeStyle = shade < 0.35 ? '#1b3a22' : shade < 0.72 ? '#29512d' : '#3e6b36';
-      ctx.lineWidth = 1.6 + rnd() * 1.4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(na) * nlen, cy + Math.sin(na) * nlen);
-      ctx.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeOakFoliageTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 3911;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 160; i++) {
-    const ang = rnd() * Math.PI * 2;
-    const dist = Math.sqrt(rnd()) * 185;
-    const cx = 256 + Math.cos(ang) * dist;
-    const cy = 256 + Math.sin(ang) * dist;
-    const shade = rnd();
-    ctx.fillStyle = shade < 0.32 ? '#264621' : shade < 0.68 ? '#3d682d' : '#588237';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, 14 + rnd() * 18, 10 + rnd() * 14, rnd() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 function makeSandTexture() {
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 256;
@@ -128,132 +44,11 @@ function makeSandTexture() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   tex.repeat.set(4, 14);
   return tex;
-}
-
-function makeReedTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
-  let s = 7717;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 80; i++) {
-    const x0 = 18 + rnd() * 220;
-    const lean = (rnd() - 0.5) * 54;
-    const topY = 22 + rnd() * 72;
-    const tone = rnd();
-    ctx.strokeStyle = tone < 0.35 ? '#c4b178' : tone < 0.72 ? '#a8a665' : '#859153';
-    ctx.lineWidth = 2.4 + rnd() * 1.8;
-    ctx.beginPath();
-    ctx.moveTo(x0, 256);
-    ctx.quadraticCurveTo(x0 + lean * 0.45, (256 + topY) * 0.5, x0 + lean, topY);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function mergeGeos(list) {
-  let totalV = 0;
-  const nonIdx = list.map(g => (g.index ? g.toNonIndexed() : g));
-  for (const g of nonIdx) totalV += g.attributes.position.count;
-  const pos = new Float32Array(totalV * 3);
-  const nrm = new Float32Array(totalV * 3);
-  const uv = new Float32Array(totalV * 2);
-  let off = 0;
-  for (const g of nonIdx) {
-    pos.set(g.attributes.position.array, off * 3);
-    nrm.set(g.attributes.normal.array, off * 3);
-    if (g.attributes.uv) uv.set(g.attributes.uv.array, off * 2);
-    off += g.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return out;
-}
-
-function buildPineTrunkGeo(variant = 0) {
-  const parts = [];
-  const main = new THREE.CylinderGeometry(0.11, 0.24, 0.78, 6);
-  main.translate(0, 0.39, 0);
-  parts.push(main);
-  const nB = variant === 0 ? 4 : 5;
-  for (let i = 0; i < nB; i++) {
-    const a = (i / nB) * Math.PI * 2 + variant * 0.5;
-    const br = new THREE.CylinderGeometry(0.04, 0.08, 0.34, 5);
-    br.translate(0, 0.17, 0);
-    br.rotateZ(0.75);
-    br.rotateY(a);
-    br.translate(0, variant === 0 ? 0.66 : (i % 2 === 0 ? 0.58 : 0.74), 0);
-    parts.push(br);
-  }
-  return mergeGeos(parts);
-}
-
-function buildPineCrownGeo(variant = 0) {
-  const cards = [];
-  const layers = variant === 0
-    ? [[0.72, 1.0, 0], [0.80, 0.92, 0.5], [0.88, 0.74, 1.1], [0.95, 0.48, 1.7]]
-    : [[0.56, 0.72, 0.2], [0.68, 0.92, 0.9], [0.80, 0.84, 1.5], [0.91, 0.55, 2.2]];
-  for (const [y, s, rot] of layers) {
-    const p = new THREE.PlaneGeometry(s * 1.9, s * 1.9);
-    p.rotateX(-Math.PI / 2 + 0.14);
-    p.rotateY(rot);
-    p.translate(0, y, 0);
-    cards.push(p);
-  }
-  for (let k = 0; k < 3; k++) {
-    const v = new THREE.PlaneGeometry(1.5, 0.36);
-    v.rotateY((k / 3) * Math.PI);
-    v.translate(0, 0.82, 0);
-    cards.push(v);
-  }
-  return mergeGeos(cards);
-}
-
-function buildOakTrunkGeo() {
-  const parts = [];
-  const base = new THREE.CylinderGeometry(0.18, 0.28, 0.44, 6);
-  base.translate(0, 0.22, 0);
-  parts.push(base);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + 0.35;
-    const limb = new THREE.CylinderGeometry(0.06, 0.13, 0.42, 5);
-    limb.translate(0, 0.21, 0);
-    limb.rotateZ(0.55);
-    limb.rotateY(a);
-    limb.translate(0, 0.36, 0);
-    parts.push(limb);
-  }
-  return mergeGeos(parts);
-}
-
-function buildOakCrownGeo() {
-  const cards = [];
-  const specs = [
-    [0.52, 0.92, 0, 0, 0], [0.68, 1.05, 0.25, 0.18, 0.6],
-    [0.64, 0.96, -0.24, -0.15, 1.2], [0.80, 0.85, 0.12, -0.22, 1.9],
-    [0.88, 0.65, -0.10, 0.14, 2.5],
-  ];
-  for (const [y, s, ox, oz, rot] of specs) {
-    const p = new THREE.PlaneGeometry(s * 1.7, s * 1.7);
-    p.rotateX(-Math.PI / 2 + 0.22);
-    p.rotateY(rot);
-    p.translate(ox, y, oz);
-    cards.push(p);
-  }
-  for (let k = 0; k < 3; k++) {
-    const v = new THREE.PlaneGeometry(1.55, 0.56);
-    v.rotateY((k / 3) * Math.PI + 0.2);
-    v.translate(0, 0.66, 0);
-    cards.push(v);
-  }
-  return mergeGeos(cards);
 }
 
 function buildReedClumpGeo() {
@@ -269,36 +64,9 @@ function buildReedClumpGeo() {
   cap.rotateX(-Math.PI / 2 + 0.12);
   cap.translate(0, 0.58, 0);
   cards.push(cap);
-  return mergeGeos(cards);
-}
-
-// Reusable tapered boat hull geometry (unit size ~1.9 x 5.2 m, scaled per boat via InstancedMesh!)
-function buildBoatHullGeo() {
-  const hShape = new THREE.Shape();
-  const hw = 0.95, hl = 2.6;
-  hShape.moveTo(-hw * 0.84, -hl);
-  hShape.lineTo(hw * 0.84, -hl);
-  hShape.quadraticCurveTo(hw * 1.05, 0, hw * 0.88, hl * 0.42);
-  hShape.quadraticCurveTo(hw * 0.42, hl * 0.88, 0, hl);
-  hShape.quadraticCurveTo(-hw * 0.42, hl * 0.88, -hw * 0.88, hl * 0.42);
-  hShape.quadraticCurveTo(-hw * 1.05, 0, -hw * 0.84, -hl);
-  const hull = new THREE.ExtrudeGeometry(hShape, { depth: 0.46, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 1 });
-  hull.rotateX(Math.PI / 2);
-  hull.translate(0, 0.42, 0);
-  return hull;
-}
-
-function buildBoatTopGeo() {
-  const parts = [];
-  const consoleBox = new THREE.BoxGeometry(0.92, 0.34, 0.95);
-  consoleBox.translate(0, 0.60, 0.35);
-  const glass = new THREE.BoxGeometry(1.02, 0.26, 0.08);
-  glass.rotateX(-0.42);
-  glass.translate(0, 0.82, 0.72);
-  const motor = new THREE.BoxGeometry(0.32, 0.44, 0.36);
-  motor.translate(0, 0.48, -2.68);
-  parts.push(consoleBox, glass, motor);
-  return mergeGeos(parts);
+  const out = mergeGeometries(cards, false);
+  for (const g of cards) g.dispose();
+  return out;
 }
 
 export function createSanguinetPortsScenery(parentGroup, {
@@ -345,27 +113,29 @@ export function createSanguinetPortsScenery(parentGroup, {
   }
 
   const ez = getEzTreePrototypes();
-
-  const makeTreeInstPair = (list, tGeo, cGeo, tMat, cMat, warmBias = 0) => {
-    const tInst = new THREE.InstancedMesh(tGeo, tMat, Math.max(1, list.length));
-    const cInst = new THREE.InstancedMesh(cGeo, cMat, Math.max(1, list.length));
-    const tmpCol = new THREE.Color();
-    for (let i = 0; i < list.length; i++) {
-      const t = list[i].tone;
-      tmpCol.setRGB(0.84 + t * 0.24 + warmBias * 0.06, 0.86 + t * 0.20, 0.78 + t * 0.16 - warmBias * 0.05);
-      cInst.setColorAt(i, tmpCol);
-    }
-    if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
-    tInst.count = list.length;
-    cInst.count = list.length;
-    root.add(tInst, cInst);
-    return { list, tInst, cInst };
-  };
-
-  const pineGroupA = makeTreeInstPair(pinesA, ez.pineA.trunkGeo, ez.pineA.crownGeo, ez.pineA.trunkMat, ez.pineA.crownMat, 0);
-  const pineGroupB = makeTreeInstPair(pinesB, ez.pineB.trunkGeo, ez.pineB.crownGeo, ez.pineB.trunkMat, ez.pineB.crownMat, 0);
-  const oakGroup = makeTreeInstPair(oaks, ez.oak.trunkGeo, ez.oak.crownGeo, ez.oak.trunkMat, ez.oak.crownMat, 1);
-  const shrubGroup = makeTreeInstPair(shrubs, ez.shrub.trunkGeo, ez.shrub.crownGeo, ez.shrub.trunkMat, ez.shrub.crownMat, 1);
+  const splitPort = list => ({
+    pav: list.filter(p => p.x > 3500),
+    estey: list.filter(p => p.x <= 3500),
+  });
+  const sPA = splitPort(pinesA), sPB = splitPort(pinesB), sOK = splitPort(oaks), sSH = splitPort(shrubs);
+  const makePortTreeLod = (name, pA, pB, oK, sH) => (pA.length + pB.length + oK.length + sH.length > 0)
+    ? createTreeLodCluster(root, {
+      name,
+      cellSize: 220,
+      shadowDist: 135,
+      lod1Dist: 260,
+      lod2Dist: 900,
+      cullDist: 1600,
+      species: [
+        { proto: ez.pineA, list: pA, radScale: 1.12, warmBias: 0 },
+        { proto: ez.pineB, list: pB, radScale: 1.02, warmBias: 0 },
+        { proto: ez.oak, list: oK, radScale: 1.18, warmBias: 1 },
+        { proto: ez.shrub, list: sH, radScale: 0.95, warmBias: 1 },
+      ],
+    })
+    : null;
+  const pavTreeLod = makePortTreeLod('PavillonTreesLOD', sPA.pav, sPB.pav, sOK.pav, sSH.pav);
+  const esteyTreeLod = makePortTreeLod('EsteyTreesLOD', sPA.estey, sPB.estey, sOK.estey, sSH.estey);
 
   // Shared materials
   const beachSandMat = new THREE.MeshStandardMaterial({ map: makeSandTexture(), roughness: 0.94 });
@@ -453,25 +223,18 @@ export function createSanguinetPortsScenery(parentGroup, {
     return curve;
   };
 
-  // Helper: wooden log barriers & concrete curbs
-  const addLogFence = (pts, railH = 0.62, spacing = 3.0) => {
+  // Lisses bois, parasols, feux de port, bornes ponton, échelles, bouées de sauvetage & corps-morts hydratés via les GLB de la Bibliothèque
+  const pendingDecorSwaps = [];
+  const addLogFence = (pts, _railH = 0.62, spacing = 2.5) => {
     const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], 0, p[1])));
     const samples = curve.getPoints(Math.max(2, Math.round(curve.getLength() / spacing)));
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.09, railH + 0.22, 6);
-    postGeo.translate(0, (railH + 0.22) * 0.5, 0);
-    for (let i = 0; i < samples.length; i++) {
-      const p = samples[i];
-      anchorAt(new THREE.Mesh(postGeo, darkWoodMat), p.x, p.z, 0);
-      if (i < samples.length - 1) {
-        const q = samples[i + 1];
-        const segLen = Math.hypot(q.x - p.x, q.z - p.z);
-        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, segLen + 0.08, 6), railWoodMat);
-        rail.rotation.x = Math.PI / 2;
-        const wrap = new THREE.Group();
-        wrap.add(rail);
-        wrap.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
-        anchorAt(wrap, (p.x + q.x) * 0.5, (p.z + q.z) * 0.5, railH);
-      }
+    for (let i = 0; i < samples.length - 1; i++) {
+      const p = samples[i], q = samples[i + 1];
+      const wrap = new THREE.Group();
+      wrap.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + Math.PI * 0.5;
+      wrap.scale.x = Math.hypot(q.x - p.x, q.z - p.z) / 2.5;
+      anchorAt(wrap, (p.x + q.x) * 0.5, (p.z + q.z) * 0.5, 0);
+      pendingDecorSwaps.push({ host: wrap, key: 'lisse_bois_module' });
     }
   };
 
@@ -490,25 +253,13 @@ export function createSanguinetPortsScenery(parentGroup, {
     }
   };
 
+  const PARASOL_KEYS = ['parasol_ouvert_rouge', 'parasol_ouvert_bleu', 'parasol_ouvert_ocre'];
   const addParasols = spots => {
-    const cols = ['#e11d48', '#0284c7', '#f59e0b', '#0d9488', '#ea580c'];
+    if (!APP_SCOPE.superfluousProps) return;
     spots.forEach(([px, pz], idx) => {
       const pg = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.1, 6), whiteMetalMat);
-      pole.position.y = 1.05;
-      const canopy = new THREE.Mesh(
-        new THREE.ConeGeometry(1.25, 0.42, 8),
-        new THREE.MeshStandardMaterial({ color: cols[idx % cols.length], roughness: 0.72, side: THREE.DoubleSide })
-      );
-      canopy.position.y = 2.02;
-      const towel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.85, 0.03, 1.75),
-        new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? '#bae6fd' : '#fde68a', roughness: 0.9 })
-      );
-      towel.position.set(0.65, 0.04, 0.25);
-      towel.rotation.y = 0.4 + idx * 0.6;
-      pg.add(pole, canopy, towel);
       anchorAt(pg, px, pz, 0.34);
+      pendingDecorSwaps.push({ host: pg, key: PARASOL_KEYS[idx % PARASOL_KEYS.length] });
     });
   };
 
@@ -551,72 +302,46 @@ export function createSanguinetPortsScenery(parentGroup, {
   const blueTapMat = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.38 });
 
   // Reusable port furniture builders (service pedestals, harbor beacons, safety ladders, lifebuoy stands & algae-collared piles)
+  const pileShaftGeos = new Map();
+  const pileAlgaeGeo = new THREE.CylinderGeometry(0.122, 0.126, 0.38, 8);
+  const pileCollarGeo = new THREE.CylinderGeometry(0.122, 0.122, 0.08, 8);
+  const pileCapGeo = new THREE.ConeGeometry(0.125, 0.11, 8);
   const makeMooringPile = (h = 3.05) => {
+    let shaftGeo = pileShaftGeos.get(h);
+    if (!shaftGeo) {
+      shaftGeo = new THREE.CylinderGeometry(0.11, 0.125, h, 8);
+      pileShaftGeos.set(h, shaftGeo);
+    }
     const g = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, h, 8), darkWoodMat);
+    const shaft = new THREE.Mesh(shaftGeo, darkWoodMat);
     shaft.position.y = h * 0.5 - 1.25;
-    const algae = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.126, 0.38, 8), algaeCollarMat);
+    const algae = new THREE.Mesh(pileAlgaeGeo, algaeCollarMat);
     algae.position.y = 0.02;
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.122, 0.122, 0.08, 8), inoxMat);
+    const collar = new THREE.Mesh(pileCollarGeo, inoxMat);
     collar.position.y = h - 1.36;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.11, 8), inoxMat);
+    const cap = new THREE.Mesh(pileCapGeo, inoxMat);
     cap.position.y = h - 1.20;
     g.add(shaft, algae, collar, cap);
     return g;
   };
   const makeHarborBeacon = isGreen => {
     const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.36, 8), curbMat);
-    base.position.y = 0.18;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.75, 8), whiteMetalMat);
-    mast.position.y = 1.72;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.118, 0.55, 8), isGreen ? greenBeaconMat : redBeaconMat);
-    band.position.y = 2.65;
-    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.08, 8), ironCleatMat);
-    gallery.position.y = 3.12;
-    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.28, 8), isGreen ? greenBeaconMat : redBeaconMat);
-    lantern.position.y = 3.30;
-    const dome = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 8), ironCleatMat);
-    dome.position.y = 3.50;
-    g.add(base, mast, band, gallery, lantern, dome);
+    pendingDecorSwaps.push({ host: g, key: isGreen ? 'feu_de_port_vert' : 'feu_de_port_rouge' });
     return g;
   };
   const makeServicePedestal = () => {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.96, 0.22), whiteMetalMat);
-    body.position.y = 0.48;
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.10, 0.25), blueTapMat);
-    cap.position.y = 1.01;
-    const socket = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.24), blueTapMat);
-    socket.position.y = 0.68;
-    g.add(body, cap, socket);
+    pendingDecorSwaps.push({ host: g, key: 'borne_services_ponton' });
     return g;
   };
   const makeSafetyLadder = () => {
     const g = new THREE.Group();
-    for (const sz of [-0.19, 0.19]) {
-      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.25, 6), inoxMat);
-      rail.position.set(0, -0.22, sz);
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.016, 5, 10, Math.PI), inoxMat);
-      arch.rotation.y = Math.PI / 2;
-      arch.position.set(-0.14, 0.40, sz);
-      g.add(rail, arch);
-    }
-    for (let ry = -0.72; ry <= 0.20; ry += 0.28) {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.38, 6), inoxMat);
-      rung.rotation.x = Math.PI / 2;
-      rung.position.set(0, ry, 0);
-      g.add(rung);
-    }
+    pendingDecorSwaps.push({ host: g, key: 'echelle_ponton' });
     return g;
   };
   const makeLifebuoyPost = () => {
     const g = new THREE.Group();
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.55, 6), whiteMetalMat);
-    post.position.y = 0.78;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.065, 7, 14), orangeSafetyMat);
-    ring.position.set(0, 1.28, 0.06);
-    g.add(post, ring);
+    pendingDecorSwaps.push({ host: g, key: 'bouee_sauvetage_support' });
     return g;
   };
 
@@ -740,6 +465,19 @@ export function createSanguinetPortsScenery(parentGroup, {
   esteyGreenBeacon.position.set(2879, spineDeckY + 0.08, -138.2);
   esteyMarinaGroup.add(esteyRedBeacon, esteyGreenBeacon);
 
+  const spineTubGeo = new THREE.BoxGeometry(spineW - 0.18, 0.42, 3.1);
+  const headW = 4.6, headD = 2.4;
+  const headDeckGeo = new THREE.BoxGeometry(headW, 0.13, headD);
+  const headTubGeo = new THREE.BoxGeometry(headW - 0.24, 0.42, headD - 0.24);
+  const headWaleGeo = new THREE.BoxGeometry(headW + 0.08, 0.20, 0.10);
+  const gangPostGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.96, 6);
+  const abutGeo = new THREE.BoxGeometry(3.0, 0.92, 2.5);
+  const catwayLen = 4.6;
+  const fCwGeo = new THREE.BoxGeometry(catwayLen, 0.10, 0.72);
+  const fCwTubGeo = new THREE.BoxGeometry(catwayLen - 0.35, 0.36, 0.58);
+  const fCwTipGeo = new THREE.BoxGeometry(0.10, 0.16, 0.76);
+  const fCleatGeo = new THREE.BoxGeometry(0.22, 0.065, 0.07);
+
   for (let pi = 0; pi < esteyPontoons.length; pi++) {
     const p = esteyPontoons[pi];
     const len = Math.abs(p.z1 - p.z0);
@@ -749,24 +487,24 @@ export function createSanguinetPortsScenery(parentGroup, {
     const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(spineW, 0.12, len), pontoonMat);
     mainDeck.position.set(p.x, spineDeckY, midZ);
     esteyMarinaGroup.add(mainDeck);
+    const sWaleGeo = new THREE.BoxGeometry(0.09, 0.20, len + 0.06);
     for (const sx of [-1, 1]) {
-      const wale = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.20, len + 0.06), darkWoodMat);
+      const wale = new THREE.Mesh(sWaleGeo, darkWoodMat);
       wale.position.set(p.x + sx * (spineW * 0.5 + 0.02), spineDeckY - 0.02, midZ);
       esteyMarinaGroup.add(wale);
     }
     for (let fz = p.z0 - 2.2; fz >= p.z1 + 1.8; fz -= 4.6) {
-      const tub = new THREE.Mesh(new THREE.BoxGeometry(spineW - 0.18, 0.42, 3.1), floatTubMat);
+      const tub = new THREE.Mesh(spineTubGeo, floatTubMat);
       tub.position.set(p.x, 0.08, fz);
       esteyMarinaGroup.add(tub);
     }
 
     // Transverse T-head (`ponton_epine_tete`) at the north end `p.z1` with twin mooring piles, safety ladder & lifebuoy
-    const headW = 4.6, headD = 2.4;
-    const headDeck = new THREE.Mesh(new THREE.BoxGeometry(headW, 0.13, headD), pontoonMat);
+    const headDeck = new THREE.Mesh(headDeckGeo, pontoonMat);
     headDeck.position.set(p.x, spineDeckY + 0.01, p.z1 - headD * 0.45);
-    const headTub = new THREE.Mesh(new THREE.BoxGeometry(headW - 0.24, 0.42, headD - 0.24), floatTubMat);
+    const headTub = new THREE.Mesh(headTubGeo, floatTubMat);
     headTub.position.set(p.x, 0.08, p.z1 - headD * 0.45);
-    const headWale = new THREE.Mesh(new THREE.BoxGeometry(headW + 0.08, 0.20, 0.10), darkWoodMat);
+    const headWale = new THREE.Mesh(headWaleGeo, darkWoodMat);
     headWale.position.set(p.x, spineDeckY - 0.01, p.z1 - headD * 0.95);
     esteyMarinaGroup.add(headDeck, headTub, headWale);
     for (const hx of [-1.85, 1.85]) {
@@ -793,20 +531,23 @@ export function createSanguinetPortsScenery(parentGroup, {
     gangGroup.rotation.x = gangPitch;
     const gangDeck = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.09, gangLen), pierWoodMat);
     gangGroup.add(gangDeck);
+    const gStrGeo = new THREE.BoxGeometry(0.07, 0.16, gangLen);
+    const gTopRailGeo = new THREE.CylinderGeometry(0.022, 0.022, gangLen, 6);
+    const gMidRailGeo = new THREE.CylinderGeometry(0.015, 0.015, gangLen, 6);
     for (const sx of [-0.66, 0.66]) {
-      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, gangLen), inoxMat);
+      const stringer = new THREE.Mesh(gStrGeo, inoxMat);
       stringer.position.set(sx, 0.02, 0);
-      const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, gangLen, 6), inoxMat);
+      const topRail = new THREE.Mesh(gTopRailGeo, inoxMat);
       topRail.rotation.x = Math.PI / 2;
       topRail.position.set(sx, 0.96, 0);
-      const midRail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, gangLen, 6), inoxMat);
+      const midRail = new THREE.Mesh(gMidRailGeo, inoxMat);
       midRail.rotation.x = Math.PI / 2;
       midRail.position.set(sx, 0.52, 0);
       gangGroup.add(stringer, topRail, midRail);
       const nPosts = Math.max(3, Math.round(gangLen / 1.45));
       for (let k = 0; k <= nPosts; k++) {
         const gz = -gangLen * 0.48 + (k / nPosts) * gangLen * 0.96;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.96, 6), inoxMat);
+        const post = new THREE.Mesh(gangPostGeo, inoxMat);
         post.position.set(sx, 0.48, gz);
         gangGroup.add(post);
       }
@@ -814,7 +555,7 @@ export function createSanguinetPortsScenery(parentGroup, {
     esteyMarinaGroup.add(gangGroup);
 
     // Concrete shore abutment + coping slab
-    const abut = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.92, 2.5), curbMat);
+    const abut = new THREE.Mesh(abutGeo, curbMat);
     abut.position.set(p.x, 0.38, p.gangZ + 0.85);
     esteyMarinaGroup.add(abut);
 
@@ -834,21 +575,20 @@ export function createSanguinetPortsScenery(parentGroup, {
 
     // E-W floating finger catways (`doigts`), outer dark mooring piles (`piquets de guidage`) & moored fleet
     let slipIdx = 0;
-    const catwayLen = 4.6;
     for (let z = p.z0 - 5.0; z >= p.z1 + 4.5; z -= 8.4) {
       for (const side of [-1, 1]) {
         const cx = p.x + side * (spineW * 0.5 + catwayLen * 0.5);
-        const cw = new THREE.Mesh(new THREE.BoxGeometry(catwayLen, 0.10, 0.72), pontoonMat);
+        const cw = new THREE.Mesh(fCwGeo, pontoonMat);
         cw.position.set(cx, spineDeckY - 0.03, z);
-        const cwTub = new THREE.Mesh(new THREE.BoxGeometry(catwayLen - 0.35, 0.36, 0.58), floatTubMat);
+        const cwTub = new THREE.Mesh(fCwTubGeo, floatTubMat);
         cwTub.position.set(cx, 0.06, z);
-        const cwTip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, 0.76), darkWoodMat);
+        const cwTip = new THREE.Mesh(fCwTipGeo, darkWoodMat);
         cwTip.position.set(p.x + side * (spineW * 0.5 + catwayLen + 0.03), spineDeckY - 0.04, z);
         esteyMarinaGroup.add(cw, cwTub, cwTip);
 
         // Twin cast-iron mooring cleats on each finger catway + spine edge
         for (const clOff of [0.8, catwayLen - 0.45]) {
-          const cl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.065, 0.07), ironCleatMat);
+          const cl = new THREE.Mesh(fCleatGeo, ironCleatMat);
           cl.position.set(p.x + side * (spineW * 0.5 + clOff), spineDeckY + 0.045, z + 0.24);
           esteyMarinaGroup.add(cl);
         }
@@ -900,20 +640,15 @@ export function createSanguinetPortsScenery(parentGroup, {
   bargeTub.rotation.y = 0.08;
   esteyMarinaGroup.add(esteySlip, esteySlipPier, esteySlipTub, serviceBarge, bargeTub);
 
-  // 8 boats at anchor on mooring buoys (`corps-morts` white/blue) in the open east basin (2920..2978, -135..-45)
-  const mooringBuoyWhite = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.38 });
-  for (const [ax, az, ay] of [[2932, -118, 0.3], [2945, -104, -0.4], [2958, -94, 0.8], [2926, -86, 0.1], [2940, -76, -0.2], [2962, -64, 0.5], [2936, -54, -0.6], [2978, -96, 1.1]]) {
-    registerBoat(ax, az, ay, 0.95, 0.95, ax > 2950);
-    const mb = new THREE.Group();
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mooringBuoyWhite);
-    sphere.position.y = 0.12;
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.08, 10), blueTapMat);
-    stripe.position.y = 0.12;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 5, 8), inoxMat);
-    ring.position.y = 0.38;
-    mb.add(sphere, stripe, ring);
-    mb.position.set(ax + Math.sin(ay) * 3.9, 0, az + Math.cos(ay) * 3.9);
-    esteyMarinaGroup.add(mb);
+  // 8 bateaux au mouillage sur corps-morts GLB (corps_mort_bouee.glb) dans le bassin Est
+  if (APP_SCOPE.boats) {
+    for (const [ax, az, ay] of [[2932, -118, 0.3], [2945, -104, -0.4], [2958, -94, 0.8], [2926, -86, 0.1], [2940, -76, -0.2], [2962, -64, 0.5], [2936, -54, -0.6], [2978, -96, 1.1]]) {
+      registerBoat(ax, az, ay, 0.95, 0.95, ax > 2950);
+      const mb = new THREE.Group();
+      mb.position.set(ax + Math.sin(ay) * 3.9, 0, az + Math.cos(ay) * 3.9);
+      esteyMarinaGroup.add(mb);
+      pendingDecorSwaps.push({ host: mb, key: 'corps_mort_bouee' });
+    }
   }
   if (!boundsFilter || boundsFilter(2824, -95)) {
     root.add(esteyMarinaGroup);
@@ -941,7 +676,23 @@ export function createSanguinetPortsScenery(parentGroup, {
   // 4. DETAILED 3D BOAT FLEET (4 authentic lake archetypes: Open, Timonier, Sailboat w/ furled sail, RIB)
   // =========================================================================
   const activeBoats = boundsFilter ? boatList.filter(b => boundsFilter(b.x, b.z)) : boatList;
-  const boatFleet = createDetailedBoatFleet(root, activeBoats);
+  const pavBoats = activeBoats.filter(b => b.x > 3500);
+  const esteyBoats = activeBoats.filter(b => b.x <= 3500);
+  const boatFleets = [];
+  const registerFleet = (list, cx, cz) => {
+    if (!list.length) return;
+    const fleet = createDetailedBoatFleet(root, list);
+    const hullShadowMeshes = [];
+    fleet.group.children.forEach((m, idx) => {
+      if (!m.isMesh) return;
+      const slot = idx % 6;
+      if (slot === 0 || slot === 1) hullShadowMeshes.push(m);
+      else m.castShadow = false;
+    });
+    boatFleets.push({ fleet, cx, cz, hullShadowMeshes, vis: true, shadowOn: true });
+  };
+  registerFleet(pavBoats, 4120, -640);
+  registerFleet(esteyBoats, 2870, -110);
 
   // =========================================================================
   // 5. SUNLIT REEDBEDS (Pavillon west dike flank + Estey east headland & islet)
@@ -969,7 +720,7 @@ export function createSanguinetPortsScenery(parentGroup, {
     }
   }
   const reedMat = new THREE.MeshStandardMaterial({
-    map: makeReedTexture(),
+    map: getReedTexture(),
     color: '#d8cfa2',
     emissive: '#6e683b',
     emissiveIntensity: 0.28,
@@ -978,6 +729,7 @@ export function createSanguinetPortsScenery(parentGroup, {
     roughness: 0.88,
   });
   const reedInst = new THREE.InstancedMesh(buildReedClumpGeo(), reedMat, Math.max(1, reedData.length));
+  import('./foliageTreeUpgrade.js').then(m => m.upgradeReedSets({ geo: reedInst.geometry, reedMats: [reedMat] })).catch(() => {});
   reedInst.count = reedData.length;
   reedInst.visible = reedData.length > 0;
   root.add(reedInst);
@@ -986,35 +738,41 @@ export function createSanguinetPortsScenery(parentGroup, {
   // 6. DYNAMIC HEIGHT SYNC + GENTLE WATER BOBBING
   // =========================================================================
   const dummy = new THREE.Object3D();
-  const syncTreePair = (pair, crownRadScale, trunkRadScale) => {
-    for (let i = 0; i < pair.list.length; i++) {
-      const p = pair.list[i];
-      const baseY = evalTerrainY(p.sd, p.rawD, p.relM) - 0.35;
-      dummy.position.set(p.x, baseY, p.z);
-      dummy.rotation.set(p.tiltX, p.yaw, p.tiltZ);
-      const sxz = Math.max(1.2, p.r * crownRadScale);
-      dummy.scale.set(sxz, p.h, sxz);
-      dummy.updateMatrix();
-      pair.tInst.setMatrixAt(i, dummy.matrix);
-      pair.cInst.setMatrixAt(i, dummy.matrix);
-    }
-    pair.tInst.instanceMatrix.needsUpdate = true;
-    pair.cInst.instanceMatrix.needsUpdate = true;
-    pair.tInst.computeBoundingSphere();
-    pair.cInst.computeBoundingSphere();
-  };
 
   let curDry = false;
+  let lastFleetCamX = 1e9, lastFleetCamY = 1e9, lastFleetCamZ = 1e9;
   const syncBoats = (elapsed = 0, camPos = null) => {
-    boatFleet.update(elapsed, getWaterY(), curDry, camPos);
+    const wy = getWaterY();
+    const camMoved = camPos && Math.hypot(camPos.x - lastFleetCamX, camPos.y - lastFleetCamY, camPos.z - lastFleetCamZ) > 8;
+    if (camMoved) {
+      lastFleetCamX = camPos.x; lastFleetCamY = camPos.y; lastFleetCamZ = camPos.z;
+    }
+    for (const bf of boatFleets) {
+      if (!boundsFilter && camPos && camMoved) {
+        const d = Math.hypot(camPos.x - bf.cx, camPos.z - bf.cz);
+        const nextVis = bf.vis ? d <= 1350 : d <= 1200;
+        if (nextVis !== bf.vis) {
+          bf.vis = nextVis;
+          bf.fleet.group.visible = nextVis;
+        }
+        const wantSh = nextVis && camPos.y <= 240 && (bf.shadowOn ? d <= 240 : d <= 200);
+        if (wantSh !== bf.shadowOn) {
+          bf.shadowOn = wantSh;
+          for (const m of bf.hullShadowMeshes) m.castShadow = wantSh;
+        }
+      }
+      if (bf.vis) {
+        bf.fleet.update(elapsed, wy, curDry, camPos);
+        if (!bf.fleet.group.visible) continue;
+      }
+    }
   };
 
   const updateLayout = (isDry = false) => {
     curDry = isDry;
-    syncTreePair(pineGroupA, 1.12, 1.0);
-    syncTreePair(pineGroupB, 1.02, 0.95);
-    syncTreePair(oakGroup, 1.18, 1.12);
-    syncTreePair(shrubGroup, 0.95, 0.85);
+    const evalY = p => evalTerrainY(p.sd, p.rawD, p.relM);
+    pavTreeLod?.sync(evalY);
+    esteyTreeLod?.sync(evalY);
 
     const wy = getWaterY();
     for (const wg of waterAnchoredGroups) wg.position.y = isDry ? 0 : wy;
@@ -1048,7 +806,7 @@ export function createSanguinetPortsScenery(parentGroup, {
     syncBoats(0);
     merger.run();   // objets fixes fusionnés par matériau (≈ 1 000 appels de dessin → quelques dizaines)
     root.traverse(o => {
-      if (o.isMesh && o !== reedInst) {
+      if (o.isMesh && !o.isInstancedMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
       }
@@ -1060,9 +818,33 @@ export function createSanguinetPortsScenery(parentGroup, {
 
   applyDeckPlanks(root, [pierWoodMat, pontoonMat]);   // lames de bois à l'échelle (src/deckTexture.js)
   const merger = createStaticMerger(root);
+  const portsDecorMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.76,
+    metalness: 0.06,
+    side: THREE.DoubleSide,
+  });
+  loadDecorModels().then(geos => {
+    if (!root.parent) return;
+    let added = 0;
+    for (const item of pendingDecorSwaps) {
+      const geo = geos[item.key];
+      if (!geo || !item.host) continue;
+      item.host.clear();
+      const m = new THREE.Mesh(geo, portsDecorMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      item.host.add(m);
+      added++;
+    }
+    if (added > 0) updateLayout(curDry);
+  }).catch(() => {});
   const dispose = () => {
     merger.dispose();
-    boatFleet.dispose?.();
+    pavTreeLod?.dispose();
+    esteyTreeLod?.dispose();
+    for (const bf of boatFleets) bf.fleet.dispose?.();
     const seenGeo = new Set(), seenMat = new Set(), seenTex = new Set();
     root.traverse(o => {
       if (o.geometry && !o.geometry.userData?.shared && !seenGeo.has(o.geometry)) {
@@ -1071,10 +853,13 @@ export function createSanguinetPortsScenery(parentGroup, {
       }
       const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
       for (const m of mats) {
-        if (!m || seenMat.has(m)) continue;
+        if (!m || m.userData?.shared || seenMat.has(m)) continue;
         seenMat.add(m);
         for (const k of ['map', 'roughnessMap', 'bumpMap', 'normalMap', 'alphaMap']) {
-          if (m[k] && !seenTex.has(m[k])) { seenTex.add(m[k]); m[k].dispose(); }
+          if (m[k] && !m[k].userData?.shared && !seenTex.has(m[k])) {
+            seenTex.add(m[k]);
+            m[k].dispose();
+          }
         }
         m.dispose();
       }

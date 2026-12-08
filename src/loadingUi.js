@@ -1,9 +1,31 @@
-// Écran d'ouverture : dessin vectoriel statique du lac (src/introMotionDesign.js, 0 WebGL, 0 animation en charge),
+// Écran d'ouverture (un seul écran, au design du portail : tools/loaderShellPlugin.mjs + src/loaderShell.css) : dessin vectoriel du lac (src/introMotionDesign.js, 0 WebGL, 0 animation en charge),
 // suivi détaillé des étapes de chargement et fondu croisé direct vers la vue 3D (src/introSequence.js).
 import { PARTS, getState, fraction, onProgress, request, applyDefaultChoices, allWantedDone } from './dataLoader.js';
 import { LAKE_ZONES } from './lakeZones.js';
 import { createIntroMotionDesign } from './introMotionDesign.js';
-import { LAKE_PROFILES, getProfileById, injectProfileStyles, openGamesHubModal } from './lakeProfiles.js';
+import { INTRO_GEO } from './introVectorData.js';
+import { getProfileById, injectProfileStyles } from './lakeProfiles.js';
+
+function getPortalHomepageLakeCameraState() {
+  const svgEl = document.getElementById('portal-lake-svg');
+  if (!svgEl) return null;
+  const r = svgEl.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  const fov = 40;
+  const pxPerUnit = Math.min(r.width / INTRO_GEO.width, r.height / INTRO_GEO.height);
+  const pxPerMetre = pxPerUnit * INTRO_GEO.scale;
+  const wx = (INTRO_GEO.width / 2 - INTRO_GEO.ox) / INTRO_GEO.scale + INTRO_GEO.xmin;
+  const wz = (INTRO_GEO.height / 2 - INTRO_GEO.oz) / INTRO_GEO.scale + INTRO_GEO.zmin;
+  const dist = (window.innerHeight / 2) / (pxPerMetre * Math.tan((fov * Math.PI) / 360));
+  return {
+    pos: [wx, dist, wz + dist * 0.001],
+    target: [wx, 0, wz],
+    fov,
+    exag: 1.0,
+    offsetX: window.innerWidth / 2 - (r.left + r.width / 2),
+    offsetY: window.innerHeight / 2 - (r.top + r.height / 2),
+  };
+}
 
 const ZONE_WEIGHTS = {
   lac: { express: '1,9 Mo', hd: '+15 Mo HD après la crue' },
@@ -86,7 +108,10 @@ function injectHubLoadStyles() {
   st.id = 'hub-load-css';
   st.textContent = `
     html body #load {
-      background: #060f1a !important;
+      background:
+        radial-gradient(70% 55% at 50% -10%, rgba(56, 132, 196, 0.22) 0%, transparent 70%),
+        radial-gradient(60% 50% at 100% 100%, rgba(40, 70, 120, 0.12) 0%, transparent 70%),
+        #05080d !important;
       overflow: hidden;
       justify-content: flex-end;
       align-items: center;
@@ -97,19 +122,19 @@ function injectHubLoadStyles() {
       position: absolute; left: 50%; top: 12.5%; width: min(92vw, 680px); z-index: 2;
       transform: translate(-50%, -50%);
       text-align: center; pointer-events: none;
-      color: #f0f6fc; text-shadow: 0 4px 28px rgba(0, 0, 0, 0.65);
+      color: #f5f7fa; text-shadow: none;
     }
     html body #load #load-box {
       position: relative; z-index: 2; margin-top: auto;
-      width: min(560px, calc(100vw - 24px)); padding: 15px 18px; border-radius: 16px;
-      background: var(--glass-bg-strong);
-      backdrop-filter: blur(22px) saturate(155%); -webkit-backdrop-filter: blur(22px) saturate(155%);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      width: min(560px, calc(100vw - 24px)); padding: 16px 18px; border-radius: 12px;
+      background: rgba(12, 17, 25, 0.72);
+      backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.04);
       transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
     }
     html body #load #load-box { overflow-y: auto; overscroll-behavior: contain; }
-    html body #load :is(#load-box, #load-box *) { scrollbar-width: thin; scrollbar-color: rgba(186, 230, 253, 0.28) transparent; }
+    html body #load :is(#load-box, #load-box *) { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) transparent; }
     html body #load #load-box > * { flex-shrink: 0; }
     html body #load.exiting #load-box {
       opacity: 0; transform: translateY(12px) scale(0.985);
@@ -117,22 +142,22 @@ function injectHubLoadStyles() {
     html body #load #load-spin { display: none !important; }
     html body #load .load-stages {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px;
-      margin: 10px 0 4px; padding: 8px 10px; border-radius: 11px;
-      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06);
-      list-style: none; font-size: 11px; line-height: 1.3;
+      margin: 10px 0 6px; padding: 9px 11px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07);
+      list-style: none; font-size: 11px; line-height: 1.35;
     }
     html body #load .load-st {
-      display: flex; align-items: center; gap: 6px; color: rgba(186, 214, 240, 0.48);
+      display: flex; align-items: center; gap: 6px; color: rgba(226, 233, 242, 0.44);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     html body #load .load-st-dot {
       width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
-      background: rgba(148, 163, 184, 0.35);
+      background: rgba(226, 233, 242, 0.28);
     }
-    html body #load .load-st[data-s="active"] { color: #e0f2fe; font-weight: 500; }
-    html body #load .load-st[data-s="active"] .load-st-dot { background: #38bdf8; }
-    html body #load .load-st[data-s="done"] { color: rgba(134, 239, 172, 0.88); }
-    html body #load .load-st[data-s="done"] .load-st-dot { background: #4ade80; }
+    html body #load .load-st[data-s="active"] { color: #f5f7fa; font-weight: 400; }
+    html body #load .load-st[data-s="active"] .load-st-dot { background: #7dc4f2; }
+    html body #load .load-st[data-s="done"] { color: rgba(95, 211, 160, 0.9); }
+    html body #load .load-st[data-s="done"] .load-st-dot { background: #5fd3a0; }
     @media (max-width: 520px) {
       html body #load .load-stages { grid-template-columns: 1fr; }
     }
@@ -140,12 +165,92 @@ function injectHubLoadStyles() {
   document.head.appendChild(st);
 }
 
-export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}) => {
+export const initLoadScreen = ({ initialProfile = null, autoEnter = false, fixedEdition = null } = {}) => {
   applyDefaultChoices();
-  injectHubLoadStyles();
+  const inlinePortal = document.getElementById('pt-inline-loader');
+  const loadEl = document.getElementById('load');
+
+  const BOOT_STAGES = [
+    { id: 'download', label: 'Bathymétrie & relief IGN' },
+    { id: 'terrain', label: 'Maillage 3D & relief du lac' },
+    { id: 'buildings', label: 'Bâtiments & archéologie' },
+    { id: 'ports', label: 'Ports & plages 3D' },
+    { id: 'land', label: 'Routes & forêt des Landes' },
+    { id: 'bourg', label: 'Bourg HD, Place du Marché & monuments' },
+    { id: 'textures', label: 'Textures PBR, végétation & modèles 3D' },
+    { id: 'shaders', label: 'Compilation shaders & préchauffage GPU' },
+  ];
+
+  // Mode intégré dans la homepage (index.html) : aucune page de loader séparée, jauge directement sur le portail
+  // puis enchaînement immédiat sur l'animation 3D dans la même page.
+  if (inlinePortal) {
+    if (loadEl) {
+      loadEl.hidden = true;
+      loadEl.style.display = 'none';
+      loadEl.classList.add('done');
+    }
+    const activeProf = getProfileById(fixedEdition || initialProfile || 'visite');
+    const selectedProfileId = activeProf.id;
+    const inlineFill = document.getElementById('pt-load-fill');
+    const inlineMsg = document.getElementById('pt-load-msg');
+    const inlinePct = document.getElementById('pt-load-pct');
+    let dispFrac = 0.04;
+    let currentStageIdx = 0;
+    let ready = false;
+    let entered = false;
+
+    const setInlineBar = f => {
+      dispFrac = Math.max(dispFrac, Math.min(1, f));
+      if (inlineFill) inlineFill.style.transform = `scaleX(${dispFrac.toFixed(4)})`;
+      if (inlinePct) inlinePct.textContent = `${Math.round(dispFrac * 100)} %`;
+    };
+    setInlineBar(0.04);
+
+    const stopProgress = onProgress(() => {
+      if (entered || ready) return;
+      if (currentStageIdx === 0) {
+        setInlineBar(0.04 + fraction('base') * 0.24);
+        if (inlineMsg) inlineMsg.textContent = `${BOOT_STAGES[0].label}…`;
+      }
+    });
+
+    return {
+      setStage(stageId, detailText = null, frac = null) {
+        if (entered) return;
+        const idx = BOOT_STAGES.findIndex(s => s.id === stageId);
+        if (idx >= 0) currentStageIdx = Math.max(currentStageIdx, idx);
+        if (inlineMsg && !ready) {
+          inlineMsg.textContent = idx >= 0 ? `${BOOT_STAGES[currentStageIdx].label}…` : (detailText || '');
+        }
+        if (typeof frac === 'number') setInlineBar(frac);
+      },
+      showDownloadError() {
+        stopProgress();
+        if (inlineMsg) inlineMsg.textContent = 'Chargement interrompu — cliquez pour réessayer';
+        inlinePortal.classList.add('is-error');
+        inlinePortal.onclick = () => window.location.reload();
+      },
+      sceneReady(cb) {
+        if (entered) return;
+        ready = true;
+        entered = true;
+        stopProgress();
+        setInlineBar(1);
+        if (inlineMsg) inlineMsg.textContent = 'Ouverture 3D…';
+        const portalCamState = getPortalHomepageLakeCameraState();
+        try { globalThis.__onPortalInline3DReady?.(); } catch {}
+        cb(portalCamState, selectedProfileId);
+      },
+    };
+  }
+
+  // Écran écrit dans le HTML par tools/loaderShellPlugin.mjs (styles : src/loaderShell.css) : on le reprend tel quel
+  const shell = loadEl.classList.contains('ld-shell');
+  // Loader minimal (tools/loaderShellPlugin.mjs) : intitulés d'étape courts au lieu des messages techniques
+  const minimal = loadEl.classList.contains('ld-minimal');
+  if (!shell) injectHubLoadStyles();
   injectProfileStyles();
 
-  const loadEl = document.getElementById('load');
   const loadBox = document.getElementById('load-box');
   const msg = document.getElementById('load-msg');
   const pctEl = document.getElementById('load-pct');
@@ -156,124 +261,63 @@ export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}
   const detailsEl = document.getElementById('load-details');
   const spin = document.getElementById('load-spin');
   const btn = document.getElementById('load-enter');
+  // le libellé seul change : la flèche du bouton (style du portail) reste
+  const btnLabel = btn.querySelector('.ld-cta-label') || btn;
   const note = document.getElementById('load-note');
   mountPartsList(document.getElementById('load-parts'));
 
   // Titre (copie de #intro-title, une seule source pour les textes) + dessin vectoriel statique du lac
-  const stageHead = document.createElement('div');
-  stageHead.className = 'load-stage-head';
-  stageHead.setAttribute('aria-hidden', 'true');
-  stageHead.innerHTML = document.getElementById('intro-title').innerHTML;
-  loadEl.insertBefore(stageHead, loadEl.firstChild);
-
-  // Grille des 4 profils d'accès au lac (Tourisme · Habitants · Spécialistes CRESS/AAPPMA · Jeux / Animations / Tests)
-  let selectedProfileId = initialProfile && LAKE_PROFILES.some(p => p.id === initialProfile) ? initialProfile : 'touriste';
-  let userPickedProfile = Boolean(autoEnter);
-
-  const kicker = document.createElement('div');
-  kicker.className = 'lp-welcome-kicker';
-  kicker.innerHTML = '<span>Choisissez votre utilisation du lac</span><span style="opacity:0.72;font-weight:300;letter-spacing:0.04em;text-transform:none">Lac 3D · sans surcharge urbaine</span>';
-
-  const grid = document.createElement('div');
-  grid.className = 'lp-welcome-grid';
-  grid.setAttribute('role', 'radiogroup');
-  grid.setAttribute('aria-label', 'Profil d’utilisation de la carte 3D du lac');
-
-  const launchTourAfterEnter = () => {
-    selectedProfileId = 'touriste';
-    const triggerTour = () => {
-      if (!document.getElementById('lac-tour')?.classList.contains('open')) {
-        document.getElementById('btn-tour')?.click();
-      }
-    };
-    const obs = new MutationObserver(() => {
-      if (!document.body.classList.contains('intro')) {
-        obs.disconnect();
-        setTimeout(triggerTour, 260);
-      }
-    });
-    obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    if (ready) enter();
-    else {
-      userPickedProfile = true;
-      if (msg) msg.textContent = 'Ouverture de la visite guidée dès que le lac est prêt…';
-    }
-  };
-
-  const profileButtons = [];
-  for (const p of LAKE_PROFILES) {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = `lp-choice${p.id === selectedProfileId ? ' selected' : ''}`;
-    card.style.setProperty('--p-accent', p.accent);
-    card.dataset.profile = p.id;
-    card.setAttribute('role', 'radio');
-    card.setAttribute('aria-checked', String(p.id === selectedProfileId));
-    card.innerHTML = `
-      <div class="lp-choice-head">
-        <span class="lp-choice-ico" aria-hidden="true">${p.icon}</span>
-        <span class="lp-choice-title">${p.title}</span>
-      </div>
-      <div class="lp-choice-desc">${p.desc}</div>
-      <div class="lp-choice-tags">${p.tags.map(t => `<span>${t}</span>`).join('')}</div>
-    `;
-    card.addEventListener('mouseenter', () => btn?.style.setProperty('--cta-accent', p.accent));
-    card.addEventListener('mouseleave', () => btn?.style.setProperty('--cta-accent', getProfileById(selectedProfileId).accent));
-    card.addEventListener('click', () => {
-      selectedProfileId = p.id;
-      for (const b of profileButtons) {
-        const on = b.dataset.profile === selectedProfileId;
-        b.classList.toggle('selected', on);
-        b.setAttribute('aria-checked', String(on));
-      }
-      syncZoneUI(activeZone);
-      if (p.id === 'projet') {
-        openGamesHubModal({
-          onEnterLake: () => {
-            if (ready) enter();
-            else {
-              userPickedProfile = true;
-              if (msg) msg.textContent = `${p.title} sélectionné — ouverture dès que le lac est prêt…`;
-            }
-          },
-          onStartTour: launchTourAfterEnter,
-        });
-        return;
-      }
-      userPickedProfile = true;
-      if (ready) enter();
-      else if (msg) msg.textContent = `${p.title} sélectionné — ouverture dès que le lac est prêt…`;
-    });
-    grid.appendChild(card);
-    profileButtons.push(card);
-  }
-  if (loadBox) {
-    loadBox.insertBefore(grid, loadBox.firstChild);
-    loadBox.insertBefore(kicker, grid);
+  if (!loadEl.querySelector('.load-stage-head')) {
+    const stageHead = document.createElement('div');
+    stageHead.className = 'load-stage-head';
+    stageHead.setAttribute('aria-hidden', 'true');
+    stageHead.innerHTML = document.getElementById('intro-title').innerHTML;
+    loadEl.insertBefore(stageHead, loadEl.firstChild);
   }
 
-  const BOOT_STAGES = [
-    { id: 'download', label: 'Bathymétrie & relief IGN' },
-    { id: 'terrain', label: 'Maillage 3D & textures GPU' },
-    { id: 'buildings', label: 'Bâtiments & archéologie' },
-    { id: 'ports', label: 'Ports & plages 3D' },
-    { id: 'land', label: 'Routes & forêt des Landes' },
-    { id: 'shaders', label: 'Compilation shaders WebGL' },
-  ];
-  const stageList = document.createElement('ul');
-  stageList.className = 'load-stages';
+  // En-tête compact d'ouverture directe (le choix des 4 espaces est désormais sur index.html)
+  const activeProf = getProfileById(fixedEdition || initialProfile || 'visite');
+  const selectedProfileId = activeProf.id;
+  const userPickedProfile = Boolean(autoEnter || fixedEdition);
+
+  const headTitle = document.documentElement.dataset.mod === 'conduire'
+    ? 'Conduire sur le lac'
+    : (fixedEdition || initialProfile)
+      ? activeProf.title
+      : 'Carte 3D du lac';
+  const fixedHead = document.createElement('div');
+  fixedHead.className = 'lp-fixed-head';
+  fixedHead.style.setProperty('--p-accent', activeProf.accent);
+  fixedHead.innerHTML = `
+    <span class="lp-choice-ico" aria-hidden="true">${activeProf.icon}</span>
+    <div style="min-width:0;flex:1">
+      <div class="lp-fixed-sub">Ouverture directe</div>
+      <div class="lp-choice-title">${headTitle}</div>
+    </div>
+    <a class="lp-back-portal" href="./index.html">← Portail</a>
+  `;
+  // L'écran du portail a sa propre barre (nom de l'espace + retour au portail)
+  if (loadBox && !shell) loadBox.insertBefore(fixedHead, loadBox.firstChild);
+
   const stageEls = new Map();
-  for (const st of BOOT_STAGES) {
-    const li = document.createElement('li');
-    li.className = 'load-st';
-    li.dataset.s = st.id === 'download' ? 'active' : 'pending';
-    li.innerHTML = `<span class="load-st-dot"></span><span>${st.label}</span>`;
-    stageList.appendChild(li);
-    stageEls.set(st.id, li);
-  }
-  const masterBar = masterFill?.parentElement;
-  if (masterBar && masterBar.parentElement) {
-    masterBar.parentElement.insertBefore(stageList, masterBar.nextSibling);
+  const staticStages = loadEl.querySelectorAll('.load-st[data-stage]');
+  if (staticStages.length) {
+    for (const li of staticStages) stageEls.set(li.dataset.stage, li);
+  } else {
+    const stageList = document.createElement('ul');
+    stageList.className = 'load-stages';
+    for (const st of BOOT_STAGES) {
+      const li = document.createElement('li');
+      li.className = 'load-st';
+      li.dataset.s = st.id === 'download' ? 'active' : 'pending';
+      li.innerHTML = `<span class="load-st-dot"></span><span>${st.label}</span>`;
+      stageList.appendChild(li);
+      stageEls.set(st.id, li);
+    }
+    const masterBar = masterFill?.parentElement;
+    if (masterBar && masterBar.parentElement) {
+      masterBar.parentElement.insertBefore(stageList, masterBar.nextSibling);
+    }
   }
 
   let activeZone = LAKE_ZONES[0];
@@ -300,7 +344,7 @@ export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}
       });
     }
     if (detailText) {
-      currentStageText = detailText;
+      currentStageText = minimal ? `${BOOT_STAGES[currentStageIdx].label}…` : detailText;
       if (msg && activeZone.id === 'lac' && !ready) msg.textContent = detailText;
     }
     if (typeof frac === 'number') setBarImmediate(frac);
@@ -312,12 +356,12 @@ export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}
     if (target.id === 'lac') {
       const p = getProfileById(selectedProfileId);
       btn.style.setProperty('--cta-accent', p.accent);
-      btn.textContent = ready ? `Ouvrir · ${p.short}` : 'Chargement du lac…';
+      btnLabel.textContent = ready ? `Ouvrir · ${p.short}` : 'Chargement du lac…';
       btn.disabled = !ready;
-      if (ready) msg.textContent = 'Lac prêt — choisissez un profil ci-dessus';
+      if (ready) msg.textContent = 'Lac prêt — ouverture…';
     } else {
       btn.style.setProperty('--cta-accent', '#38bdf8');
-      btn.textContent = `Ouvrir ${target.short} (${w.express})`;
+      btnLabel.textContent = `Ouvrir ${target.short} (${w.express})`;
       btn.disabled = false;
       msg.textContent = `${target.name} · ${target.sub}`;
     }
@@ -392,14 +436,19 @@ export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}
       packSummary.textContent = `${done}/${wanted.length} couches`;
     }
     if (metaEl) {
-      metaEl.textContent = `${mo(baseState.got / 1e6)} / ${mo(Math.max(baseState.total, 2.2e6) / 1e6)} Mo`;
+      const decorState = getState('decor');
+      const totalGot = (baseState.got || 0) + (decorState?.got || 0);
+      const totalExpected = Math.max(baseState.total || 2.2e6, 2.2e6) + (decorState?.got ? Math.max(decorState.total || 0, decorState.got) : 0);
+      metaEl.textContent = `${mo(totalGot / 1e6)} / ${mo(totalExpected / 1e6)} Mo`;
     }
 
     if (!ready) {
       if (currentStageIdx === 0) {
-        setBarImmediate(0.03 + fBase * 0.32);
+        setBarImmediate(0.03 + fBase * 0.24);
         if (activeZone.id === 'lac') {
-          msg.textContent = `Téléchargement données (${mo(baseState.got / 1e6)} Mo) — bathymétrie, relief & bâtiments…`;
+          msg.textContent = minimal
+            ? `${BOOT_STAGES[0].label}…`
+            : `Téléchargement données (${mo(baseState.got / 1e6)} Mo) — bathymétrie, relief & bâtiments…`;
         }
       } else if (activeZone.id === 'lac' && msg) {
         msg.textContent = currentStageText;
@@ -414,7 +463,7 @@ export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}
     setBarImmediate(1);
     syncZoneUI(activeZone);
     if (userPickedProfile && !userBrowsingZones && !userCustomizing && !autoTimer) {
-      autoTimer = setTimeout(enter, 180);
+      autoTimer = setTimeout(enter, 16);
     }
   };
   const stopProgress = onProgress(update);
@@ -429,7 +478,7 @@ export const initLoadScreen = ({ initialProfile = null, autoEnter = false } = {}
       msg.textContent = 'Les données du lac n’ont pas pu être chargées.';
       if (spin) spin.hidden = true;
       btn.disabled = false;
-      btn.textContent = 'Réessayer';
+      btnLabel.textContent = 'Réessayer';
       btn.onclick = () => window.location.reload();
     },
     sceneReady(cb) {

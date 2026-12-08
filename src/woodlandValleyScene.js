@@ -7,8 +7,7 @@
  *   amorties en secondes, avec snap sur deep link, pause hors viewport et pose fixe reduced-motion.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -257,7 +256,7 @@ export function createWoodlandValley({ canvas, reducedMotion = false }) {
   scene.add(water.mesh);
 
   // Peuplement instancié à partir des vrais modèles Draco optimisés
-  const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+  const loader = createSharedGltfLoader();
   const loadGeo = async (url) => {
     const gltf = await loader.loadAsync(url);
     let found = null;
@@ -272,7 +271,8 @@ export function createWoodlandValley({ canvas, reducedMotion = false }) {
   const dummy = new THREE.Object3D();
 
   const populateForest = async () => {
-    const [pinA, pinB, pinC, chene, rock, fougere, roseaux] = await Promise.all([
+    const { getPackLakeshoreAssets } = await import('./foliageTreeUpgrade.js');
+    const [pinA, pinB, pinC, chene, rock, fougere, roseaux, packLake] = await Promise.all([
       loadGeo('/models/pin_maritime_a_lod0.glb'),
       loadGeo('/models/pin_maritime_b_lod0.glb'),
       loadGeo('/models/pin_maritime_c_lod0.glb'),
@@ -280,6 +280,7 @@ export function createWoodlandValley({ canvas, reducedMotion = false }) {
       loadGeo('/models/rocks/rock_boulder_049.glb'),
       loadGeo('/models/fougere_aigle.glb'),
       loadGeo('/models/roseaux.glb'),
+      getPackLakeshoreAssets().catch(() => null),
     ]);
 
     const placeGroup = (asset, spots, useVertexMat = true) => {
@@ -366,8 +367,10 @@ export function createWoodlandValley({ canvas, reducedMotion = false }) {
     placeGroup(pinB, pinSpots[1]);
     placeGroup(pinC, pinSpots[2]);
     placeGroup(chene, oakSpots);
-    placeGroup(fougere, fernSpots);
-    placeGroup(roseaux, reedSpots);
+    if (packLake?.fern) placeGroup(packLake.fern, fernSpots, false);
+    else placeGroup(fougere, fernSpots);
+    if (packLake?.cattail) placeGroup(packLake.cattail, reedSpots, false);
+    else placeGroup(roseaux, reedSpots);
     placeGroup(rock, rockSpots, false);
   };
   populateForest().catch(err => console.warn('[WoodlandValley]', err));

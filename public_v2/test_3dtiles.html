@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test 3D Tiles — Sanguinet (Sandbox isolé)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #07131f; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color: #e6f4fb; }
+    #app { position: fixed; inset: 0; }
+    #hud {
+      position: fixed; top: 14px; left: 14px; z-index: 20; width: 340px; max-width: calc(100vw - 28px);
+      background: rgba(9, 20, 32, 0.84); border: 1px solid rgba(125, 211, 252, 0.24);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-radius: 14px; padding: 14px 16px; box-shadow: 0 12px 32px rgba(0,0,0,0.38);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    h1 { font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+    .badge { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button {
+      background: rgba(255,255,255,0.06); color: #e2f1fa; border: 1px solid rgba(148,210,240,0.22);
+      border-radius: 8px; padding: 7px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.48); }
+    button.active { background: rgba(56, 189, 248, 0.26); border-color: #38bdf8; color: #fff; }
+    .row { display: flex; gap: 6px; }
+    input[type="password"], input[type="text"] {
+      flex: 1; background: rgba(4, 10, 18, 0.72); border: 1px solid rgba(148,210,240,0.25);
+      border-radius: 8px; padding: 7px 9px; color: #f8fafc; font-size: 12px; outline: none;
+    }
+    input:focus { border-color: #38bdf8; }
+    .spots { display: flex; flex-wrap: wrap; gap: 5px; }
+    .spots button { font-size: 11px; padding: 5px 8px; }
+    .stats {
+      font-size: 11px; color: #bae6fd; background: rgba(4, 12, 20, 0.55);
+      border-radius: 8px; padding: 8px 10px; line-height: 1.5; font-variant-numeric: tabular-nums;
+    }
+    .note { font-size: 11px; color: rgba(203, 227, 242, 0.78); line-height: 1.4; }
+    .err { color: #fca5a5; }
+    .ok { color: #6ee7b7; }
+    #back {
+      position: fixed; top: 14px; right: 14px; z-index: 20;
+      text-decoration: none; color: #e6f4fb; font-size: 12px; font-weight: 600;
+      background: rgba(9, 20, 32, 0.82); border: 1px solid rgba(148,210,240,0.24);
+      padding: 8px 12px; border-radius: 999px; backdrop-filter: blur(10px);
+    }
+    #back:hover { border-color: #38bdf8; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.175.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.175.0/examples/jsm/",
+      "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.175.0/examples/jsm/",
+      "3d-tiles-renderer": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.12/src/index.js",
+      "3d-tiles-renderer/plugins": "https://cdn.jsdelivr.net/npm/3d-tiles-renderer@0.4.12/src/plugins.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <a id="back" href="/">← Retour au lac</a>
+
+  <div id="hud">
+    <h1>Test 3D Tiles <span class="badge">Sandbox isolé</span></h1>
+    <div class="tabs">
+      <button id="btn-local" class="active">Sanguinet 3D Tiles (0 €)</button>
+      <button id="btn-google">Google 3D Tiles (clé API)</button>
+    </div>
+
+    <div id="panel-google" style="display:none; flex-direction:column; gap:7px;">
+      <div class="note">
+        Colle une clé <b>Google Map Tiles API</b> (stockée uniquement dans ton navigateur) pour streamer la photogrammétrie Google 3D sur Sanguinet :
+      </div>
+      <div class="row">
+        <input id="gkey" type="password" placeholder="AIza..." autocomplete="off" />
+        <button id="btn-load-google">Charger</button>
+      </div>
+    </div>
+
+    <div id="panel-local" class="note">
+      Charge un vrai <b>tileset OGC 3D Tiles 1.1</b> local généré avec tes GLB de Sanguinet (Mairie + Église + LODs automatiques via <code>3d-tiles-renderer</code>). Zéro clé API, zéro fichier du lac modifié.
+    </div>
+
+    <div class="spots" id="spots">
+      <button data-spot="lac">Lac entier</button>
+      <button data-spot="mairie">Mairie</button>
+      <button data-spot="rue">Av. Grands Lacs</button>
+      <button data-spot="eglise">Église</button>
+      <button data-spot="caton">Caton</button>
+      <button data-spot="bourg">Vue bourg</button>
+      <button id="btn-water">Eau : ON</button>
+    </div>
+
+    <div class="stats" id="stats">Initialisation 3d-tiles-renderer…</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { TilesRenderer } from '3d-tiles-renderer';
+    import { GoogleCloudAuthPlugin, GLTFExtensionsPlugin, ReorientationPlugin } from '3d-tiles-renderer/plugins';
+
+    const container = document.getElementById('app');
+    const statsEl = document.getElementById('stats');
+    window.addEventListener('error', e => { statsEl.innerHTML = `<span class="err">Erreur : ${e.message}</span>`; });
+    window.addEventListener('unhandledrejection', e => { statsEl.innerHTML = `<span class="err">Erreur : ${e.reason?.message || e.reason}</span>`; });
+    const btnLocal = document.getElementById('btn-local');
+    const btnGoogle = document.getElementById('btn-google');
+    const panelLocal = document.getElementById('panel-local');
+    const panelGoogle = document.getElementById('panel-google');
+    const gkeyInput = document.getElementById('gkey');
+    const btnLoadGoogle = document.getElementById('btn-load-google');
+
+    gkeyInput.value = localStorage.getItem('test_3dtiles_gkey') || '';
+
+    // Scène Three.js dédiée au test
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#8ec5e8');
+    scene.fog = new THREE.FogExp2('#9ecae6', 0.00055);
+
+    const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 40000);
+    camera.position.set(110, 95, 160);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    scene.add(new THREE.HemisphereLight('#dff2ff', '#4b5a42', 1.15));
+    const sun = new THREE.DirectionalLight('#fff6e5', 2.1);
+    sun.position.set(180, 260, 140);
+    scene.add(sun);
+
+    // Origine locale du sandbox = Mairie (4905.4, -328.2)
+    const OX = 4905.4, OZ = -328.2;
+
+    // Groupe 3D du lac (bathymétrie réelle + relief IGN + ortho + surface d'eau)
+    const lakeGroup = new THREE.Group();
+    scene.add(lakeGroup);
+    let lakeWaterMesh = null;
+    let sampleLakeY = () => 0;
+
+    const gunzipBytes = async url => {
+      let r = await fetch(`${url}.gz`);
+      const isGz = r.ok;
+      if (!isGz) r = await fetch(url);
+      if (!r.ok) throw new Error(`${url} : ${r.status}`);
+      if (isGz && typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('gzip');
+        const ab = await new Response(r.body.pipeThrough(ds)).arrayBuffer();
+        return ab;
+      }
+      return r.arrayBuffer();
+    };
+
+    const buildReal3DLake = async () => {
+      try {
+        const [lkBuf, depBuf, relBuf, sdfBuf] = await Promise.all([
+          gunzipBytes(`${location.origin}/data/lake.json`),
+          gunzipBytes(`${location.origin}/data/depth_u16.bin`),
+          gunzipBytes(`${location.origin}/data/relief_u16.bin`),
+          gunzipBytes(`${location.origin}/data/sdf_i16.bin`),
+        ]);
+        const lk = JSON.parse(new TextDecoder().decode(lkBuf));
+        const dep = new Uint16Array(depBuf);
+        const rel = new Uint16Array(relBuf);
+        const sdf = new Int16Array(sdfBuf);
+
+        const { nx, nz, cell, xmin, zmin, scale } = lk;
+        const evalY = (i, j) => {
+          const idx = j * nx + i;
+          const sd = sdf[idx] * 0.1;
+          return sd > 0 ? -(dep[idx] / scale) : (rel[idx] / scale);
+        };
+        sampleLakeY = (wx, wz) => {
+          const i = Math.max(0, Math.min(nx - 1, Math.round((wx - xmin) / cell)));
+          const j = Math.max(0, Math.min(nz - 1, Math.round((wz - zmin) / cell)));
+          return evalY(i, j);
+        };
+
+        // Maillage terrain + bathymétrie 3D (stride 2 : ~524 x 568 sommets, fluide à 60 FPS)
+        const S = 2;
+        const gx = Math.floor((nx - 1) / S) + 1;
+        const gz = Math.floor((nz - 1) / S) + 1;
+        const pos = new Float32Array(gx * gz * 3);
+        const col = new Float32Array(gx * gz * 3);
+        const uvs = new Float32Array(gx * gz * 2);
+        const tmpC = new THREE.Color();
+
+        const x0W = -10742.551563109955, z0W = -11182.223320765146, Ww = 21470, Dw = 22350;
+        let ptr = 0, uptr = 0;
+        for (let jj = 0; jj < gz; jj++) {
+          const j = Math.min(nz - 1, jj * S);
+          const wz = zmin + j * cell;
+          for (let ii = 0; ii < gx; ii++) {
+            const i = Math.min(nx - 1, ii * S);
+            const wx = xmin + i * cell;
+            const y = evalY(i, j);
+            pos[ptr] = wx - OX;
+            pos[ptr + 1] = y;
+            pos[ptr + 2] = wz - OZ;
+            if (y < 0) {
+              // Palette bathymétrique naturelle (sable clair -> turquoise -> bleu profond)
+              const d = Math.min(1, -y / 20);
+              tmpC.setRGB(0.86 * (1 - d) + 0.06 * d, 0.78 * (1 - d) + 0.22 * d, 0.56 * (1 - d) + 0.42 * d);
+            } else {
+              tmpC.setRGB(1, 1, 1);
+            }
+            col[ptr] = tmpC.r; col[ptr + 1] = tmpC.g; col[ptr + 2] = tmpC.b;
+            uvs[uptr] = (wx - x0W) / Ww;
+            uvs[uptr + 1] = 1 - (wz - z0W) / Dw;
+            ptr += 3; uptr += 2;
+          }
+        }
+        const indices = new Uint32Array((gx - 1) * (gz - 1) * 6);
+        let k = 0;
+        for (let jj = 0; jj < gz - 1; jj++) {
+          for (let ii = 0; ii < gx - 1; ii++) {
+            const a = jj * gx + ii, b = a + 1, c = a + gx, d = c + 1;
+            indices[k++] = a; indices[k++] = c; indices[k++] = b;
+            indices[k++] = b; indices[k++] = c; indices[k++] = d;
+          }
+        }
+        const lakeGeo = new THREE.BufferGeometry();
+        lakeGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        lakeGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        lakeGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        lakeGeo.setIndex(new THREE.BufferAttribute(indices, 1));
+        lakeGeo.computeVertexNormals();
+
+        const wideTex = new THREE.TextureLoader().load(`${location.origin}/data/ortho_wide.webp`);
+        wideTex.colorSpace = THREE.SRGBColorSpace;
+        wideTex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+        const lakeMesh = new THREE.Mesh(
+          lakeGeo,
+          new THREE.MeshStandardMaterial({ map: wideTex, vertexColors: true, roughness: 0.92, metalness: 0.02 })
+        );
+        lakeGroup.add(lakeMesh);
+
+        // Surface d'eau semi-transparente du lac (y = 0)
+        const waterGeo = new THREE.PlaneGeometry((nx - 1) * cell, (nz - 1) * cell);
+        waterGeo.rotateX(-Math.PI / 2);
+        lakeWaterMesh = new THREE.Mesh(
+          waterGeo,
+          new THREE.MeshPhysicalMaterial({
+            color: '#1b89a8',
+            roughness: 0.14,
+            metalness: 0.05,
+            transmission: 0.0,
+            transparent: true,
+            opacity: 0.62,
+            depthWrite: false,
+          })
+        );
+        lakeWaterMesh.position.set(xmin + (nx - 1) * cell * 0.5 - OX, 0, zmin + (nz - 1) * cell * 0.5 - OZ);
+        lakeGroup.add(lakeWaterMesh);
+      } catch (e) {
+        console.warn('[test_3dtiles] lac 3D:', e);
+      }
+    };
+
+    const btnWater = document.getElementById('btn-water');
+    btnWater.onclick = () => {
+      if (!lakeWaterMesh) return;
+      lakeWaterMesh.visible = !lakeWaterMesh.visible;
+      btnWater.textContent = lakeWaterMesh.visible ? 'Eau : ON' : 'Eau : OFF (bathy)';
+    };
+
+    // Points de vue rapides en repère local centré sur la Mairie (0, 0, 0)
+    const SPOTS = {
+      lac:    { pos: [1400, 1100, -750], tgt: [-3200, -8, 1200] },
+      mairie: { pos: [-52, 38, 66], tgt: [0, 8, 0] },
+      rue:    { pos: [-185, 64, 295], tgt: [-95, 8, 175] },
+      eglise: { pos: [175, 46, -98], tgt: [224.1, 14, -158.5] },
+      caton:  { pos: [-55, 24, -1085], tgt: [-21.6, 5, -1128.5] },
+      bourg:  { pos: [-140, 210, 340], tgt: [10, 8, 40] },
+    };
+    const fly = key => {
+      const s = SPOTS[key];
+      if (!s) return;
+      camera.position.set(...s.pos);
+      controls.target.set(...s.tgt);
+      controls.update();
+    };
+    document.getElementById('spots').addEventListener('click', e => {
+      const b = e.target.closest('button[data-spot]');
+      if (b) fly(b.dataset.spot);
+    });
+
+    let tiles = null;
+    let currentMode = 'local';
+    let blobUrl = null;
+
+    const clearTiles = () => {
+      if (tiles) {
+        scene.remove(tiles.group);
+        tiles.dispose();
+        tiles = null;
+      }
+      if (blobUrl) {
+        URL.revokeObjectURL(blobUrl);
+        blobUrl = null;
+      }
+    };
+
+    // Matériaux propres + redressement Y-up (3d-tiles-renderer bascule les GLB en Z-up par défaut)
+    const palette = {
+      stone: '#dfd8c8', roof: '#b85330', woodh: '#6e4e34', paint: '#e8e4da',
+      glass: '#2c5373', metal: '#475569', ground: '#b8b2a2', floor: '#c8c2b4', misc: '#c8c2b4',
+    };
+    const applyLandmarkShading = group => {
+      if (!group || group.userData._shaded) return;
+      group.userData._shaded = true;
+      group.traverse(o => {
+        if (!o.isMesh) return;
+        const hasVC = Boolean(o.geometry?.attributes?.color);
+        if (!o.geometry?.attributes?.normal) o.geometry.computeVertexNormals();
+        const col = palette[o.name] || palette.misc;
+        o.material = new THREE.MeshStandardMaterial({
+          color: hasVC ? '#ffffff' : col,
+          vertexColors: hasVC,
+          roughness: o.name === 'glass' ? 0.18 : 0.82,
+          metalness: o.name === 'metal' ? 0.35 : o.name === 'glass' ? 0.25 : 0.04,
+          side: THREE.DoubleSide,
+        });
+      });
+    };
+
+    // 1. Mode local : vrai tileset OGC 3D Tiles 1.1 posé à l'altitude réelle sur le lac 3D
+    const loadLocalSanguinetTiles = () => {
+      clearTiles();
+      currentMode = 'local';
+      lakeGroup.visible = true;
+      const origin = location.origin;
+
+      const yMairie = sampleLakeY(4905.4, -328.2);
+      const yRue = sampleLakeY(4800.0, -135.0);
+      const yEglise = sampleLakeY(5129.5, -486.7);
+      const yMonument = sampleLakeY(4943.5, -269.5);
+      const yCaton = sampleLakeY(4883.8, -1456.7);
+
+      // Repère OGC 3D Tiles (Z-up : [Est, Nord, Haut]), redressé ensuite par tiles.group.rotation.x = -Math.PI/2
+      const mMairie = new THREE.Matrix4().makeTranslation(0, 0, yMairie);
+      const mEglise = new THREE.Matrix4().compose(
+        new THREE.Vector3(224.1, 158.5, yEglise),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.467),
+        new THREE.Vector3(1, 1, 1)
+      );
+      const mRue = new THREE.Matrix4().makeTranslation(-105.4, -193.2, yRue);
+      const mMonument = new THREE.Matrix4().compose(
+        new THREE.Vector3(38.1, -58.7, yMonument),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -1.22),
+        new THREE.Vector3(1, 1, 1)
+      );
+      const mCaton = new THREE.Matrix4().makeTranslation(-21.6, 1128.5, yCaton);
+
+      const tilesetJson = {
+        asset: { version: '1.1' },
+        geometricError: 900,
+        root: {
+          boundingVolume: { box: [40, 420, 20, 380, 0, 0, 0, 820, 0, 0, 0, 40] },
+          geometricError: 600,
+          refine: 'ADD',
+          children: [
+            // Tuile hiérarchique Mairie de Sanguinet (LOD2 -> LOD1 -> Full)
+            {
+              transform: Array.from(mMairie.elements),
+              boundingVolume: { box: [0, 0, 8, 32, 0, 0, 0, 32, 0, 0, 0, 12] },
+              geometricError: 110,
+              refine: 'REPLACE',
+              content: { uri: `${origin}/models/mairie_sanguinet_lod2.glb` },
+              children: [{
+                boundingVolume: { box: [0, 0, 8, 32, 0, 0, 0, 32, 0, 0, 0, 12] },
+                geometricError: 28,
+                refine: 'REPLACE',
+                content: { uri: `${origin}/models/mairie_sanguinet_lod1.glb` },
+                children: [{
+                  boundingVolume: { box: [0, 0, 8, 32, 0, 0, 0, 32, 0, 0, 0, 12] },
+                  geometricError: 0,
+                  refine: 'REPLACE',
+                  content: { uri: `${origin}/models/mairie_sanguinet.glb` },
+                }],
+              }],
+            },
+            // Tuile hiérarchique Avenue des Grands Lacs (33 bâtiments · LOD2 -> LOD1 -> Full)
+            {
+              transform: Array.from(mRue.elements),
+              boundingVolume: { box: [0, 0, 8, 170, 0, 0, 0, 160, 0, 0, 0, 16] },
+              geometricError: 160,
+              refine: 'REPLACE',
+              content: { uri: `${origin}/models/rue_grands_lacs_lod2.glb` },
+              children: [{
+                boundingVolume: { box: [0, 0, 8, 170, 0, 0, 0, 160, 0, 0, 0, 16] },
+                geometricError: 45,
+                refine: 'REPLACE',
+                content: { uri: `${origin}/models/rue_grands_lacs_lod1.glb` },
+                children: [{
+                  boundingVolume: { box: [0, 0, 8, 170, 0, 0, 0, 160, 0, 0, 0, 16] },
+                  geometricError: 0,
+                  refine: 'REPLACE',
+                  content: { uri: `${origin}/models/rue_grands_lacs.glb` },
+                }],
+              }],
+            },
+            // Tuile hiérarchique Église Saint-Sauveur (LOD2 -> LOD1 -> Full)
+            {
+              transform: Array.from(mEglise.elements),
+              boundingVolume: { box: [0, 0, 15, 24, 0, 0, 0, 24, 0, 0, 0, 22] },
+              geometricError: 120,
+              refine: 'REPLACE',
+              content: { uri: `${origin}/models/eglise_saint_sauveur_lod2.glb` },
+              children: [{
+                boundingVolume: { box: [0, 0, 15, 24, 0, 0, 0, 24, 0, 0, 0, 22] },
+                geometricError: 32,
+                refine: 'REPLACE',
+                content: { uri: `${origin}/models/eglise_saint_sauveur_lod1.glb` },
+                children: [{
+                  boundingVolume: { box: [0, 0, 15, 24, 0, 0, 0, 24, 0, 0, 0, 22] },
+                  geometricError: 0,
+                  refine: 'REPLACE',
+                  content: { uri: `${origin}/models/eglise_saint_sauveur.glb` },
+                }],
+              }],
+            },
+            // Tuile Monument aux Morts
+            {
+              transform: Array.from(mMonument.elements),
+              boundingVolume: { box: [0, 0, 4, 6, 0, 0, 0, 6, 0, 0, 0, 6] },
+              geometricError: 0,
+              refine: 'ADD',
+              content: { uri: `${origin}/models/sanguinet/monument_aux_morts.glb` },
+            },
+            // Tuile Poste de Secours de Caton
+            {
+              transform: Array.from(mCaton.elements),
+              boundingVolume: { box: [0, 0, 5, 10, 0, 0, 0, 10, 0, 0, 0, 8] },
+              geometricError: 0,
+              refine: 'ADD',
+              content: { uri: `${origin}/models/poste_secours_caton.glb` },
+            },
+          ],
+        },
+      };
+
+      blobUrl = URL.createObjectURL(new Blob([JSON.stringify(tilesetJson)], { type: 'application/json' }));
+      tiles = new TilesRenderer(blobUrl);
+      tiles.errorTarget = 8;
+      tiles.group.rotation.x = -Math.PI / 2; // Convertit le repère OGC 3D Tiles (Z-up) en Three.js (Y-up)
+      tiles.addEventListener('load-model', ({ scene: modelScene }) => applyLandmarkShading(modelScene));
+      tiles.setCamera(camera);
+      tiles.setResolutionFromRenderer(camera, renderer);
+      scene.add(tiles.group);
+      fly('mairie');
+    };
+
+    // 2. Mode Google Photorealistic 3D Tiles centré sur la Mairie de Sanguinet (44.4835°N, -1.0762°W)
+    const loadGoogleTiles = apiKey => {
+      if (!apiKey) {
+        statsEl.innerHTML = '<span class="err">Entre une clé Google Map Tiles API pour tester le mode Google 3D.</span>';
+        return;
+      }
+      localStorage.setItem('test_3dtiles_gkey', apiKey);
+      clearTiles();
+      currentMode = 'google';
+      lakeGroup.visible = false;
+
+      tiles = new TilesRenderer();
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.175.0/examples/jsm/libs/draco/gltf/');
+      tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: apiKey, autoRefreshToken: true }));
+      tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: draco }));
+      tiles.registerPlugin(new ReorientationPlugin({
+        lat: 44.4835 * THREE.MathUtils.DEG2RAD,
+        lon: -1.0762 * THREE.MathUtils.DEG2RAD,
+        height: 24,
+        recenter: true,
+      }));
+      tiles.errorTarget = 12;
+      tiles.setCamera(camera);
+      tiles.setResolutionFromRenderer(camera, renderer);
+      scene.add(tiles.group);
+      fly('bourg');
+    };
+
+    btnLocal.onclick = () => {
+      btnLocal.classList.add('active');
+      btnGoogle.classList.remove('active');
+      panelLocal.style.display = 'block';
+      panelGoogle.style.display = 'none';
+      loadLocalSanguinetTiles();
+    };
+    btnGoogle.onclick = () => {
+      btnGoogle.classList.add('active');
+      btnLocal.classList.remove('active');
+      panelLocal.style.display = 'none';
+      panelGoogle.style.display = 'flex';
+      if (gkeyInput.value.trim()) loadGoogleTiles(gkeyInput.value.trim());
+    };
+    btnLoadGoogle.onclick = () => loadGoogleTiles(gkeyInput.value.trim());
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      if (tiles) tiles.setResolutionFromRenderer(camera, renderer);
+    });
+
+    // Charge le lac 3D réel puis pose les tuiles 3D Sanguinet à leur altitude exacte
+    buildReal3DLake().then(() => {
+      loadLocalSanguinetTiles();
+      fly('bourg');
+    });
+
+    let frames = 0, lastT = performance.now(), fps = 60;
+    const animate = () => {
+      requestAnimationFrame(animate);
+      controls.update();
+      camera.updateMatrixWorld();
+      if (tiles) {
+        tiles.update();
+        if (currentMode === 'local') {
+          for (const t of tiles.visibleTiles) {
+            if (t.cached?.scene) applyLandmarkShading(t.cached.scene);
+          }
+        }
+      }
+      renderer.render(scene, camera);
+
+      frames++;
+      const now = performance.now();
+      if (now - lastT > 400) {
+        fps = Math.round((frames * 1000) / (now - lastT));
+        frames = 0;
+        lastT = now;
+        const st = tiles?.stats || {};
+        const tris = renderer.info.render.triangles;
+        const calls = renderer.info.render.calls;
+        statsEl.innerHTML =
+          `<span class="ok">● ${currentMode === 'local' ? 'OGC 3D Tiles local (Sanguinet)' : 'Google Photorealistic 3D Tiles'}</span><br>` +
+          `FPS : <b>${fps}</b> · Draw calls : <b>${calls}</b> · Triangles : <b>${(tris / 1000).toFixed(1)}k</b><br>` +
+          `Tuiles visibles : <b>${tiles?.visibleTiles?.size ?? 0}</b> · Chargées : <b>${st.loaded ?? 0}</b> · En cours : <b>${st.downloading ?? 0}</b>`;
+      }
+    };
+    animate();
+  </script>
+</body>
+</html>

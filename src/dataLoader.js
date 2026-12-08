@@ -1,3 +1,5 @@
+import { Cache } from 'three';
+Cache.enabled = true;
 import { GZ_DATA_RE, gunzipIfNeeded } from './maquettePerf.js';
 
 // Chargement par parties : la « base » du lac (≈ 11,5 Mo) s'affiche d'abord, le reste arrive ensuite selon les choix
@@ -21,7 +23,7 @@ const subs = new Set();
 let raf = 0;
 const emit = () => {
   if (raf) return;
-  raf = requestAnimationFrame(() => { raf = 0; subs.forEach(f => f()); });
+  raf = setTimeout(() => { raf = 0; subs.forEach(f => f()); }, 60);
 };
 export const onProgress = f => { subs.add(f); return () => subs.delete(f); };
 export const getState = id => st[id];
@@ -58,13 +60,35 @@ const readTracked = async (r, part) => {
   return out;
 };
 // Même usage que fetch() : renvoie une Response (.json(), .arrayBuffer(), .blob()). `part` = partie suivie.
-export const fetchT = async (url, part = 'base') => {
+// Les GLB sont dédupliqués : un même fichier demandé par plusieurs modules (fetchT ou GLTFLoader) n'est téléchargé qu'une fois.
+const GLB_RE = /\.glb(\?|$)/i;
+const glbInflight = new Map();
+const fetchTRaw = async (url, part) => {
   const gz = GZ_DATA_RE.test(url) && typeof DecompressionStream !== 'undefined';
   let r = gz ? await fetch(`${url}.gz`) : null;
   if (!r || !r.ok) r = await fetch(url);
   if (!r.ok) throw new Error(`${url} : ${r.status}`);
-  const bytes = await gunzipIfNeeded(await readTracked(r, part));
-  return new Response(bytes);
+  return gunzipIfNeeded(await readTracked(r, part));
+};
+export const fetchT = async (url, part = 'base') => {
+  if (GLB_RE.test(url)) {
+    const key = `file:${url}`;
+    let bytes = Cache.get(key);
+    if (bytes === undefined) {
+      let p = glbInflight.get(url);
+      if (!p) {
+        p = fetchTRaw(url, part).then(b => {
+          const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+          Cache.add(key, ab);
+          return ab;
+        }).finally(() => glbInflight.delete(url));
+        glbInflight.set(url, p);
+      }
+      bytes = await p;
+    }
+    return new Response(bytes);
+  }
+  return new Response(await fetchTRaw(url, part));
 };
 
 // ---------- file d'attente des parties facultatives (jusqu'à 2 téléchargements simultanés)

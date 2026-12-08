@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { APP_SCOPE } from './appScope.js';
 
 /**
  * High-detail sculpted Three.js 3D pleasure fleet for Lac de Cazaux-Sanguinet:
@@ -1277,35 +1278,25 @@ function getSharedBoatMaterials() {
 
   cachedMaterials = {
     // Glossy molded marine fiberglass gelcoat
-    hullMat: new THREE.MeshPhysicalMaterial({
+    hullMat: new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      roughness: 0.20,
-      metalness: 0.03,
-      clearcoat: 0.94,
-      clearcoatRoughness: 0.07,
-      envMapIntensity: 1.35,
+      roughness: 0.18,
+      metalness: 0.06,
+      envMapIntensity: 1.45,
     }),
     // Satin marine Sunbrella canvas / painted hull cove band / Hypalon RIB tubes
-    accentMat: new THREE.MeshPhysicalMaterial({
+    accentMat: new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.42,
       metalness: 0.04,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.38,
-      sheen: 0.38,
-      sheenRoughness: 0.65,
       envMapIntensity: 1.05,
     }),
     // Tinted safety glass windshields, waterline boot-stripe & glossy black outboard cowlings
-    darkMat: new THREE.MeshPhysicalMaterial({
+    darkMat: new THREE.MeshStandardMaterial({
       color: '#0e1b2a',
       roughness: 0.09,
-      metalness: 0.22,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      ior: 1.52,
-      reflectivity: 0.95,
-      envMapIntensity: 2.1,
+      metalness: 0.28,
+      envMapIntensity: 2.0,
     }),
     // Slatted Burmese teak & varnished pinasse mahogany
     woodMat: new THREE.MeshStandardMaterial({
@@ -1339,6 +1330,13 @@ function getSharedBoatMaterials() {
  * Returns { group, update(elapsed, wy, isDry, camPos) }
  */
 export function createDetailedBoatFleet(parentGroup, boats) {
+  // Bateaux désactivés pour l'instant (src/appScope.js) : flotte vide, même interface
+  if (!APP_SCOPE.boats) {
+    const group = new THREE.Group();
+    group.name = 'DetailedBoatFleet_off';
+    parentGroup.add(group);
+    return { group, update() {}, dispose() { group.removeFromParent(); } };
+  }
   const group = new THREE.Group();
   group.name = 'DetailedBoatFleet3D';
   parentGroup.add(group);

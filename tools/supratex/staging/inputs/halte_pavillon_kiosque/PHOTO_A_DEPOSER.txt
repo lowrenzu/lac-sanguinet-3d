@@ -1,0 +1,5 @@
+Cible : Bâtiment / restaurant de la Halte du Pavillon (halte_pavillon_kiosque)
+Zone  : pavillon (X=4195.0, Z=-670.0)
+Cotes : 16.0 x 6.2 x 11.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 face au lac et à la jetée du Pavillon

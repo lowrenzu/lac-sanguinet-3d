@@ -29,27 +29,25 @@ export function createAdaptiveQuality({ renderer, composer = null, fxaaPass = nu
   const dpr = window.devicePixelRatio || 1;
   const isMobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 768px), (pointer: coarse)').matches;
   const integrated = detectIntegratedGPU(renderer);
-  // Sans MSAA 4× sur GPU intégré (lac entier), 1,55 Mpx reste ultra-rapide et net (~0.85 sur 1080p, 1.0 sur 1280×800)
-  const cssPixels = Math.max(1, innerWidth * innerHeight);
-  const hasAA = Boolean(renderer.getContextAttributes?.()?.antialias);
-  const pixelBudget = hasAA ? 1150000 : 1550000;
-  const integratedCap = Math.min(1.0, Math.sqrt(pixelBudget / cssPixels));
-  const maxPR = integrated || isMobile
-    ? Math.max(0.65, Math.min(dpr, Math.round(integratedCap * 20) / 20))
-    : Math.min(dpr, 1.5);
-  const floorPR = Math.max(0.60, Math.min(0.80, maxPR * 0.8));
+  const maxPR = isMobile
+    ? Math.min(dpr, 1.25)
+    : Math.min(dpr, integrated ? 1.25 : 1.75);
+  const floorPR = isMobile ? 0.85 : 1.0;
 
   let curPR = maxPR;
-  let appliedPR = 0;
+  let appliedPR = renderer.getPixelRatio();
   let ema = 16.6, slowStreak = 0, downgradePending = false, downgraded = false;
   let lastMoveT = 0, interacting = false;
   const lastPos = new THREE.Vector3(), lastQuat = new THREE.Quaternion();
 
-  const apply = pr => {
-    if (Math.abs(pr - appliedPR) < 1e-3) return;
+  let onResizeHook = null;
+  const apply = (pr, updateStyle = false) => {
+    if (Math.abs(pr - appliedPR) < 1e-3 && !updateStyle) return;
     appliedPR = pr;
     renderer.setPixelRatio(pr);
-    renderer.setSize(innerWidth, innerHeight, false);
+    // updateStyle = true au redimensionnement : sinon le canvas garde son ancienne taille CSS
+    // (bande noire à droite quand le panneau latéral ou la fenêtre change de taille)
+    renderer.setSize(innerWidth, innerHeight, updateStyle);
     if (composer) {
       composer.setPixelRatio(pr);
       composer.setSize(innerWidth, innerHeight);
@@ -57,10 +55,11 @@ export function createAdaptiveQuality({ renderer, composer = null, fxaaPass = nu
     if (fxaaPass) {
       fxaaPass.material.uniforms.resolution.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr));
     }
+    if (onResizeHook) onResizeHook(innerWidth, innerHeight, pr);
   };
   apply(curPR);
 
-  const resize = () => { const c = appliedPR || curPR; appliedPR = 0; apply(c); };
+  const resize = () => { const c = appliedPR || curPR; apply(c, true); };
 
   const frame = (dt, now, busy = false) => {
     const moved = camera.position.distanceToSquared(lastPos) > 1e-4 ||
@@ -93,6 +92,7 @@ export function createAdaptiveQuality({ renderer, composer = null, fxaaPass = nu
   return {
     frame,
     resize,
+    setResizeHook: fn => { onResizeHook = typeof fn === 'function' ? fn : null; },
     setInteracting: v => {
       interacting = v;
       if (v) lastMoveT = performance.now();

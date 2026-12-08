@@ -183,17 +183,18 @@ function injectZoneMapStyles() {
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
     html body .zm-chip {
-      padding: 3px 7px;
+      padding: 4px 8px;
       border-radius: 7px;
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
       color: var(--muted);
-      font-size: 10.5px;
+      font-size: 11px;
       text-decoration: none;
       white-space: nowrap;
-      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: background 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
     }
     html body .zm-chip:active {
-      transform: scale(0.95);
+      transform: scale(0.96);
     }
     html body #zone-map-card.expanded .zm-chip {
       padding: 5px 10px;
@@ -201,14 +202,16 @@ function injectZoneMapStyles() {
     }
     html body .zm-chip:hover,
     html body .zm-chip.hovered {
-      background: rgba(255, 255, 255, 0.13);
-      color: #fff;
-      box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.55);
+      background: rgba(125, 196, 242, 0.14);
+      border-color: rgba(125, 196, 242, 0.45);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
     html body .zm-chip.active {
-      background: var(--accent-soft);
-      color: #e0f2fe;
-      box-shadow: 0 0 0 1px var(--accent-border);
+      background: linear-gradient(180deg, rgba(125, 196, 242, 0.26), rgba(125, 196, 242, 0.12));
+      border-color: rgba(125, 196, 242, 0.56);
+      color: #f5f9ff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 16px -8px rgba(125, 196, 242, 0.62);
     }
     @media (min-width: 641px) {
       html body:has(#zone-map-card.collapsed) #archeo-card {
@@ -252,7 +255,7 @@ function isPointInZoneBox(wx, wz, box, pad = 0) {
   return Math.abs(u) <= box.len * 0.5 + pad && Math.abs(v) <= box.wid * 0.5 + pad;
 }
 
-export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.innerWidth < 640, onSelectZone = null, onClickLakePoint = null } = {}) {
+export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.innerWidth < 640 || window.innerHeight < 520, onSelectZone = null, onClickLakePoint = null } = {}) {
   injectZoneMapStyles();
 
   let currentId = activeZone;
@@ -387,6 +390,7 @@ export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.
     transparent: true,
     depthWrite: true,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     vertexShader: `
       attribute float aSink;
       uniform float uExag;
@@ -429,7 +433,7 @@ export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.
     // Pastille repère lumineuse au centre des petites zones portuaires / plages pour une lisibilité immédiate
     let marker = null, markerMat = null;
     if (len < 1200) {
-      markerMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false });
+      markerMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true });
       marker = new THREE.Group();
       marker.add(new THREE.Mesh(dotGeo, markerMat), new THREE.Mesh(coreGeo, markerMat));
       marker.position.set(cx, 32, cz);
@@ -456,7 +460,7 @@ export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.
   wedgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(wedgeVerts, 3));
   wedgeGeo.setIndex(wedgeIdx);
   const wedgeMat = new THREE.MeshBasicMaterial({
-    color: '#ffd166', transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false, depthTest: false,
+    color: '#ffd166', transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true,
   });
   camGroup.add(new THREE.Mesh(wedgeGeo, wedgeMat));
 
@@ -471,12 +475,12 @@ export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.
 
   const camDotGeo = new THREE.CircleGeometry(105, 20);
   camDotGeo.rotateX(-Math.PI / 2);
-  const camDotMat = new THREE.MeshBasicMaterial({ color: '#fffbeb', transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+  const camDotMat = new THREE.MeshBasicMaterial({ color: '#fffbeb', transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true });
   camGroup.add(new THREE.Mesh(camDotGeo, camDotMat));
 
   const camTargetDot = new THREE.Mesh(
     new THREE.RingGeometry(70, 118, 24).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+    new THREE.MeshBasicMaterial({ color: '#ffd166', transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true })
   );
   camTargetDot.visible = false;
   camTargetDot.renderOrder = 8;
@@ -484,7 +488,7 @@ export function mountZoneMapNav({ activeZone = 'lac', initialCollapsed = window.
 
   const freeHoverRing = new THREE.Mesh(
     new THREE.RingGeometry(95, 148, 24).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+    new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true })
   );
   freeHoverRing.visible = false;
   freeHoverRing.renderOrder = 9;

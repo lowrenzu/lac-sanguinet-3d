@@ -1,0 +1,5 @@
+Cible : Monument aux morts (îlot de la mairie) (monument_aux_morts)
+Zone  : bourg (X=4092.0, Z=-82.0)
+Cotes : 4.6 x 5.22 x 4.6 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Photo nette de face / 3/4 montrant les plaques gravées et la sculpture

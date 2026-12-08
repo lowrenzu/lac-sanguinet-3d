@@ -1,0 +1,5 @@
+Cible : Capitainerie et base nautique de Cazaux (capitainerie_cazaux)
+Zone  : cazaux (X=-1560.0, Z=-5170.0)
+Cotes : 18.0 x 7.2 x 12.5 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 de la capitainerie / club nautique de Cazaux-Lac

@@ -7,12 +7,13 @@
 // 5. Arbres urbains texturés, pelouse & massif Photinia rouge de la Place de la Mairie / Route de Cazaux,
 //    + décors patrimoniaux du Parc de la Mairie et du parvis de l'Église Saint-Sauveur.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { fetchT, waitUnpaused } from './dataLoader.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
 import { loadSanguinetDecor } from './sanguinetDecors.js';
 import { getBarkTexture, getLeafTexture } from './ezTreeTextures.js';
-import { applyPoliigonPbr } from './pbrTextures.js';
+import { applyPoliigonPbr, getSharedCanalTileTextures, getSharedLampGlowTexture } from './pbrTextures.js';
+import { createStaticMerger } from './staticMerge.js';
+import { mergeStaticMeshesByMaterial } from './geometryBatch.js';
 import { PHARMACIE_POS, isExtraCenterBuilding } from './buildingFilters.js';
 export { PHARMACIE_POS, isExtraCenterBuilding };
 
@@ -72,6 +73,21 @@ const VOIRIE_PLACEMENTS = [
   { file: 'panneau_stationnement', x: 4900.6, z: -363.9, yaw: -0.28 },
 ];
 
+// Mobilier HQ Poly Haven (CC0) sur les placettes piétonnes, Parc de la Mairie & Parvis de l'Église (LOD 240 m)
+const HQ_PARK_PLACEMENTS = [
+  { file: 'table_pique_nique_hq', x: 4922.5, z: -268.0, yaw: 0.35,  r: 0.95, kind: 'furniture' },
+  { file: 'table_pique_nique_hq', x: 4928.0, z: -273.5, yaw: -0.45, r: 0.95, kind: 'furniture' },
+  { file: 'table_pique_nique_hq', x: 4898.0, z: -290.0, yaw: 0.80,  r: 0.95, kind: 'furniture' },
+  { file: 'banc_bois_parc_hq',    x: 4916.5, z: -275.5, yaw: 0.62,  r: 0.72, kind: 'furniture' },
+  { file: 'banc_bois_parc_hq',    x: 4931.5, z: -260.5, yaw: -2.25, r: 0.72, kind: 'furniture' },
+  { file: 'banc_bois_parc_hq',    x: 5119.5, z: -471.0, yaw: -1.10, r: 0.72, kind: 'furniture' },
+  { file: 'banc_bois_parc_hq',    x: 4903.0, z: -302.0, yaw: 1.45,  r: 0.72, kind: 'furniture' },
+  { file: 'lampadaire_parc_hq',   x: 4910.0, z: -272.0, yaw: 0.20,  lampH: 3.8, r: 0.24, kind: 'pole' },
+  { file: 'lampadaire_parc_hq',   x: 4929.0, z: -282.0, yaw: -0.80, lampH: 3.8, r: 0.24, kind: 'pole' },
+  { file: 'lampadaire_parc_hq',   x: 4939.0, z: -267.0, yaw: 1.15,  lampH: 3.8, r: 0.24, kind: 'pole' },
+  { file: 'lampadaire_parc_hq',   x: 5111.0, z: -469.0, yaw: 0.45,  lampH: 3.8, r: 0.24, kind: 'pole' },
+];
+
 // Décors patrimoniaux fidèles aux vrais emplacements (Parc de la Mairie & Parvis de l'Église — jamais sur la route !)
 const VILLAGE_DECORS = [
   { id: 'fontaine_saint_basile',  x: 4912.0, z: -280.0, yaw: 0.45 },
@@ -104,77 +120,13 @@ const GUINGUETTE_SPANS = [
   { a: [4801.0, -114.5], b: [4813.2, -127.8], h: 3.35, sag: 0.28, bulbs: 12 }, // Terrasse Le Sherlock
 ];
 
-function makeWarmGlowTexture(innerRgba, midRgba, outerRgba) {
-  const N = 128;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = N;
-  const ctx = cv.getContext('2d');
-  const g = ctx.createRadialGradient(N / 2, N / 2, N * 0.04, N / 2, N / 2, N * 0.48);
-  g.addColorStop(0.0, innerRgba);
-  g.addColorStop(0.42, midRgba);
-  g.addColorStop(1.0, outerRgba);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, N, N);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makePavilionRoofTextures(maxAniso = 8) {
-  const N = 256;
-  const cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const ctx = cv.getContext('2d');
-  const bCv = document.createElement('canvas'); bCv.width = bCv.height = N;
-  const bCtx = bCv.getContext('2d');
-  ctx.fillStyle = '#9b583d';
-  ctx.fillRect(0, 0, N, N);
-  bCtx.fillStyle = 'rgb(92,92,92)';
-  bCtx.fillRect(0, 0, N, N);
-  const cols = 12, rows = 8, cw = N / cols, rh = N / rows;
-  let s = 913;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const t = (rnd() - 0.5) * 34;
-      const cr = Math.max(70, Math.min(205, Math.round(156 + t)));
-      const cg = Math.max(50, Math.min(155, Math.round(92 + t * 0.65)));
-      const cb = Math.max(40, Math.min(120, Math.round(64 + t * 0.45)));
-      const x = c * cw, y = r * rh;
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.0, `rgb(${cr - 26},${cg - 20},${cb - 14})`);
-      g.addColorStop(0.5, `rgb(${cr + 16},${cg + 12},${cb + 8})`);
-      g.addColorStop(1.0, `rgb(${cr - 26},${cg - 20},${cb - 14})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-      ctx.fillStyle = 'rgba(28, 16, 10, 0.34)';
-      ctx.fillRect(x, y + rh - 3.5, cw, 3.5);
-      const bg = bCtx.createLinearGradient(x, 0, x + cw, 0);
-      bg.addColorStop(0.0, 'rgb(52,52,52)');
-      bg.addColorStop(0.5, 'rgb(228,228,228)');
-      bg.addColorStop(1.0, 'rgb(52,52,52)');
-      bCtx.fillStyle = bg;
-      bCtx.fillRect(x, y, cw, rh);
-      bCtx.fillStyle = 'rgb(34,34,34)';
-      bCtx.fillRect(x, y + rh - 3.5, cw, 3.5);
-    }
-  }
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(7, 4);
-    t.anisotropy = maxAniso;
-    return t;
-  };
-  return { map: wrap(cv, true), bumpMap: wrap(bCv, false) };
-}
-
 export function createSanguinetAssetsHD(parentGroup, {
   sampleGroundYAt,
   fetcher = url => fetchT(url, 'decor'),
   maxAniso = 8,
   nightLights = false,
   onPharmacieReady = null,
+  skipOverlappedPavillon = false,
 }) {
   const root = new THREE.Group();
   root.name = 'SanguinetAssetsHD';
@@ -225,6 +177,7 @@ export function createSanguinetAssetsHD(parentGroup, {
   pavGroup.name = 'PavillonEtTransfoCazaux';
   pavGroup.position.set(4920.2, 0, -385.0);
   pavGroup.rotation.y = -1.26; // galerie verte & muret orientés OSO face à la Route de Cazaux, transfo au 1er plan SSE
+  if (skipOverlappedPavillon) pavGroup.visible = false;
   root.add(pavGroup);
 
   const matPavWhite = reg(new THREE.MeshStandardMaterial({ color: '#efede7', roughness: 0.88 }));
@@ -237,9 +190,7 @@ export function createSanguinetAssetsHD(parentGroup, {
   applyPoliigonPbr(matGreenRail, 'metal_painted', { repeat: [2, 1], maxAniso, normalScale: 0.38, tint: '#387556', roughness: 0.58, trackArr: ownedRes });
   const matStoneLow = reg(new THREE.MeshStandardMaterial({ color: '#aba498', roughness: 0.94 }));
   applyPoliigonPbr(matStoneLow, 'stone', { repeat: [3.2, 0.8], maxAniso, normalScale: 0.95, tint: '#dfd9ce', roughness: 0.95, trackArr: ownedRes });
-  const pavRoofTex = makePavilionRoofTextures(maxAniso);
-  reg(pavRoofTex.map);
-  reg(pavRoofTex.bumpMap);
+  const pavRoofTex = getSharedCanalTileTextures({ variant: 'warm', repeat: [7, 4], maxAniso });
   const matRoofTile = reg(new THREE.MeshStandardMaterial({
     map: pavRoofTex.map,
     bumpMap: pavRoofTex.bumpMap,
@@ -379,17 +330,26 @@ export function createSanguinetAssetsHD(parentGroup, {
   }
   streetScape.add(photGroup);
 
-  // Triangles blancs du plateau ralentisseur centrés sur main[82] (Route de Cazaux)
+  // Triangles blancs du plateau ralentisseur centrés sur main[82] (Route de Cazaux) en 1 seul InstancedMesh
   const bumpGroup = new THREE.Group();
   bumpGroup.position.set(4910.0, 0, -366.2);
   bumpGroup.rotation.y = 0.53;
   const triGeo = reg(new THREE.ConeGeometry(0.42, 1.05, 3).rotateX(-Math.PI / 2));
-  for (let k = -3; k <= 3; k++) {
-    const tri = new THREE.Mesh(triGeo, matBumpWhite);
-    tri.scale.set(1, 0.02, 1);
-    tri.position.set(k * 0.82, 0.05, 0);
-    bumpGroup.add(tri);
+  const bumpInst = new THREE.InstancedMesh(triGeo, matBumpWhite, 7);
+  {
+    const m4 = new THREE.Matrix4();
+    const q4 = new THREE.Quaternion();
+    const p4 = new THREE.Vector3();
+    const s4 = new THREE.Vector3(1, 0.02, 1);
+    for (let k = -3; k <= 3; k++) {
+      p4.set(k * 0.82, 0.05, 0);
+      m4.compose(p4, q4, s4);
+      bumpInst.setMatrixAt(k + 3, m4);
+    }
+    bumpInst.instanceMatrix.needsUpdate = true;
+    bumpInst.computeBoundingSphere();
   }
+  bumpGroup.add(bumpInst);
   streetScape.add(bumpGroup);
 
   const urbanTreeGroups = [];
@@ -427,15 +387,14 @@ export function createSanguinetAssetsHD(parentGroup, {
     urbanTreeGroups.push({ g: tg, x: t.x, z: t.z });
   }
 
-  // Halos et flaques de lumière au sol des lampadaires (additifs, 0 coût GPU lumière)
-  const lampHaloTex = reg(makeWarmGlowTexture('rgba(255,244,210,0.92)', 'rgba(255,204,128,0.45)', 'rgba(255,180,80,0)'));
-  const lampPoolTex = reg(makeWarmGlowTexture('rgba(255,214,140,0.42)', 'rgba(255,186,98,0.16)', 'rgba(255,160,60,0)'));
+  // Halos et flaques de lumière au sol des lampadaires (additifs, 0 coût GPU lumière / 0 PointLight)
+  const sharedGlowTex = getSharedLampGlowTexture();
   const lampHaloMat = reg(new THREE.SpriteMaterial({
-    map: lampHaloTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    map: sharedGlowTex, color: '#ffe8b8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
   const lampPoolGeo = reg(new THREE.PlaneGeometry(11.5, 11.5).rotateX(-Math.PI * 0.5));
   const lampPoolMat = reg(new THREE.MeshBasicMaterial({
-    map: lampPoolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    map: sharedGlowTex, color: '#ffd080', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
     polygonOffset: true, polygonOffsetFactor: -2,
   }));
 
@@ -452,28 +411,14 @@ export function createSanguinetAssetsHD(parentGroup, {
   const cableLines = new THREE.LineSegments(cableGeo, cableMat);
   villageGroup.add(bulbsInst, cableLines);
 
-  // Éclairages d'ambiance nocturne (jeu.html)
-  const nightPointLights = [];
-  if (nightLights) {
-    const pLight = new THREE.PointLight('#6ee7b7', 0, 14, 1.5);
-    pLight.position.set(4.5, 4.2, 5.2);
-    pLight.castShadow = false;
-    pharmGroup.add(pLight);
-    nightPointLights.push({ light: pLight, maxI: 7.5 });
-
-    const caLight = new THREE.PointLight('#bae6fd', 0, 13, 1.5);
-    caLight.position.set(1.5, 3.0, 5.8);
-    caLight.castShadow = false;
-    caGroup.add(caLight);
-    nightPointLights.push({ light: caLight, maxI: 7.0 });
-  }
-
   let disposed = false;
   let nightLevel = 0;
   const emissiveTargets = [];
   const placedProps = [];
   const lampFX = [];
+  let lampPoolsInst = null;
   const dummy = new THREE.Object3D();
+  const merger = createStaticMerger(root);
 
   const updateGuinguette = () => {
     const cablePos = [];
@@ -512,9 +457,9 @@ export function createSanguinetAssetsHD(parentGroup, {
       mat.emissiveIntensity = base + lvl * boost;
     }
     lampHaloMat.opacity = lvl * 0.85;
-    lampPoolMat.opacity = lvl * 0.72;
+    lampPoolMat.opacity = lvl * 0.34;
+    if (lampPoolsInst) lampPoolsInst.visible = lvl > 0.02;
     bulbMat.emissiveIntensity = 0.20 + lvl * 2.4;
-    for (const nl of nightPointLights) nl.light.intensity = lvl * nl.maxI;
   };
 
   const sampleBldgY = (pos, ptsLocal) => {
@@ -537,13 +482,25 @@ export function createSanguinetAssetsHD(parentGroup, {
     bumpGroup.position.y = sampleGroundYAt(4910.0, -366.2) + 0.02;
     for (const ut of urbanTreeGroups) ut.g.position.y = sampleGroundYAt(ut.x, ut.z) - 0.05;
     for (const item of placedProps) item.obj.position.y = sampleGroundYAt(item.x, item.z) + 0.01;
-    for (const fx of lampFX) {
+    for (let i = 0; i < lampFX.length; i++) {
+      const fx = lampFX[i];
       const gy = sampleGroundYAt(fx.x, fx.z);
       fx.halo.position.set(fx.x, gy + fx.h, fx.z);
-      fx.pool.position.set(fx.x, gy + 0.04, fx.z);
+      if (lampPoolsInst) {
+        dummy.position.set(fx.x, gy + 0.04, fx.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        lampPoolsInst.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    if (lampPoolsInst) {
+      lampPoolsInst.instanceMatrix.needsUpdate = true;
+      lampPoolsInst.computeBoundingSphere();
     }
     updateGuinguette();
     root.updateMatrixWorld(true);
+    merger.run();
   };
   updateLayout();
 
@@ -574,27 +531,56 @@ export function createSanguinetAssetsHD(parentGroup, {
 
         const c = m.color;
         if (isPharm && c && c.g > 0.42 && c.g > c.r * 1.6 && c.g > c.b * 1.4 && !m.map) {
+          m.userData.dynamicMat = true;
           emissiveTargets.push({ mat: m, col: new THREE.Color('#22c55e'), base: 0.35, boost: 1.8 });
         }
         if ((isPharm || isCA) && m.transparent && m.opacity < 0.85) {
           o.castShadow = false;
         }
-        if (isLamp && c && (c.r + c.g + c.b) > 2.15) {
+        if (isLamp && /verre|led|opale|lentille|lens|glass|diffus/i.test(m.name || '')) {
+          m.userData.dynamicMat = true;
           emissiveTargets.push({ mat: m, col: new THREE.Color('#ffe4b0'), base: 0.12, boost: 2.2 });
         }
       }
     });
   };
 
+  const prepareBatchedBuilding = (scene, opts) => {
+    tuneModel(scene, opts);
+    const batch = mergeStaticMeshesByMaterial(scene, {
+      skipPredicate: o => Boolean(o.material?.userData?.dynamicMat || o.material?.transparent),
+    });
+    for (const g of batch.createdGeometries) ownedRes.push(g);
+    return scene;
+  };
+
   const ready = (async () => {
-    const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+    const loader = createSharedGltfLoader();
 
     try {
       const gltf = await parseGlb(loader, '/models/pharmacie_sanguinet.glb');
       if (gltf && !disposed) {
-        tuneModel(gltf.scene, { isPharm: true });
-        pharmGroup.add(gltf.scene);
+        const pharmLod = new THREE.LOD();
+        pharmLod.name = 'PharmacieLOD';
+        pharmLod.addLevel(prepareBatchedBuilding(gltf.scene, { isPharm: true }), 0, 0.06);
+        pharmGroup.add(pharmLod);
         onPharmacieReady?.();
+        try {
+          const g1 = await parseGlb(loader, '/models/pharmacie_sanguinet_lod1.glb');
+          if (g1 && !disposed) {
+            pharmLod.addLevel(prepareBatchedBuilding(g1.scene, { isPharm: true }), 200, 0.06);
+          }
+        } catch (e1) {
+          console.warn('[SanguinetAssetsHD] Pharmacie LOD1 :', e1);
+        }
+        try {
+          const g2 = await parseGlb(loader, '/models/pharmacie_sanguinet_lod2.glb');
+          if (g2 && !disposed) {
+            pharmLod.addLevel(prepareBatchedBuilding(g2.scene, { isPharm: true }), 520, 0.06);
+          }
+        } catch (e2) {
+          console.warn('[SanguinetAssetsHD] Pharmacie LOD2 :', e2);
+        }
       }
     } catch (e) {
       console.warn('[SanguinetAssetsHD] Pharmacie :', e);
@@ -603,8 +589,26 @@ export function createSanguinetAssetsHD(parentGroup, {
     try {
       const gltf = await parseGlb(loader, '/models/credit_agricole_sanguinet.glb');
       if (gltf && !disposed) {
-        tuneModel(gltf.scene, { isCA: true });
-        caGroup.add(gltf.scene);
+        const caLod = new THREE.LOD();
+        caLod.name = 'CreditAgricoleLOD';
+        caLod.addLevel(prepareBatchedBuilding(gltf.scene, { isCA: true }), 0, 0.06);
+        caGroup.add(caLod);
+        try {
+          const g1 = await parseGlb(loader, '/models/credit_agricole_sanguinet_lod1.glb');
+          if (g1 && !disposed) {
+            caLod.addLevel(prepareBatchedBuilding(g1.scene, { isCA: true }), 200, 0.06);
+          }
+        } catch (e1) {
+          console.warn('[SanguinetAssetsHD] Crédit Agricole LOD1 :', e1);
+        }
+        try {
+          const g2 = await parseGlb(loader, '/models/credit_agricole_sanguinet_lod2.glb');
+          if (g2 && !disposed) {
+            caLod.addLevel(prepareBatchedBuilding(g2.scene, { isCA: true }), 520, 0.06);
+          }
+        } catch (e2) {
+          console.warn('[SanguinetAssetsHD] Crédit Agricole LOD2 :', e2);
+        }
       }
     } catch (e) {
       console.warn('[SanguinetAssetsHD] Crédit Agricole :', e);
@@ -638,12 +642,51 @@ export function createSanguinetAssetsHD(parentGroup, {
           const halo = new THREE.Sprite(lampHaloMat);
           halo.scale.set(2.4, 2.4, 1);
           halo.position.set(p.x, gy + p.lampH, p.z);
-          const pool = new THREE.Mesh(lampPoolGeo, lampPoolMat);
-          pool.position.set(p.x, gy + 0.04, p.z);
-          pool.renderOrder = 1;
-          voirieGroup.add(halo, pool);
-          lampFX.push({ halo, pool, x: p.x, z: p.z, h: p.lampH });
+          voirieGroup.add(halo);
+          lampFX.push({ halo, x: p.x, z: p.z, h: p.lampH });
         }
+      }
+    }
+
+    const hqParkFiles = [...new Set(HQ_PARK_PLACEMENTS.map(p => p.file))];
+    const hqParkProtos = new Map();
+    await Promise.all(hqParkFiles.map(async file => {
+      try {
+        const gltf = await parseGlb(loader, `/props_v2/${file}.glb`);
+        if (!gltf || disposed) return;
+        hqParkProtos.set(file, prepareBatchedBuilding(gltf.scene, { isLamp: file.startsWith('lampadaire') }));
+      } catch (e) {
+        console.warn(`[ParkHQ] ${file} :`, e);
+      }
+    }));
+
+    if (!disposed) {
+      for (const p of HQ_PARK_PLACEMENTS) {
+        const proto = hqParkProtos.get(p.file);
+        if (!proto) continue;
+        const lod = new THREE.LOD();
+        lod.name = `ParkHQ_${p.file}`;
+        lod.addLevel(proto.clone(true), 0);
+        lod.addLevel(new THREE.Object3D(), 240);
+        const gy = sampleGroundYAt(p.x, p.z);
+        lod.position.set(p.x, gy + 0.01, p.z);
+        lod.rotation.y = p.yaw || 0;
+        villageGroup.add(lod);
+        placedProps.push({ obj: lod, x: p.x, z: p.z });
+
+        if (p.lampH) {
+          const halo = new THREE.Sprite(lampHaloMat);
+          halo.scale.set(2.2, 2.2, 1);
+          halo.position.set(p.x, gy + p.lampH, p.z);
+          voirieGroup.add(halo);
+          lampFX.push({ halo, x: p.x, z: p.z, h: p.lampH });
+        }
+      }
+      if (lampFX.length) {
+        lampPoolsInst = new THREE.InstancedMesh(lampPoolGeo, lampPoolMat, lampFX.length);
+        lampPoolsInst.renderOrder = 1;
+        lampPoolsInst.visible = nightLevel > 0.02;
+        voirieGroup.add(lampPoolsInst);
       }
     }
 
@@ -667,6 +710,39 @@ export function createSanguinetAssetsHD(parentGroup, {
     }
   })();
 
+  const colliders = [];
+  for (const vp of VOIRIE_PLACEMENTS) {
+    if (vp.file.startsWith('lampadaire_')) {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.24, kind: 'pole' });
+    } else if (vp.file.startsWith('panneau_')) {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.22, kind: 'pole' });
+    } else if (vp.file === 'barriere_pietonne_module_2m') {
+      const c = Math.cos(vp.yaw || 0), s = Math.sin(vp.yaw || 0);
+      for (const off of [-0.82, 0, 0.82]) {
+        colliders.push({ x: vp.x + off * c, z: vp.z - off * s, r: 0.22, kind: 'barrier' });
+      }
+    } else if (vp.file === 'barriere_urbaine_basse') {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.35, kind: 'barrier' });
+    } else if (vp.file.startsWith('jardiniere_')) {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.45, kind: 'furniture' });
+    } else if (vp.file === 'banc_metal_place') {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.62, kind: 'furniture' });
+    } else if (vp.file === 'poubelle_urbaine') {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.26, kind: 'pole' });
+    } else if (vp.file === 'conteneur_tri_vert') {
+      colliders.push({ x: vp.x, z: vp.z, r: 0.72, kind: 'furniture' });
+    }
+  }
+  for (const t of URBAN_TREES) {
+    colliders.push({ x: t.x, z: t.z, r: 0.34 * t.s, kind: 'tree' });
+  }
+  for (const item of VILLAGE_DECORS) {
+    colliders.push({ x: item.x, z: item.z, r: 0.85, kind: 'structure' });
+  }
+  for (const p of HQ_PARK_PLACEMENTS) {
+    colliders.push({ x: p.x, z: p.z, r: p.r, kind: p.kind });
+  }
+
   return {
     root,
     pharmGroup,
@@ -677,13 +753,15 @@ export function createSanguinetAssetsHD(parentGroup, {
     updateLayout,
     setNightGlow: applyNightGlow,
     setVisible: v => { root.visible = Boolean(v); },
+    colliders,
     dispose: () => {
       disposed = true;
-      for (const nl of nightPointLights) nl.light.dispose();
+      merger.dispose();
       const seen = new Set();
       for (const r of ownedRes) {
-        if (!r || seen.has(r)) continue;
+        if (!r || seen.has(r) || r.userData?.shared) continue;
         seen.add(r);
+        if (r.isMaterial) r.userData.disposed = true;
         r.dispose?.();
       }
       root.removeFromParent();

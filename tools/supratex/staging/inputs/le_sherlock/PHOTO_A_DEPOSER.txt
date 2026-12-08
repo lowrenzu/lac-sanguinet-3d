@@ -1,0 +1,5 @@
+Cible : Le Sherlock (place du bourg) (le_sherlock)
+Zone  : bourg (X=4105.0, Z=-60.0)
+Cotes : 14.0 x 8.5 x 10.5 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade commerciale 3/4 avec enseigne Le Sherlock

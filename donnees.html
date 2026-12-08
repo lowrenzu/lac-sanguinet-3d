@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#05080d" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071019'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
+<title>Données · Lac de Cazaux-Sanguinet 3D</title>
+<style>
+  :root { --bg:#05080d; --text:#f5f7fa; --muted:rgba(226,233,242,.62); --faint:rgba(226,233,242,.38); --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.16); --acc:#7dc4f2; --ease:cubic-bezier(.22,1,.36,1); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; color:var(--text); font-family:"IBM Plex Sans Variable","IBM Plex Sans",-apple-system,"Segoe UI",system-ui,sans-serif; font-weight:300; -webkit-font-smoothing:antialiased;
+    background: radial-gradient(70% 55% at 50% -10%, rgba(56,132,196,.22) 0%, transparent 70%), radial-gradient(60% 50% at 100% 100%, rgba(40,70,120,.12) 0%, transparent 70%), var(--bg); }
+  .shell { width:min(1180px, 100% - 40px); margin:0 auto; padding:20px 0 80px; }
+  .top { position:sticky; top:14px; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:48px; padding:8px 10px 8px 14px; border-radius:12px; background:rgba(12,17,25,.66); border:1px solid var(--line); backdrop-filter:saturate(160%) blur(18px); -webkit-backdrop-filter:saturate(160%) blur(18px); }
+  .top a { color:rgba(236,242,249,.86); text-decoration:none; font-size:12.5px; height:34px; display:inline-flex; align-items:center; padding:0 12px; border:1px solid var(--line-strong); border-radius:8px; background:rgba(255,255,255,.045); transition:color .25s, border-color .25s, background .25s; }
+  .top a:hover { color:#fff; border-color:rgba(125,196,242,.5); background:rgba(125,196,242,.14); }
+  .top-r { display:flex; align-items:center; gap:8px; }
+  .top button.top-btn { color:rgba(236,242,249,.86); background:rgba(255,255,255,.045); font:inherit; font-size:12.5px; height:34px; display:inline-flex; align-items:center; gap:6px; padding:0 12px; border:1px solid var(--line-strong); border-radius:8px; cursor:pointer; transition:color .25s, border-color .25s, background .25s; }
+  .top button.top-btn:hover { color:#fff; border-color:rgba(125,196,242,.5); background:rgba(125,196,242,.14); }
+  .eyebrow { display:inline-flex; align-items:center; gap:10px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .eyebrow::before { content:""; width:22px; height:1px; background:currentColor; opacity:.6; }
+  h1 { font-size:clamp(34px,5.4vw,60px); line-height:1.04; font-weight:400; letter-spacing:-.035em; margin:14px 0 14px;
+    background:linear-gradient(180deg,#fff 0%,#fff 45%,rgba(214,226,240,.72) 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { color:var(--muted); font-size:15px; line-height:1.6; max-width:640px; }
+  .facts { display:flex; gap:32px; margin:28px 0 48px; flex-wrap:wrap; }
+  .facts b { display:block; font-weight:400; font-size:22px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .facts span { font-size:12px; color:var(--faint); }
+  .grp { margin-bottom:36px; }
+  .grp h2 { display:flex; align-items:baseline; justify-content:space-between; font-size:12px; font-weight:400; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); padding-bottom:10px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .grp h2 span { font-family:"Geist Mono Variable",ui-monospace,monospace; letter-spacing:0; text-transform:none; color:var(--faint); }
+  .row { display:grid; grid-template-columns:56px 1fr auto 28px; align-items:center; gap:14px; padding:11px 12px; margin:0 -12px; border-radius:8px; text-decoration:none; color:var(--text); transition:background .2s, translate .35s var(--ease); }
+  .row:hover { background:rgba(125,196,242,.08); translate:3px 0; }
+  .ext { font-family:"Geist Mono Variable",ui-monospace,monospace; font-size:10.5px; color:var(--acc); border:1px solid rgba(125,196,242,.3); border-radius:5px; height:22px; display:grid; place-items:center; }
+  .nm { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .nm .t { font-size:14px; }
+  .nm .f { font-family:"Geist Mono Variable",ui-monospace,monospace; font-size:11.5px; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sz { text-align:right; font-family:"Geist Mono Variable",ui-monospace,monospace; font-size:12px; color:var(--muted); }
+  .sz small { display:block; font-size:10.5px; color:var(--faint); }
+  .dl { width:28px; height:28px; border-radius:8px; display:grid; place-items:center; border:1px solid var(--line); color:var(--muted); transition:background .22s, color .22s, border-color .22s; }
+  .row:hover .dl { background:rgba(125,196,242,.22); color:#f5f9ff; border-color:rgba(125,196,242,.56); }
+  .src { margin-top:48px; padding:20px 22px; border:1px solid var(--line); border-radius:12px; background:rgba(12,17,25,.66); backdrop-filter:blur(14px); color:var(--muted); font-size:13px; line-height:1.65; }
+  .src b { color:var(--text); font-weight:400; }
+  @media (max-width:640px) {
+    .shell { width:calc(100% - 24px); padding:14px 0 48px; }
+    .top { position:static; flex-wrap:wrap; margin-bottom:24px; padding:8px 10px; gap:8px; }
+    .top a, .top button.top-btn { height:34px; font-size:12px; padding:0 10px; }
+    .facts { gap:18px 24px; margin:20px 0 32px; }
+    .row { grid-template-columns:44px 1fr 28px; gap:10px; padding:10px 8px; margin:0 -8px; }
+    .sz { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top"><a href="./index.html">← Portail</a><div class="top-r"><a href="./assets.html">Tableau de bord des assets</a></div></div>
+  <span class="eyebrow">Lac de Cazaux-Sanguinet · Données</span>
+  <h1>Les données du lac</h1>
+  <p class="lead">Toutes les données utilisées par l’application 3D : bathymétrie, relief, orthophotos et couches vectorielles. Cliquez sur une ligne pour télécharger le fichier.</p>
+  <div class="facts"><div><b>45</b><span>fichiers</span></div><div><b>72,1 Mo</b><span>au total</span></div><div><b>21,6 m</b><span>profondeur maximale</span></div><div><b>20,70 m</b><span>niveau NGF</span></div></div>
+  
+  <section class="grp"><h2>Bathymétrie & relief<span>10 fichiers</span></h2>
+  <div class="tbl">
+    <a class="row" href="./data/depth_5m_u16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Profondeur haute résolution, maille 5 m</span><span class="f">depth_5m_u16.bin</span></span>
+      <span class="sz">9,1 Mo<small>1,2 Mo compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/depth_gourgue.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Métadonnées de la grille Gourgue</span><span class="f">depth_gourgue.json</span></span>
+      <span class="sz">104 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/depth_gourgue_u16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Profondeur de la vallée de la Gourgue</span><span class="f">depth_gourgue_u16.bin</span></span>
+      <span class="sz">2,2 Mo<small>254 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/depth_u16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Profondeur du lac (grille 16 bits)</span><span class="f">depth_u16.bin</span></span>
+      <span class="sz">2,3 Mo<small>424 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/relief_u16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Relief des berges (16 bits)</span><span class="f">relief_u16.bin</span></span>
+      <span class="sz">2,3 Mo<small>495 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sdf_5m_i16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Distance au rivage, maille 5 m</span><span class="f">sdf_5m_i16.bin</span></span>
+      <span class="sz">9,1 Mo<small>1,1 Mo compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sdf_i16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Distance au rivage (champ signé)</span><span class="f">sdf_i16.bin</span></span>
+      <span class="sz">2,3 Mo<small>465 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/zone_depth_u16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Profondeur de la zone détaillée</span><span class="f">zone_depth_u16.bin</span></span>
+      <span class="sz">2,3 Mo<small>406 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/zone_relief_u16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Relief de la zone détaillée</span><span class="f">zone_relief_u16.bin</span></span>
+      <span class="sz">2,3 Mo<small>361 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/zone_sdf_i16.bin" download>
+      <span class="ext">BIN</span>
+      <span class="nm"><span class="t">Distance au rivage, zone détaillée</span><span class="f">zone_sdf_i16.bin</span></span>
+      <span class="sz">2,3 Mo<small>288 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+  </div></section>
+  <section class="grp"><h2>Vecteurs & métadonnées<span>22 fichiers</span></h2>
+  <div class="tbl">
+    <a class="row" href="./data/admin_borders.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Limites communales</span><span class="f">admin_borders.json</span></span>
+      <span class="sz">1023 o<small>511 o compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/beaurivage_trees.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Arbres du port de Beaurivage</span><span class="f">beaurivage_trees.json</span></span>
+      <span class="sz">46 Ko<small>11 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/building_tints.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Teintes des bâtiments</span><span class="f">building_tints.json</span></span>
+      <span class="sz">6 Ko</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/buildings.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Bâtiments (IGN BD TOPO)</span><span class="f">buildings.json</span></span>
+      <span class="sz">494 Ko<small>191 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/caton_trees.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Arbres de la plage de Caton</span><span class="f">caton_trees.json</span></span>
+      <span class="sz">73 Ko<small>19 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/lake.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Contour et métadonnées du lac</span><span class="f">lake.json</span></span>
+      <span class="sz">43 Ko<small>14 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/lake_5m.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Métadonnées de la grille 5 m</span><span class="f">lake_5m.json</span></span>
+      <span class="sz">108 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/marine.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Balisage et repères nautiques</span><span class="f">marine.json</span></span>
+      <span class="sz">63 Ko<small>6 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_north.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">ortho_north.json</span><span class="f">ortho_north.json</span></span>
+      <span class="sz">87 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_ports.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">ortho_ports.json</span><span class="f">ortho_ports.json</span></span>
+      <span class="sz">55 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_sanguinet.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">ortho_sanguinet.json</span><span class="f">ortho_sanguinet.json</span></span>
+      <span class="sz">55 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_south.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">ortho_south.json</span><span class="f">ortho_south.json</span></span>
+      <span class="sz">86 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_wide.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">ortho_wide.json</span><span class="f">ortho_wide.json</span></span>
+      <span class="sz">82 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/quartiers_glb_manifest.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">quartiers_glb_manifest.json</span><span class="f">quartiers_glb_manifest.json</span></span>
+      <span class="sz">37 Ko</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/roads_cycleways.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Routes et pistes cyclables (OSM)</span><span class="f">roads_cycleways.json</span></span>
+      <span class="sz">252 Ko<small>89 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sanguinet_forest_trees.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Arbres de la forêt de Sanguinet</span><span class="f">sanguinet_forest_trees.json</span></span>
+      <span class="sz">486 Ko<small>162 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sanguinet_library_manifest.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">sanguinet_library_manifest.json</span><span class="f">sanguinet_library_manifest.json</span></span>
+      <span class="sz">302 Ko</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sanguinet_parks.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Parcs et espaces verts</span><span class="f">sanguinet_parks.json</span></span>
+      <span class="sz">3 Ko<small>1 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sanguinet_plots.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">sanguinet_plots.json</span><span class="f">sanguinet_plots.json</span></span>
+      <span class="sz">380 Ko<small>110 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/sanguinet_ports_trees.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">sanguinet_ports_trees.json</span><span class="f">sanguinet_ports_trees.json</span></span>
+      <span class="sz">50 Ko<small>13 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/water_level.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Niveau d’eau de référence (NGF)</span><span class="f">water_level.json</span></span>
+      <span class="sz">131 o</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/zone.json" download>
+      <span class="ext">JSON</span>
+      <span class="nm"><span class="t">Emprise de la zone détaillée</span><span class="f">zone.json</span></span>
+      <span class="sz">43 Ko<small>14 Ko compressé</small></span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+  </div></section>
+  <section class="grp"><h2>Orthophotos<span>12 fichiers</span></h2>
+  <div class="tbl">
+    <a class="row" href="./data/ortho.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto du lac (IGN BD ORTHO)</span><span class="f">ortho.webp</span></span>
+      <span class="sz">7,2 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_4k.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto du lac, version 4K légère</span><span class="f">ortho_4k.webp</span></span>
+      <span class="sz">2,3 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_north.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto nord</span><span class="f">ortho_north.webp</span></span>
+      <span class="sz">1,3 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_north_4k.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto nord, 4K</span><span class="f">ortho_north_4k.webp</span></span>
+      <span class="sz">1,2 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_ports.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto des ports</span><span class="f">ortho_ports.webp</span></span>
+      <span class="sz">3,2 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_ports_4k.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto des ports, 4K</span><span class="f">ortho_ports_4k.webp</span></span>
+      <span class="sz">2,0 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_sanguinet.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto de la baie de Sanguinet</span><span class="f">ortho_sanguinet.webp</span></span>
+      <span class="sz">3,4 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_south.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto sud</span><span class="f">ortho_south.webp</span></span>
+      <span class="sz">3,9 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_south_4k.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto sud, 4K</span><span class="f">ortho_south_4k.webp</span></span>
+      <span class="sz">2,3 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_wide.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto large</span><span class="f">ortho_wide.webp</span></span>
+      <span class="sz">5,9 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_wide_4k.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Orthophoto large, 4K</span><span class="f">ortho_wide_4k.webp</span></span>
+      <span class="sz">3,0 Mo</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+    <a class="row" href="./data/ortho_wide_preview.webp" download>
+      <span class="ext">WEBP</span>
+      <span class="nm"><span class="t">Aperçu de l’orthophoto large</span><span class="f">ortho_wide_preview.webp</span></span>
+      <span class="sz">123 Ko</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+  </div></section>
+  <section class="grp"><h2>Export<span>1 fichier</span></h2>
+  <div class="tbl">
+    <a class="row" href="./data/lac_sanguinet.kmz" download>
+      <span class="ext">KMZ</span>
+      <span class="nm"><span class="t">Lac pour Google Earth (KMZ)</span><span class="f">lac_sanguinet.kmz</span></span>
+      <span class="sz">44 Ko</span>
+      <span class="dl" aria-hidden="true">↓</span>
+    </a>
+  </div></section>
+  <div class="src" id="src"><b>Sources et licences.</b> Bathymétrie : SHOM / HOMONIM et relevés de sondage. Relief et orthophotos : IGN (LiDAR HD, BD ORTHO, BD TOPO), licence Etalab 2.0. Routes, pistes et balisage : © contributeurs OpenStreetMap (ODbL). Les grilles <b>.bin</b> sont des tableaux 16 bits ; leurs dimensions et emprises sont dans les fichiers <b>.json</b> associés.</div>
+</div>
+<script type="module" src="/src/siteNav.js"></script>
+</body>
+</html>

@@ -9,7 +9,6 @@ import * as THREE from 'three';
  */
 export function createSmoothFlight({ camera, controls, reducedMotion = false, minY = null }) {
   let state = null;
-  const baseFov = camera.fov;
   const sph0 = new THREE.Spherical();
   const sph1 = new THREE.Spherical();
   const sphCur = new THREE.Spherical();
@@ -32,15 +31,16 @@ export function createSmoothFlight({ camera, controls, reducedMotion = false, mi
   };
 
   const restoreFov = () => {
-    if (Math.abs(camera.fov - baseFov) > 0.01) {
-      camera.fov = baseFov;
+    const wantFov = state?.baseFov;
+    if (wantFov != null && Math.abs(camera.fov - wantFov) > 0.01) {
+      camera.fov = wantFov;
       camera.updateProjectionMatrix();
     }
   };
   const cancel = () => {
     if (state) {
-      state = null;
       restoreFov();
+      state = null;
     }
   };
   controls.addEventListener('start', cancel);
@@ -96,6 +96,7 @@ export function createSmoothFlight({ camera, controls, reducedMotion = false, mi
     state = {
       elapsed: 0,
       ms,
+      baseFov: camera.fov,
       r0: sph0.radius,
       r1: sph1.radius,
       p0: sph0.phi,
@@ -143,7 +144,7 @@ export function createSmoothFlight({ camera, controls, reducedMotion = false, mi
     camera.position.y += state.arcHeight * Math.pow(Math.sin(Math.PI * k), 1.12);
 
     if (state.fovPulse > 0.02) {
-      camera.fov = baseFov + state.fovPulse * Math.sin(Math.PI * k);
+      camera.fov = state.baseFov + state.fovPulse * Math.sin(Math.PI * k);
       camera.updateProjectionMatrix();
     }
 
@@ -159,8 +160,8 @@ export function createSmoothFlight({ camera, controls, reducedMotion = false, mi
     controls.enableDamping = prevDamp;
 
     if (k >= 1) {
-      state = null;
       restoreFov();
+      state = null;
     }
     return true;
   };
@@ -180,6 +181,7 @@ export function createSmoothFlight({ camera, controls, reducedMotion = false, mi
  */
 export function createClickPing(scene) {
   const group = new THREE.Group();
+  group.name = 'ClickPing3D';
   group.visible = false;
   group.renderOrder = 6;
   scene.add(group);

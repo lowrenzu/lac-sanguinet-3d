@@ -1,0 +1,5 @@
+Cible : Capitainerie du Port de Navarrosse (capitainerie_navarrosse)
+Zone  : navarrosse (X=-3300.0, Z=5340.0)
+Cotes : 16.5 x 6.5 x 11.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 de la capitainerie et du quai de Navarrosse (Biscarrosse)

@@ -1,9 +1,27 @@
 import * as THREE from 'three';
+import { extendMaterialShader } from './shaderUtils.js';
 
 /**
- * Végétation dunaire (oyats / joncs animés au vent) & bois flotté sur les plages du lac
- * (Caton, Beau-Rivage, Pavillon, Estey). Rendu en 2 InstancedMesh seulement (coût GPU minimal).
+ * Végétation dunaire (oyats / laîches animées au vent), bois flotté et roselières
+ * calibrées sur l'imagerie satellite Google Maps de la façade Sanguinet
+ * (Delta de la Gourgue, Av. de Losa, Ouest Estey / Méoule, Tchin-Tchan, Sabas / Aigrettes).
  */
+
+// Plages sableuses ouvertes & bassins portuaires vérifiés sur Google Maps satellite (aucun roseau)
+export function isClearSwimmingBeach(x, z) {
+  if (x >= 4880 && x <= 5105 && z >= -868 && z <= -690) return true; // Port & Plage de Beau-Rivage + Chez Madame
+  const dxPav = x - 4253, dzPav = z + 630;
+  if (dxPav * dxPav + dzPav * dzPav < 140 * 140) return true;        // Plage du Pavillon (~200 m sable ouvert)
+  const dxSan = x - 3722, dzSan = z + 363;
+  if (dxSan * dxSan + dzSan * dzSan < 56 * 56) return true;          // Anse Sandaya / Av. de Losa (~80 m)
+  const dxEst = x - 2770, dzEst = z + 40;
+  if (dxEst * dxEst + dzEst * dzEst < 78 * 78) return true;          // Bassin Port de l'Estey
+  const dxCat = x - 4808, dzCat = z + 1508;
+  if (dxCat * dxCat + dzCat * dzCat < 88 * 88) return true;          // Plage de Caton centre (~150 m)
+  const dxJm = x - 3476, dzJm = z + 330;
+  if (dxJm * dxJm + dzJm * dzJm < 28 * 28) return true;              // Mise à l'eau J'M Voile
+  return false;
+}
 
 function makeOyatsTexture() {
   const N = 512;
@@ -149,7 +167,7 @@ export function createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt }) {
   // Zones des 4 grandes plages sableuses du lac (emprises réelles)
   const BEACH_ZONES = [
     { name: 'Caton',       x0: 4540, x1: 4940, z0: -1580, z1: -1200, target: 1350, logs: 20 },
-    { name: 'Beaurivage',  x0: 4880, x1: 5055, z0: -1120, z1: -790,  target: 750,  logs: 12 },
+    { name: 'Beaurivage',  x0: 4880, x1: 5055, z0: -1120, z1: -932,  target: 420,  logs: 8 },
     { name: 'Pavillon',    x0: 4030, x1: 4470, z0: -810,  z1: -530,  target: 750,  logs: 12 },
     { name: 'Estey',       x0: 2790, x1: 3260, z0: -310,  z1: 20,    target: 550,  logs: 10 },
   ];
@@ -204,7 +222,7 @@ export function createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt }) {
     emissiveIntensity: 0.10,
     side: THREE.DoubleSide,
   });
-  tuftMat.onBeforeCompile = shader => {
+  extendMaterialShader(tuftMat, 'shore-oyats-sss', shader => {
     shader.uniforms.uWindTime = windUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uWindTime;\nvarying float vBladeH;`)
@@ -232,8 +250,7 @@ export function createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt }) {
   reflectedLight.directDiffuse += ( diffuseColor.rgb / PI ) * gSunCol * vec3( 1.24, 1.10, 0.62 ) * ( gWrap * 0.16 + gTrans * vBladeH * 0.54 );
 }
 #endif`);
-  };
-  tuftMat.customProgramCacheKey = () => 'shore-oyats-sss';
+  });
 
   const tuftMesh = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftTransforms.length);
   tuftMesh.receiveShadow = true;
@@ -303,6 +320,174 @@ export function createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt }) {
   logMesh.computeBoundingSphere();
   group.add(logMesh);
 
+  const ownedPackGeos = [];
+  const ownedPackMats = [];
+  const packMeshes = [];
+  const sectorGroups = []; // { obj, cx, cz, maxDist }
+  const detailMeshes = [];
+  let disposed = false;
+
+  // Amélioration asynchrone : laîches (oyats) + roselières calibrées Google Maps satellite + carex & rochers
+  import('./foliageTreeUpgrade.js').then(m => m.getPackLakeshoreAssets()).then(lake => {
+    if (disposed || !lake) return;
+    if (lake.deadGrass) {
+      const dg = lake.deadGrass.geo.clone();
+      dg.computeBoundingBox();
+      const dh = Math.max(0.01, dg.boundingBox.max.y - dg.boundingBox.min.y);
+      const s = 0.62 / dh;
+      dg.scale(s, s, s);
+      dg.computeBoundingBox();
+      dg.computeBoundingSphere();
+      ownedPackGeos.push(dg);
+      tuftMesh.geometry = dg;
+      tuftMat.map = lake.deadGrass.mat.map || tuftMat.map;
+      if (lake.deadGrass.mat.normalMap) tuftMat.normalMap = lake.deadGrass.mat.normalMap;
+      tuftMat.alphaTest = 0.42;
+      tuftMat.color.setRGB(1.45, 1.38, 1.15);
+      tuftMat.needsUpdate = true;
+    }
+
+    // 4 secteurs régionaux calibrés sur Google Maps satellite (frustum + distance culling par secteur)
+    const SATELLITE_SECTORS = [
+      {
+        id: 'gourgue_losa', cx: 3850, cz: -460, maxDist: 1750,
+        subs: [
+          { x0: 4385, x1: 4840, z0: -775, z1: -635, maxSd: 28, cattails: 185, dead: 95 },  // Delta Gourgue -> Est Pavillon
+          { x0: 2880, x1: 3940, z0: -535, z1: -140, maxSd: 34, cattails: 245, dead: 120 }, // Av. de Losa (La Pigne -> J'M Voile -> flancs Sandaya)
+        ],
+      },
+      {
+        id: 'estey_meoule', cx: 2150, cz: 320, maxDist: 1750,
+        subs: [
+          { x0: 2260, x1: 2745, z0: -225, z1: 65,   maxSd: 42, cattails: 165, dead: 80 },  // Ouest Port de l'Estey / Ruisseau Labeillera
+          { x0: 1580, x1: 2100, z0: 240,  z1: 1080, maxSd: 46, cattails: 175, dead: 85 },  // Pointe de Méoule & anses SO
+        ],
+      },
+      {
+        id: 'tchin_tchan', cx: 4950, cz: -1080, maxDist: 1500,
+        subs: [
+          { x0: 4860, x1: 5055, z0: -1300, z1: -865, maxSd: 18, cattails: 125, dead: 65 }, // Chemin de Tchin-Tchan (Beau-Rivage -> Caton SE)
+        ],
+      },
+      {
+        id: 'sabas_aigrettes', cx: 3600, cz: -1900, maxDist: 1850,
+        subs: [
+          { x0: 2700, x1: 4480, z0: -2320, z1: -1520, maxSd: 36, cattails: 235, dead: 115 }, // Sabas -> Aigrettes -> limite Gironde
+        ],
+      },
+    ];
+
+    const sharedCattailMat = lake.cattail ? lake.cattail.mat.clone() : null;
+    const sharedDeadMat = lake.deadGrass ? lake.deadGrass.mat.clone() : null;
+    if (sharedCattailMat) ownedPackMats.push(sharedCattailMat);
+    if (sharedDeadMat) ownedPackMats.push(sharedDeadMat);
+
+    const buildInstanced = (parent, geo, mat, pts, tintVar) => {
+      if (!geo || !mat || !pts.length) return null;
+      const im = new THREE.InstancedMesh(geo, mat, pts.length);
+      im.castShadow = false;
+      im.receiveShadow = true;
+      im.matrixAutoUpdate = false;
+      im.updateMatrix();
+      const c = new THREE.Color();
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.ry, 0);
+        dummy.scale.set(p.sx ?? p.sc, p.sy ?? p.sc, p.sx ?? p.sc);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+        if (tintVar) {
+          const v = 0.88 + rnd() * 0.22;
+          c.setRGB(v, v * (0.97 + rnd() * 0.05), v * 0.94);
+          im.setColorAt(i, c);
+        }
+      }
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      parent.add(im);
+      packMeshes.push(im);
+      return im;
+    };
+
+    const sampleSectorReeds = (subs, kind) => {
+      const pts = [];
+      for (const sub of subs) {
+        const target = kind === 'cattail' ? sub.cattails : sub.dead;
+        let placed = 0, tries = 0;
+        const maxTries = target * 36;
+        while (placed < target && tries < maxTries) {
+          tries++;
+          const wx = sub.x0 + rnd() * (sub.x1 - sub.x0);
+          const wz = sub.z0 + rnd() * (sub.z1 - sub.z0);
+          if (isClearSwimmingBeach(wx, wz)) continue;
+          const sd = sampleSdfAt(wx, wz);
+          const minSd = kind === 'cattail' ? -2.2 : -5.5;
+          const maxSd = kind === 'cattail' ? sub.maxSd : Math.min(sub.maxSd * 0.65, 16);
+          if (sd < minSd || sd > maxSd) continue;
+          // Regroupement organique en bancs de roseaux (comme sur la vue satellite)
+          const clump = Math.sin(wx * 0.052 + wz * 0.041) * Math.cos(wx * 0.037 - wz * 0.059) * 0.5 + 0.5;
+          if (clump < 0.26 && rnd() > 0.22) continue;
+          const y = sampleGroundYAt(wx, wz);
+          if (y < -0.52 || y > (kind === 'cattail' ? 0.55 : 0.95)) continue;
+          const baseY = sd > 0 ? Math.max(y, -0.45) - 0.05 : y - 0.04;
+          const sc = kind === 'cattail' ? (0.76 + rnd() * 0.58) : (0.82 + rnd() * 0.62);
+          pts.push({ x: wx, y: baseY, z: wz, ry: rnd() * Math.PI * 2, sx: sc * (0.90 + rnd() * 0.22), sy: sc });
+          placed++;
+        }
+      }
+      return pts;
+    };
+
+    for (const sec of SATELLITE_SECTORS) {
+      const sg = new THREE.Group();
+      sg.name = `ReedSector_${sec.id}`;
+      sg.matrixAutoUpdate = false;
+      sg.updateMatrix();
+      const catPts = sampleSectorReeds(sec.subs, 'cattail');
+      const deadPts = sampleSectorReeds(sec.subs, 'dead');
+      buildInstanced(sg, lake.cattail?.geo, sharedCattailMat, catPts, true);
+      buildInstanced(sg, lake.deadGrass?.geo, sharedDeadMat, deadPts, true);
+      if (sg.children.length) {
+        group.add(sg);
+        sectorGroups.push({ obj: sg, cx: sec.cx, cz: sec.cz, maxDist2: sec.maxDist * sec.maxDist });
+      }
+    }
+
+    const SHORE_ZONES = [
+      ...BEACH_ZONES,
+      { name: 'AvLac', x0: 4980, x1: 5400, z0: -920, z1: -480, target: 0, logs: 0 },
+    ];
+    const placeDetail = (asset, count, opts) => {
+      if (!asset || count <= 0) return;
+      const pts = [];
+      let tries = 0;
+      const maxTries = count * 30;
+      while (pts.length < count && tries < maxTries) {
+        tries++;
+        const bz = SHORE_ZONES[(rnd() * SHORE_ZONES.length) | 0];
+        const wx = bz.x0 + rnd() * (bz.x1 - bz.x0);
+        const wz = bz.z0 + rnd() * (bz.z1 - bz.z0);
+        if (isClearSwimmingBeach(wx, wz)) continue;
+        const sd = sampleSdfAt(wx, wz);
+        if (sd < opts.sdMin || sd > opts.sdMax) continue;
+        const y = sampleGroundYAt(wx, wz);
+        if (y < opts.yMin || y > opts.yMax) continue;
+        pts.push({ x: wx, y: y + (opts.yOff || 0), z: wz, ry: rnd() * Math.PI * 2, sc: opts.scMin + rnd() * opts.scSpan });
+      }
+      if (!pts.length) return;
+      const mat = asset.mat.clone();
+      ownedPackMats.push(mat);
+      const im = buildInstanced(group, asset.geo, mat, pts, opts.tintVar);
+      if (im) detailMeshes.push(im);
+    };
+
+    placeDetail(lake.duneGrass, 160, { sdMin: -18.0, sdMax: -4.5, yMin: 0.30, yMax: 8.0, yOff: -0.03, scMin: 0.75, scSpan: 0.50, tintVar: true });
+    placeDetail(lake.shoreRockA, 45, { sdMin: -5.5, sdMax: 0.4, yMin: -0.10, yMax: 1.2, yOff: -0.07, scMin: 0.65, scSpan: 0.80 });
+    placeDetail(lake.shoreRockB, 40, { sdMin: -6.0, sdMax: 0.5, yMin: -0.10, yMax: 1.2, yOff: -0.07, scMin: 0.65, scSpan: 0.85 });
+  }).catch(() => {});
+
   let enabled = true;
   return {
     group,
@@ -312,12 +497,25 @@ export function createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt }) {
     },
     update(sec, camPos) {
       if (!enabled) return;
-      // Masqué au-delà de 360 m d'altitude pour garder un coût nul en vue panoramique
-      const show = camPos.y < 360;
+      // Masqué au-delà de 380 m d'altitude pour garder un coût nul en vue panoramique
+      const show = camPos.y < 380;
       if (group.visible !== show) group.visible = show;
-      if (show) windUniform.value = sec;
+      if (!show) return;
+      windUniform.value = sec;
+      const showDetail = camPos.y < 220;
+      for (let i = 0; i < detailMeshes.length; i++) detailMeshes[i].visible = showDetail;
+      for (let i = 0; i < sectorGroups.length; i++) {
+        const s = sectorGroups[i];
+        const dx = camPos.x - s.cx, dz = camPos.z - s.cz;
+        s.obj.visible = (dx * dx + dz * dz) < s.maxDist2;
+      }
     },
     dispose() {
+      disposed = true;
+      for (const im of packMeshes) { im.dispose?.(); im.removeFromParent(); }
+      for (const s of sectorGroups) s.obj.removeFromParent();
+      for (const g of ownedPackGeos) g.dispose?.();
+      for (const m of ownedPackMats) m.dispose?.();
       tuftGeo.dispose();
       tuftTex.dispose();
       tuftMat.dispose();

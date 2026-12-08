@@ -111,7 +111,12 @@ export function createStadiumStand(parentGroup, { buildingsData, sampleGroundYAt
         o.geometry.dispose();
       }
     });
-    for (const m of [concrete, seatMat, membrane, steel]) m.dispose();
+    for (const m of [concrete, seatMat, membrane, steel]) {
+      if (m && !m.userData?.shared) {
+        m.userData.disposed = true;
+        m.dispose();
+      }
+    }
     if (root.parent) root.parent.remove(root);
   };
   return { root, updateLayout, setVisible: v => { root.visible = v; }, dispose };

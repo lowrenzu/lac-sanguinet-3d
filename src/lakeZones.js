@@ -1,5 +1,7 @@
 // Données légères des zones et emprises du lac de Cazaux-Sanguinet (séparées du rendu 3D zoneMapNav.js).
-export const LAKE_ZONES = [
+import { MAQUETTES_ACTIVES, carteZoneHref } from './maquettesConfig.js';
+
+const ZONES_RAW = [
   {
     id: 'lac',
     short: 'Lac entier',
@@ -98,3 +100,8 @@ export const LAKE_ZONES = [
     box: { cx: -1550, cz: -5150, len: 880, wid: 520, theta: 0 },
   },
 ];
+
+// Maquettes désactivées : chaque zone ouvre la carte du lac cadrée sur son emprise.
+export const LAKE_ZONES = MAQUETTES_ACTIVES
+  ? ZONES_RAW
+  : ZONES_RAW.map(z => (z.box ? { ...z, href: carteZoneHref(z.box), page: 'carte', mapsTo: z.page } : z));

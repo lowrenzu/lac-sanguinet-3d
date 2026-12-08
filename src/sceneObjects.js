@@ -5,6 +5,7 @@ import * as THREE from 'three';
  */
 export function createSoundingCursor(scene) {
   const group = new THREE.Group();
+  group.name = 'SoundingCursor3D';
   group.visible = false;
   scene.add(group);
 
@@ -142,6 +143,7 @@ export function createSoundingCursor(scene) {
  */
 export function createTransectTool(scene, sampleDepthAt) {
   const group = new THREE.Group();
+  group.name = 'BathymetricTransect3D';
   scene.add(group);
 
   const lineMat = new THREE.LineBasicMaterial({ color: '#ffd166' });
@@ -572,19 +574,20 @@ export function createIGNBuildings(scene, { buildingsData, getLandInfoAt, unifor
     if (hip && !isChurch) {
       if (h <= 5.2) hEave = Math.max(2.65, h - 0.55);
       else if (h <= 8.4) hEave = Math.max(4.55, h * 0.86 - 0.30);
-      else hEave = Math.min(9.1, 6.9 + (h - 8.4) * 0.44);
+      else hEave = Math.min(7.4, 6.2 + (h - 8.4) * 0.35);
     } else if (isChurch) {
       hEave = 7.8;
     }
 
     const seed = ((b * 0.6180339887) % 1) * 0.998 + 0.001;
     // Code de style architectural transmis dans la partie entière de aWall.z :
-    // 0 = maison landaise, 1 = école / mairie / bâtiment civique, 2 = résidence néo-landaise à colombages & arcades,
+    // 0 = maison landaise, 1 = école / mairie / bâtiment civique, 2 = résidence néo-landaise à colombages & arcades (cœur de bourg),
     // 3 = halle commerciale à toit-terrasse, 4 = église en pierre blonde.
+    const isCentralArcadeRes = h >= 9.4 && polyArea >= 240 && cx >= 4740 && cx <= 5120 && cz >= -460 && cz <= 40;
     const styleCode = isChurch ? 4
       : (!hip && polyArea >= 450) ? 3
-      : (hEave >= 6.4 || h >= 8.0) ? 2
-      : (polyArea >= 360) ? 1
+      : isCentralArcadeRes ? 2
+      : (polyArea >= 320 || h >= 8.6) ? 1
       : 0;
     const wallTag = styleCode + seed;
 
@@ -630,7 +633,7 @@ export function createIGNBuildings(scene, { buildingsData, getLandInfoAt, unifor
     }
 
     // Pavillons / belvédères R+3 en décroché sur les grandes résidences néo-landaises du centre-bourg (Place du Marché)
-    if (hip && !isChurch && h >= 10.0 && polyArea >= 650 && roofRects.length >= 2) {
+    if (styleCode === 2 && hip && !isChurch && h >= 10.0 && polyArea >= 650 && roofRects.length >= 2) {
       const cP = Math.cos(primaryTheta), snP = Math.sin(primaryTheta);
       const hPav = Math.min(h - 0.8, hEave + 2.65);
       if (cxDm === 48666 && czDm === -1125) {
@@ -681,7 +684,15 @@ export function createIGNBuildings(scene, { buildingsData, getLandInfoAt, unifor
   }
   geo.computeBoundingSphere();
 
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.02 });
+  const tslMod = globalThis.__LAKE_TSL__;
+  let mat;
+  let depthMat = null;
+  if (tslMod?.createIgnBuildingsMaterialTSL) {
+    const res = tslMod.createIgnBuildingsMaterialTSL({ uniforms, groundU, groundY, tints });
+    mat = res.mat;
+    depthMat = res.depthMat || null;
+  } else {
+  mat = new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.02 });
   mat.customProgramCacheKey = () => (tints ? 'ign-tints' : 'ign');
   mat.onBeforeCompile = sh => {
     sh.uniforms.uExag = uniforms.uExag;
@@ -919,9 +930,9 @@ vec3 landesFacade(vec3 wall, float u, float L, float y, float h, float bStyle, f
     float bi = floor(min(lu / pitch, nBay - 0.001));
     float cu = lu - (bi + 0.5) * pitch;
 
-    // Alternance douce entre travées enduit crème et travées briquolettes orangées (typique Place du Marché / Grands Lacs)
-    float brickBay = step(0.56, fract(seed * 11.7 + bi * 0.37 + fi * 0.23));
-    vec3 panel = mix(creamFill, brickFill, brickBay * 0.78);
+    // Alternance douce entre travées enduit crème et travées briquolettes terre cuite pâle
+    float brickBay = step(0.64, fract(seed * 11.7 + bi * 0.37 + fi * 0.23));
+    vec3 panel = mix(creamFill, brickFill, brickBay * 0.46);
 
     // Loggia en retrait toutes les ~4 travées sur les longues façades
     float isLoggia = (L >= 12.5 && nBay >= 4.0 && mod(bi + floor(seed * 5.0), 4.0) < 0.5) ? 1.0 : 0.0;
@@ -1058,17 +1069,19 @@ if (isRoof) {
     float bH1 = hashB(vWall.xy * 0.37 + vec2(3.1, 7.7));
     float bH2 = hashB(vWall.xy * 0.61 + vec2(19.4, 5.2));
     float bH3 = hashB(vWall.xy * 0.89 + vec2(11.3, 23.9));
-    vec3 freshTerra = srgbB(vec3(0.71, 0.34, 0.20));
-    vec3 warmOchre  = srgbB(vec3(0.79, 0.51, 0.31));
-    vec3 deepSienna = srgbB(vec3(0.55, 0.30, 0.20));
-    vec3 weathered  = srgbB(vec3(0.54, 0.44, 0.34));
+    vec3 freshTerra = srgbB(vec3(0.62, 0.36, 0.24));
+    vec3 warmOchre  = srgbB(vec3(0.72, 0.50, 0.34));
+    vec3 deepSienna = srgbB(vec3(0.49, 0.30, 0.21));
+    vec3 weathered  = srgbB(vec3(0.50, 0.42, 0.33));
     vec3 bPalette = mix(freshTerra, warmOchre, smoothstep(0.18, 0.82, bH1));
     bPalette = mix(bPalette, deepSienna, smoothstep(0.55, 1.0, bH2) * 0.58);
-    bPalette = mix(bPalette, weathered, smoothstep(0.62, 1.0, bH3) * 0.45);
+    bPalette = mix(bPalette, weathered, smoothstep(0.62, 1.0, bH3) * 0.52);
     // Moduler avec la luminance et la chaleur de l'orthophoto IGN pour rester fidèle au terrain
-    vec3 terraPhoto = mix(srgbB(vec3(0.62, 0.33, 0.20)), srgbB(vec3(0.77, 0.47, 0.30)), clamp((al - 0.08) * 5.2, 0.0, 1.0));
+    vec3 terraPhoto = mix(srgbB(vec3(0.56, 0.34, 0.22)), srgbB(vec3(0.70, 0.47, 0.32)), clamp((al - 0.08) * 5.2, 0.0, 1.0));
     float warm = clamp((avg.r - avg.b) * 5.5, 0.0, 1.0);
     roofCol = mix(bPalette, mix(weathered, terraPhoto, 0.45 + 0.55 * warm), 0.34);
+    float macroTileVar = noiseB(vW.xz * 0.32 + vWall.xy * 0.07);
+    roofCol *= 0.90 + 0.20 * macroTileVar;
 
     // Repère orienté selon la pente réelle du pan (vObjN.xz) : colonnes de tuiles canal (~28 cm) & rangs (~44 cm)
     vec2 sXZ = vObjN.xz;
@@ -1159,7 +1172,7 @@ vec3 shadeTint = mix(vec3(0.84, 0.88, 0.95), vec3(1.04, 1.02, 0.98), wallSun);
 vec3 litScale = shadeTint * baseAO * eavesAO * cornerAO;
 vec3 wallCol = plaster * litScale;
 if (!isRoof && vWall.z >= 0.0) {
-  float aa = 1.0 - smoothstep(0.35, 0.95, max(fwidth(vWall.x), fwidth(vLocalY)));
+  float aa = 1.0 - smoothstep(0.95, 2.25, max(fwidth(vWall.x), fwidth(vLocalY)));
   if (aa > 0.01) {
     float goldenGlow = 1.0 - smoothstep(0.16, 0.38, uSunDir.y);
     float fGlass = 0.0;
@@ -1180,7 +1193,8 @@ roughnessFactor = clamp(roughnessFactor + ignMossMask * 0.12, 0.08, 0.98);`)
 totalEmissiveRadiance += ignWinEmit;`);
   };
 
-  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depthMat.customProgramCacheKey = () => 'ign-bldg-depth-v1';
   depthMat.onBeforeCompile = sh => {
     sh.uniforms.uExag = uniforms.uExag;
     sh.uniforms.uGroundY = { value: groundY };
@@ -1192,9 +1206,10 @@ float bldgScale = 1.0 + (uExag - 1.0) * 0.012;
 float yGround = mix(uGroundY, aGround.x * landScale, aGround.y);
 transformed.y = yGround + transformed.y * bldgScale;`);
   };
+  }
 
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.customDepthMaterial = depthMat;
+  if (depthMat) mesh.customDepthMaterial = depthMat;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
@@ -1205,7 +1220,7 @@ transformed.y = yGround + transformed.y * bldgScale;`);
   const dispose = () => {
     geo.dispose();
     mat.dispose();
-    depthMat.dispose();
+    depthMat?.dispose?.();
   };
 
   return { mesh, dispose };

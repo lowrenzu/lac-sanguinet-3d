@@ -1,0 +1,25 @@
+{
+  "source": "Captures fournies du carrefour de la pharmacie et du centre de Sanguinet",
+  "version": 2,
+  "scale": "1 unité = 1 mètre",
+  "coordinate_system": "GLB Y vertical",
+  "files": [
+    "panneau_direction_d652",
+    "lampadaire_conique_blanc",
+    "lampadaire_double_rue",
+    "barriere_pietonne_module_2m",
+    "barriere_urbaine_basse",
+    "poubelle_urbaine",
+    "conteneur_tri_vert",
+    "bordure_beton_module_2m",
+    "ilot_trottoir_module_2m",
+    "passage_pieton_module",
+    "panneau_stationnement",
+    "panneau_cedez_passage",
+    "jardiniere_conique_creme",
+    "jardiniere_conique_grise",
+    "banc_metal_place"
+  ],
+  "status": "Modèles détaillés inspirés des photos, dimensions non relevées",
+  "preview": "apercu_kit.png"
+}

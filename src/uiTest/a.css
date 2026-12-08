@@ -188,6 +188,21 @@ html[data-ui="a"] body:not(#_1) :is(.vbtn, .pbtn, .pill-btn, .vit-mini-btn, .ep-
   box-shadow: var(--bs-sheen-hover), inset 0 -2px 0 #38bdf8 !important;
   color: #ffffff !important;
 }
+html[data-ui="a"] body:not(#_1) .ep-btn {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  height: auto !important;
+  min-height: 54px !important;
+  padding: 5px 8px !important;
+  line-height: 1.18 !important;
+}
+html[data-ui="a"] body:not(#_1) .ep-btn > span {
+  display: block !important;
+  line-height: 1.2 !important;
+}
 
 /* Segments (Rendu / Soleil / Archéo) */
 html[data-ui="a"] body:not(#_1) .seg {
@@ -265,6 +280,8 @@ html[data-ui="a"] body:not(#_1) #ui :is(.chips, .chips-2) {
   margin-top: 0 !important;
 }
 html[data-ui="a"] body:not(#_1) .chip {
+  display: inline-flex !important;
+  align-items: center !important;
   height: 28px !important;
   padding: 0 10px !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
@@ -295,6 +312,9 @@ html[data-ui="a"] body:not(#_1) .chip:has(#archeo:checked) {
 }
 html[data-ui="a"] body:not(#_1) .chip::before {
   content: "";
+  position: static !important;
+  margin: 0 !important;
+  flex-shrink: 0 !important;
   width: 14px !important;
   height: 8px !important;
   border-radius: 4px !important;

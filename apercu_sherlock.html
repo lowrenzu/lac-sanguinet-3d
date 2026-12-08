@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Le Sherlock — Asset 3D</title>
 <style>body{margin:0;background:#d5d7d4;font:14px system-ui;color:#25352e}canvas{display:block}header{position:absolute;top:25px;left:30px;pointer-events:none}h1{font-weight:450;font-size:28px;margin:5px 0}small{letter-spacing:3px;font-size:10px}p{font-size:12px}nav{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:6px}button,a{padding:10px 15px;background:#f5f4ecee;color:#26392e;border:1px solid #89978e55;border-radius:6px;text-decoration:none;font:12px system-ui;cursor:pointer}#status{position:absolute;top:24px;right:25px;font-size:12px}footer{position:absolute;bottom:20px;left:25px;font-size:10px;max-width:250px}</style></head>
-<body><header><small>SANGUINET · ASSETS DU VILLAGE</small><h1>Le Sherlock</h1><p>Laverie · Pizza · Bar-tabac</p></header><div id="status">Chargement du modèle…</div><nav><button data-view="perspective">Perspective</button><button data-view="front">Façade</button><button data-view="side">Pignon</button><button id="wire">Filaire</button><a href="/models/sherlock/le_sherlock.glb" download>GLB ↓</a></nav><footer>Souris : tourner · Molette : zoomer<br>Reconstruction d’après photos. Cotes et arrière estimés.</footer>
+<body><header><small>SANGUINET · ASSETS DU VILLAGE</small><h1>Le Sherlock</h1><p>Laverie · Pizza · Bar-tabac</p></header><div id="status">Chargement du modèle…</div><nav><button data-view="perspective">Perspective</button><button data-view="front">Façade</button><button data-view="side">Pignon</button><button id="wire">Filaire</button><a href="/models/le_sherlock.glb" download>GLB ↓</a></nav><footer>Souris : tourner · Molette : zoomer<br>Reconstruction d’après photos. Cotes et arrière estimés.</footer>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;document.body.append(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color('#d5d7d4');scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
@@ -13,7 +14,8 @@ const camera=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.1,200);camer
 scene.add(new THREE.HemisphereLight('#f2f6ff','#736b4e',2));const sun=new THREE.DirectionalLight('#fff1d7',3);sun.position.set(-15,24,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-18,right:18,top:15,bottom:-15,near:1,far:80});scene.add(sun);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:'#aaa99b',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.04;ground.receiveShadow=true;scene.add(ground);
 let model,wire=false;
-new GLTFLoader().load('/models/sherlock/le_sherlock.glb',g=>{model=g.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(model);document.getElementById('status').textContent='GLB · matériaux et textures intégrés';},undefined,e=>{document.getElementById('status').textContent='Échec du chargement du GLB';console.error(e);});
+const dracoLoader=new DRACOLoader().setDecoderPath('/draco/');
+new GLTFLoader().setDRACOLoader(dracoLoader).load('/models/le_sherlock.glb',g=>{model=g.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(model);document.getElementById('status').textContent='GLB · matériaux et textures intégrés';},undefined,e=>{document.getElementById('status').textContent='Échec du chargement du GLB';console.error(e);});
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{camera.position.set(...({front:[0,5,33],side:[-30,9,12],perspective:[-24,14,30]}[b.dataset.view]));control.target.set(0,2,1);});
 document.getElementById('wire').onclick=()=>{wire=!wire;model?.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))m.wireframe=wire;});};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});renderer.setAnimationLoop(()=>{control.update();renderer.render(scene,camera);});

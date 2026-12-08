@@ -7,9 +7,17 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { applyPoliigonPbr } from './pbrTextures.js';
+import { applyPoliigonPbr, getSharedHedgeTexture } from './pbrTextures.js';
+import { mountRealParkedCars, REAL_CAR_PALETTE } from './carFleetAssets.js';
+import {
+  isRueGrandsLacsBuilding,
+  isRueEgliseBuilding,
+  isPlaceMairieBuilding,
+  isSanguinetPatrimoineBuilding,
+  isSanguinetCenterBuilding,
+} from './buildingFilters.js';
 
-const BOUNDS = { x0: 2720, x1: 5400, z0: -1840, z1: 300 };
+const BOUNDS = { x0: 2650, x1: 5690, z0: -1980, z1: 1560 };
 
 function distPtToSegSq(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az;
@@ -20,27 +28,6 @@ function distPtToSegSq(px, pz, ax, az, bx, bz) {
   const rx = px - (ax + dx * t);
   const rz = pz - (az + dz * t);
   return rx * rx + rz * rz;
-}
-
-function makeHedgeTexture() {
-  const N = 256;
-  const cv = document.createElement('canvas'); cv.width = cv.height = N;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#2d4c24';
-  ctx.fillRect(0, 0, N, N);
-  let s = 8191;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  const cols = ['#1e3818', '#2a4a21', '#3b642c', '#4f7a35', '#689140'];
-  for (let i = 0; i < 2400; i++) {
-    ctx.fillStyle = cols[(rnd() * cols.length) | 0];
-    ctx.beginPath();
-    ctx.ellipse(rnd() * N, rnd() * N, 3 + rnd() * 5, 2 + rnd() * 4, rnd() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
 }
 
 function makeFenceTexture() {
@@ -76,6 +63,7 @@ export function createSanguinetStreetScenery(scene, {
   sampleGroundYAt,
   isMobile = false,
   maxAniso = 4,
+  skipResidentialFences = false,
 } = {}) {
   const root = new THREE.Group();
   root.name = 'SanguinetStreetScenery';
@@ -132,8 +120,16 @@ export function createSanguinetStreetScenery(scene, {
   const BCELL = 36;
   const bldgNear = new Map();
   for (let i = 0; i < buildingsData.length; i++) {
-    const cx = buildingsData[i][0] * 0.1;
-    const cz = buildingsData[i][1] * 0.1;
+    const b = buildingsData[i];
+    if (
+      isRueGrandsLacsBuilding(b)
+      || isRueEgliseBuilding(b)
+      || isPlaceMairieBuilding(b)
+      || isSanguinetPatrimoineBuilding(b)
+      || isSanguinetCenterBuilding(b)
+    ) continue;
+    const cx = b[0] * 0.1;
+    const cz = b[1] * 0.1;
     if (cx < BOUNDS.x0 || cx > BOUNDS.x1 || cz < BOUNDS.z0 || cz > BOUNDS.z1) continue;
     // Évite de surcharger l'hyper-centre Place de la Mairie déjà modélisé sur-mesure
     if (cx > 4885 && cx < 5045 && cz > -365 && cz < -275) continue;
@@ -237,6 +233,15 @@ export function createSanguinetStreetScenery(scene, {
   let seed = 90460;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
+  const isInHdStreetCorridor = (px, pz) => (
+    // Place de la Mairie / Café du Lac / Musée
+    (px >= 4855 && px <= 5015 && pz >= -395 && pz <= -205)
+    // Rue de l'Église / Parvis Saint-Sauveur (axe D652 SE)
+    || (px >= 4965 && px <= 5165 && pz >= -520 && pz <= -335 && Math.abs((pz + 345) - (-0.82 * (px - 4965))) < 28)
+    // Avenue des Grands Lacs HD (Mairie -> carrefour Nord-Ouest)
+    || (px >= 4695 && px <= 4935 && pz >= -265 && pz <= -15 && Math.abs((pz + 245) - (1.14 * (px - 4895))) < 32)
+  );
+
   const scanStreetProps = (lines, isMain) => {
     if (!Array.isArray(lines)) return;
     const fenceOff = isMain ? 5.65 : 4.35; // juste derrière le trottoir !
@@ -275,7 +280,7 @@ export function createSanguinetStreetScenery(scene, {
             const lx = cx + nx * lSide * lampOff;
             const lz = cz + nz * lSide * lampOff;
             const hd = nearestHouseDist(lx, lz);
-            if (hd < 44 && !hitsCrossRoad(lx, lz, lineId, 1.5)) {
+            if (hd < 44 && !hitsCrossRoad(lx, lz, lineId, 1.5) && !isInHdStreetCorridor(lx, lz)) {
               lamps.push({ x: lx, z: lz, yaw: yaw + (lSide > 0 ? -Math.PI * 0.5 : Math.PI * 0.5) });
               nextLamp = curD + (isMobile ? 46 : 32) + rnd() * 8;
             } else {
@@ -289,7 +294,7 @@ export function createSanguinetStreetScenery(scene, {
             const px = cx + nx * pSide * (parkOff + 1.55); // sur accotement / entrée bateau
             const pz = cz + nz * pSide * (parkOff + 1.55);
             const hd = nearestHouseDist(px, pz);
-            if (hd > 6.5 && hd < 28 && !hitsCrossRoad(px, pz, lineId, 3.2)) {
+            if (hd > 6.5 && hd < 28 && !hitsCrossRoad(px, pz, lineId, 3.2) && !isInHdStreetCorridor(px, pz)) {
               parkedCars.push({ x: px, z: pz, yaw: yaw + (pSide > 0 ? 0 : Math.PI), colorIdx: (rnd() * 8) | 0 });
               nextParked = curD + 38 + rnd() * 45;
             } else {
@@ -298,33 +303,37 @@ export function createSanguinetStreetScenery(scene, {
           }
 
           // Haies taillées, clôtures bois landaises & entrées gravillonnées de chaque côté
-          for (const side of [-1, 1]) {
-            const fx = cx + nx * side * fenceOff;
-            const fz = cz + nz * side * fenceOff;
-            const hd = nearestHouseDist(fx, fz);
-            if (hd < 5.2 || hd > 29) continue; // uniquement devant une vraie parcelle bâtie, sans toucher les murs !
-            if (hitsCrossRoad(fx, fz, lineId, 1.4)) continue;
+          // (désactivées lorsque sanguinetCadastrePlots fournit les vraies limites cadastrales Etalab)
+          if (!skipResidentialFences) {
+            for (const side of [-1, 1]) {
+              const fx = cx + nx * side * fenceOff;
+              const fz = cz + nz * side * fenceOff;
+              if (isInHdStreetCorridor(fx, fz)) continue;
+              const hd = nearestHouseDist(fx, fz);
+              if (hd < 5.2 || hd > 29) continue; // uniquement devant une vraie parcelle bâtie, sans toucher les murs !
+              if (hitsCrossRoad(fx, fz, lineId, 1.4)) continue;
 
-            const slotRoll = ((li * 31 + k * 17 + s * 7 + (side > 0 ? 3 : 0)) % 10);
-            if (slotRoll === 0) {
-              // Entrée de garage / allée gravillonnée + boîte aux lettres !
-              const dx = cx + nx * side * (fenceOff + 2.4);
-              const dz = cz + nz * side * (fenceOff + 2.4);
-              driveways.push({ x: dx, z: dz, yaw });
-              if (mailboxes.length < (isMobile ? 90 : 220)) {
-                mailboxes.push({
-                  x: fx + ux * 2.1,
-                  z: fz + uz * 2.1,
-                  yaw: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
-                });
-              }
-            } else if (((li + k) % 3) === 0) {
-              if (fences.length < (isMobile ? 550 : 1350)) {
-                fences.push({ x: fx, z: fz, yaw, h: 1.15 + (rnd() * 0.2) });
-              }
-            } else {
-              if (hedges.length < (isMobile ? 700 : 1650)) {
-                hedges.push({ x: fx, z: fz, yaw, h: 1.25 + (rnd() * 0.45), tone: rnd() });
+              const slotRoll = ((li * 31 + k * 17 + s * 7 + (side > 0 ? 3 : 0)) % 10);
+              if (slotRoll === 0) {
+                // Entrée de garage / allée gravillonnée + boîte aux lettres !
+                const dx = cx + nx * side * (fenceOff + 2.4);
+                const dz = cz + nz * side * (fenceOff + 2.4);
+                driveways.push({ x: dx, z: dz, yaw });
+                if (mailboxes.length < (isMobile ? 90 : 220)) {
+                  mailboxes.push({
+                    x: fx + ux * 2.1,
+                    z: fz + uz * 2.1,
+                    yaw: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
+                  });
+                }
+              } else if (((li + k) % 3) === 0) {
+                if (fences.length < (isMobile ? 550 : 1350)) {
+                  fences.push({ x: fx, z: fz, yaw, h: 1.15 + (rnd() * 0.2) });
+                }
+              } else {
+                if (hedges.length < (isMobile ? 700 : 1650)) {
+                  hedges.push({ x: fx, z: fz, yaw, h: 1.25 + (rnd() * 0.45), tone: rnd() });
+                }
               }
             }
           }
@@ -340,12 +349,28 @@ export function createSanguinetStreetScenery(scene, {
   const dummy = new THREE.Object3D();
   const cTmp = new THREE.Color();
 
+  const applyMetricBoxUVs = (geo, tileM = 1.25) => {
+    const pos = geo.attributes.position;
+    const nrm = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    if (!pos || !nrm || !uv) return geo;
+    const inv = 1 / tileM;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
+      if (ny >= nx && ny >= nz) uv.setXY(i, x * inv, z * inv);
+      else if (nx >= nz) uv.setXY(i, z * inv, y * inv);
+      else uv.setXY(i, x * inv, y * inv);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  };
+
   // 1. InstancedMesh Haies taillées
   if (hedges.length) {
-    const hGeo = track(new THREE.BoxGeometry(0.82, 1.0, 4.95));
+    const hGeo = track(applyMetricBoxUVs(new THREE.BoxGeometry(0.82, 1.0, 4.95), 1.25));
     hGeo.translate(0, 0.5, 0);
-    const hTex = track(makeHedgeTexture());
-    hTex.repeat.set(3.2, 1.0);
+    const hTex = getSharedHedgeTexture({ repeat: [1, 1], maxAniso });
     const hMat = track(new THREE.MeshStandardMaterial({ map: hTex, roughness: 0.92 }));
     const hInst = new THREE.InstancedMesh(hGeo, hMat, hedges.length);
     const HEDGE_TINTS = [new THREE.Color('#95b884'), new THREE.Color('#80a672'), new THREE.Color('#adc488'), new THREE.Color('#749968')];
@@ -378,6 +403,11 @@ export function createSanguinetStreetScenery(scene, {
     postL.translate(0, 0.54, -2.42);
     const postR = new THREE.BoxGeometry(0.22, 1.08, 0.22);
     postR.translate(0, 0.54, 2.42);
+    for (const pg of [postL, postR]) {
+      const puv = pg.attributes.uv;
+      for (let i = 0; i < puv.count; i++) puv.setXY(i, 0.25 + puv.getX(i) * 0.5, 0.05 + puv.getY(i) * 0.37);
+      puv.needsUpdate = true;
+    }
     const fGeo = track(mergeGeometries([fPanel, postL, postR], false));
     fPanel.dispose(); postL.dispose(); postR.dispose();
 
@@ -414,7 +444,7 @@ export function createSanguinetStreetScenery(scene, {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     }));
-    applyPoliigonPbr(dwMat, 'gravel', { repeat: [2, 2], maxAniso, normalScale: 0.75, tint: '#d8cfc0', trackArr: disposables });
+    applyPoliigonPbr(dwMat, 'gt:gravel_verge', { repeat: [2, 2], maxAniso, normalScale: 0.82, tint: '#eee4d2', trackArr: disposables });
     const dwInst = new THREE.InstancedMesh(dwGeo, dwMat, driveways.length);
     for (let i = 0; i < driveways.length; i++) {
       const d = driveways[i];
@@ -507,58 +537,20 @@ export function createSanguinetStreetScenery(scene, {
     track(poleInst); track(bulbInst);
   }
 
-  // 6. Voitures stationnées le long des rues résidentielles (2 draw calls : carrosserie vernie + vitres/roues)
+  // 6. Vraies voitures stationnées le long des rues résidentielles (instancing pack LOD1 partagé)
   if (parkedCars.length) {
-    const lower = new THREE.BoxGeometry(1.72, 0.54, 4.15);
-    lower.translate(0, 0.48, 0);
-    const cabin = new THREE.BoxGeometry(1.48, 0.50, 2.15);
-    cabin.translate(0, 0.98, -0.18);
-    const carBodyGeo = track(mergeGeometries([lower, cabin], false));
-    lower.dispose(); cabin.dispose();
-
-    const wGeo = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10);
-    wGeo.rotateZ(Math.PI / 2);
-    const wParts = [[-0.82, 0.31, 1.26], [0.82, 0.31, 1.26], [-0.82, 0.31, -1.26], [0.82, 0.31, -1.26]].map(([x, y, z]) => {
-      const c = wGeo.clone(); c.translate(x, y, z); return c;
-    });
-    const win = new THREE.BoxGeometry(1.51, 0.40, 2.02);
-    win.translate(0, 0.98, -0.18);
-    wParts.push(win);
-    wGeo.dispose();
-    const carTrimGeo = track(mergeGeometries(wParts, false));
-    for (const p of wParts) p.dispose();
-
-    const carBodyMat = track(new THREE.MeshPhysicalMaterial({ roughness: 0.28, metalness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12 }));
-    const carTrimMat = track(new THREE.MeshStandardMaterial({ color: '#18202a', roughness: 0.55, metalness: 0.25 }));
-
-    const bInst = new THREE.InstancedMesh(carBodyGeo, carBodyMat, parkedCars.length);
-    const tInst = new THREE.InstancedMesh(carTrimGeo, carTrimMat, parkedCars.length);
-    const PARK_COLS = [
-      new THREE.Color('#f1f5f9'), new THREE.Color('#334155'), new THREE.Color('#1e3a5f'),
-      new THREE.Color('#991b1b'), new THREE.Color('#64748b'), new THREE.Color('#d6d3d1'),
-      new THREE.Color('#0f766e'), new THREE.Color('#cbd5e1'),
-    ];
-    for (let i = 0; i < parkedCars.length; i++) {
-      const p = parkedCars[i];
-      dummy.position.set(p.x, sampleGroundYAt(p.x, p.z) + 0.02, p.z);
-      dummy.rotation.set(0, p.yaw, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      bInst.setMatrixAt(i, dummy.matrix);
-      tInst.setMatrixAt(i, dummy.matrix);
-      bInst.setColorAt(i, PARK_COLS[p.colorIdx % PARK_COLS.length]);
-    }
-    bInst.instanceMatrix.needsUpdate = true;
-    tInst.instanceMatrix.needsUpdate = true;
-    if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
-    bInst.castShadow = !isMobile;
-    bInst.receiveShadow = true;
-    bInst.computeBoundingSphere();
-    tInst.computeBoundingSphere();
-    bInst.matrixAutoUpdate = false; bInst.updateMatrix();
-    tInst.matrixAutoUpdate = false; tInst.updateMatrix();
-    root.add(bInst, tInst);
-    track(bInst); track(tInst);
+    const parkedCarsCtrl = mountRealParkedCars(
+      root,
+      parkedCars.map(p => ({
+        x: p.x,
+        y: sampleGroundYAt(p.x, p.z) + 0.02,
+        z: p.z,
+        yaw: p.yaw,
+        color: REAL_CAR_PALETTE[p.colorIdx % REAL_CAR_PALETTE.length],
+      })),
+      { name: 'StreetParkedRealCars', castShadow: !isMobile, allowVan: false, allowSport: true }
+    );
+    track({ dispose: () => parkedCarsCtrl.dispose() });
   }
 
   const setNightGlow = lvl => {
@@ -566,9 +558,21 @@ export function createSanguinetStreetScenery(scene, {
   };
 
   const dispose = () => {
-    for (const d of disposables) d?.dispose?.();
+    for (const d of disposables) {
+      if (!d || d.userData?.shared) continue;
+      if (d.isMaterial) d.userData.disposed = true;
+      d.dispose?.();
+    }
     root.removeFromParent();
   };
 
-  return { root, setNightGlow, dispose };
+  const colliders = [];
+  for (let i = 0; i < lamps.length; i++) {
+    colliders.push({ x: lamps[i].x, z: lamps[i].z, r: 0.22, kind: 'pole' });
+  }
+  for (let i = 0; i < mailboxes.length; i++) {
+    colliders.push({ x: mailboxes[i].x, z: mailboxes[i].z, r: 0.24, kind: 'pole' });
+  }
+
+  return { root, setNightGlow, dispose, colliders };
 }

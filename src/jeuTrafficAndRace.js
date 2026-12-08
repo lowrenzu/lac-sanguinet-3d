@@ -5,18 +5,7 @@
 //    pulsing ground ring, floating 3D GPS arrow above player car, and localStorage best time.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loadNormalizedGLB, paintVehicleGLB } from './explorerVehicles.js';
-
-const AI_GLB_SPECS = [
-    { file: './models/car_ferrari_testarossa.glb', len: 4.45, facePlusZ: true },
-    { file: './models/car_golf_r32.glb', len: 4.15, facePlusZ: true },
-    { file: './models/explorer_car.glb', len: 4.48, facePlusZ: true },
-    { file: './models/explorer_van.glb', len: 5.20, facePlusZ: true },
-    { file: './models/car_mercedes_w202.glb', len: 4.49, facePlusZ: true },
-    { file: './models/car_ferrari_308.glb', len: 4.23, facePlusZ: true },
-    { file: './models/car_aston_vanquish.glb', len: 4.68, facePlusZ: true },
-];
+import { loadRealCarFleet } from './carFleetAssets.js';
 
 const AI_CAR_COLORS = [
     0xf4f5f7, // Blanc Perle
@@ -31,7 +20,7 @@ const AI_CAR_COLORS = [
     0x2a6f97, // Bleu Océan
 ];
 
-function computePathMetrics(pts) {
+function computePathMetrics(pts, kind = 'main') {
     const cum = new Float32Array(pts.length);
     let total = 0;
     for (let i = 1; i < pts.length; i++) {
@@ -40,7 +29,9 @@ function computePathMetrics(pts) {
         total += Math.hypot(dx, dz);
         cum[i] = total;
     }
-    return { pts, cum, total };
+    const laneOff = kind === 'main' ? 1.82 : (kind === 'local' ? 1.38 : 1.72);
+    const roadYOff = kind === 'main' ? 0.23 : (kind === 'local' ? 0.20 : 0.22);
+    return { pts, cum, total, kind, laneOff, roadYOff };
 }
 
 function samplePolyline(metric, dist, out) {
@@ -65,7 +56,7 @@ function samplePolyline(metric, dist, out) {
     out.fz = (z1 - z0) / segLen;
 }
 
-export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCars = 16 }) {
+export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCars = 10 }) {
     const group = new THREE.Group();
     group.name = 'ai-traffic';
     scene.add(group);
@@ -73,83 +64,18 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
     // Filter meaningful drivable roads inside Sanguinet
     const metrics = [];
     for (let i = 0; i < roadPaths.length; i++) {
-        const p = roadPaths[i];
+        const raw = roadPaths[i];
+        const p = Array.isArray(raw) ? raw : raw?.pts;
+        const kind = Array.isArray(raw) ? 'main' : (raw?.kind || 'main');
         if (!p || p.length < 2) continue;
-        const m = computePathMetrics(p);
+        const m = computePathMetrics(p, kind);
         if (m.total >= 95) metrics.push(m);
     }
     metrics.sort((a, b) => b.total - a.total);
 
-    // 3 silhouettes sculptées (Berline, Citadine, SUV) extrudées avec biseaux + vernis clearcoat (0 allocation/frame)
-    function makeProfileGeo(pts2d, width) {
-        const sh = new THREE.Shape();
-        sh.moveTo(pts2d[0][0], pts2d[0][1]);
-        for (let i = 1; i < pts2d.length; i++) sh.lineTo(pts2d[i][0], pts2d[i][1]);
-        sh.closePath();
-        const g = new THREE.ExtrudeGeometry(sh, {
-            depth: width,
-            bevelEnabled: true,
-            bevelThickness: 0.08,
-            bevelSize: 0.06,
-            bevelSegments: 2,
-            curveSegments: 2,
-        });
-        // Extrude est dans le plan XY (X = longueur Z voiture, Y = hauteur), extrudé selon Z -> on pivote pour orienter +Z vers l'avant
-        g.translate(0, 0, -width * 0.5);
-        g.rotateY(-Math.PI / 2);
-        g.computeVertexNormals();
-        return g;
-    }
-
-    const bodyGeos = [
-        // 0 : Coupé Sport Vice (capot plongeant, arrière fastback)
-        makeProfileGeo([
-            [-2.14, 0.26], [2.16, 0.26], [2.20, 0.58], [1.96, 0.80], [1.02, 0.92],
-            [0.38, 1.32], [-0.94, 1.32], [-1.62, 0.92], [-2.10, 0.86], [-2.20, 0.54],
-        ], 1.68),
-        // 1 : Citadine compacte (arrière hayon dynamique)
-        makeProfileGeo([
-            [-1.88, 0.28], [1.92, 0.28], [1.96, 0.60], [1.74, 0.84], [0.96, 0.96],
-            [0.36, 1.42], [-1.22, 1.40], [-1.76, 1.00], [-1.92, 0.62],
-        ], 1.62),
-        // 2 : Pick-up Surfeur des Landes (cabine haute + benne arrière)
-        makeProfileGeo([
-            [-2.24, 0.36], [2.20, 0.36], [2.26, 0.76], [2.08, 1.06], [1.14, 1.12],
-            [0.54, 1.68], [-0.42, 1.68], [-0.52, 1.12], [-2.18, 1.12], [-2.26, 0.72],
-        ], 1.78),
-        // 3 : Van Combi Plage (silhouette arrondie surf van)
-        makeProfileGeo([
-            [-2.15, 0.32], [2.15, 0.32], [2.22, 0.86], [2.04, 1.48], [1.65, 1.82],
-            [-1.85, 1.82], [-2.12, 1.36], [-2.20, 0.72],
-        ], 1.76),
-        // 4 : Berline Gendarmerie Sanguinet (patrouille rapide)
-        makeProfileGeo([
-            [-2.12, 0.28], [2.14, 0.28], [2.18, 0.62], [1.96, 0.84], [1.08, 0.96],
-            [0.46, 1.40], [-0.88, 1.40], [-1.52, 0.98], [-2.08, 0.90], [-2.18, 0.58],
-        ], 1.68),
-    ];
-    const glassGeos = [
-        // Pare-brise + vitrages latéraux teintés
-        makeProfileGeo([[0.90, 0.92], [0.38, 1.28], [-0.90, 1.28], [-1.48, 0.92]], 1.56),
-        makeProfileGeo([[0.84, 0.96], [0.36, 1.37], [-1.18, 1.35], [-1.60, 1.00]], 1.50),
-        makeProfileGeo([[1.02, 1.12], [0.54, 1.62], [-0.36, 1.62], [-0.44, 1.12]], 1.66),
-        makeProfileGeo([[1.92, 1.08], [1.62, 1.70], [-1.72, 1.70], [-1.96, 1.18]], 1.64),
-        makeProfileGeo([[0.94, 0.96], [0.46, 1.35], [-0.86, 1.35], [-1.38, 0.98]], 1.56),
-    ];
-
-    const bumperGeo = new THREE.BoxGeometry(1.78, 0.22, 0.16);
-    const grilleGeo = new THREE.BoxGeometry(0.92, 0.20, 0.08);
-    const plateGeo = new THREE.BoxGeometry(0.46, 0.11, 0.04);
-    const spoilerGeo = new THREE.BoxGeometry(1.56, 0.08, 0.28);
-    const roofRackGeo = new THREE.BoxGeometry(1.18, 0.06, 1.45);
-    const surfboardGeo = new THREE.BoxGeometry(0.48, 0.06, 2.05);
-    const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 10);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const rimGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.235, 8);
-    rimGeo.rotateZ(Math.PI / 2);
-    const lightGeo = new THREE.BoxGeometry(0.36, 0.12, 0.08);
-    const tailStripGeo = new THREE.BoxGeometry(1.48, 0.09, 0.07);
+    // Flotte réelle LOD1 (/cars_v2/sanguinet_cars_lod1.glb) + ombre portée dynamique (0 allocation/frame)
     const beaconGeo = new THREE.BoxGeometry(0.42, 0.11, 0.20);
+    const lightStripGeo = new THREE.BoxGeometry(0.28, 0.06, 0.05);
     const shadowGeo = new THREE.PlaneGeometry(2.45, 4.95);
     shadowGeo.rotateX(-Math.PI / 2);
 
@@ -169,69 +95,35 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
         transparent: true,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -2,
+        polygonOffsetFactor: -8,
+        polygonOffsetUnits: -8,
     });
 
-    const glassMat = new THREE.MeshPhysicalMaterial({
-        color: 0x111c29,
-        emissive: 0xffc88a,
-        emissiveIntensity: 0.06,
-        roughness: 0.12,
-        metalness: 0.22,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.10,
-    });
-    const trimMat = new THREE.MeshStandardMaterial({
-        color: 0x1b2026,
-        roughness: 0.78,
-        metalness: 0.18,
-    });
-    const chromeMat = new THREE.MeshStandardMaterial({
-        color: 0xd8e0e8,
-        roughness: 0.22,
-        metalness: 0.86,
-    });
-    const plateMat = new THREE.MeshStandardMaterial({
-        color: 0xf1f5f9,
-        roughness: 0.5,
-        metalness: 0.1,
-    });
-    const tireMat = new THREE.MeshStandardMaterial({
-        color: 0x14171c,
-        roughness: 0.9,
-        metalness: 0.05,
-    });
     const headLightMat = new THREE.MeshStandardMaterial({
         color: 0xfff8e4,
-        emissive: 0xffe9b5,
-        emissiveIntensity: 0.9,
+        emissive: 0xfff0c8,
+        emissiveIntensity: 1.35,
         roughness: 0.15,
     });
     const tailLightMat = new THREE.MeshStandardMaterial({
-        color: 0xdc1e28,
-        emissive: 0xff1e28,
-        emissiveIntensity: 0.85,
-        roughness: 0.2,
+        color: 0xff3b3b,
+        emissive: 0xff1e24,
+        emissiveIntensity: 1.45,
+        roughness: 0.18,
     });
-    const bodyMats = AI_CAR_COLORS.map((hex) => new THREE.MeshPhysicalMaterial({
-        color: hex,
-        roughness: 0.26,
-        metalness: 0.36,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.10,
-    }));
 
-    const policeBodyMat = new THREE.MeshPhysicalMaterial({
-        color: 0x12326b,
+    const bodyMats = AI_CAR_COLORS.map((hex) => new THREE.MeshStandardMaterial({
+        color: hex,
         roughness: 0.24,
         metalness: 0.42,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.10,
-    });
-    const surfBoardMat = new THREE.MeshStandardMaterial({
-        color: 0xf43f5e,
-        roughness: 0.35,
-        metalness: 0.1,
+        envMapIntensity: 1.35,
+    }));
+
+    const policeBodyMat = new THREE.MeshStandardMaterial({
+        color: 0x12326b,
+        roughness: 0.22,
+        metalness: 0.44,
+        envMapIntensity: 1.35,
     });
     const beaconBlueMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
@@ -250,113 +142,70 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
     const radarPositions = [];
     const candidateCount = Math.min(metrics.length, 36);
     const spawnCount = candidateCount > 0 ? Math.min(maxCars, candidateCount * 2) : 0;
+    let trafficDisposed = false;
 
-    // Pré-fusion des sous-pièces statiques par matériau pour chacun des 5 archétypes low-poly
-    const bakePart = (geo, x, y, z) => {
-        let g = geo.index ? geo.toNonIndexed() : geo.clone();
-        g.translate(x, y, z);
-        return g;
-    };
-    const mergeParts = (list) => {
-        const merged = mergeGeometries(list, false);
-        for (let i = 0; i < list.length; i++) list[i].dispose();
-        return merged;
-    };
-    const archetypeMerged = [0, 1, 2, 3, 4].map((shapeIdx) => {
-        const isCompact = shapeIdx === 1;
-        const isPickup = shapeIdx === 2;
-        const isVan = shapeIdx === 3;
-        const fZ = isCompact ? 1.94 : isPickup ? 2.24 : isVan ? 2.18 : 2.16;
-        const rZ = isCompact ? -1.90 : isPickup ? -2.24 : isVan ? -2.16 : -2.14;
-        const wheelZ = isCompact ? 1.18 : 1.32;
-        const wheelX = (isPickup || isVan) ? 0.88 : 0.83;
-        const hlY = isPickup ? 0.84 : isVan ? 0.74 : 0.66;
-        const wheelOffsets = [
-            [-wheelX, 0.33, wheelZ], [wheelX, 0.33, wheelZ],
-            [-wheelX, 0.33, -wheelZ], [wheelX, 0.33, -wheelZ],
-        ];
-        const trimParts = [
-            bakePart(bumperGeo, 0, 0.36, fZ - 0.02),
-            bakePart(bumperGeo, 0, 0.36, rZ + 0.02),
-        ];
-        if (shapeIdx === 0) {
-            trimParts.push(bakePart(spoilerGeo, 0, 1.00, rZ + 0.22));
-        } else if (isVan) {
-            trimParts.push(bakePart(roofRackGeo, 0, 1.86, -0.10));
-        }
-        return {
-            trim: mergeParts(trimParts),
-            chrome: mergeParts([
-                bakePart(grilleGeo, 0, isPickup ? 0.76 : 0.58, fZ + 0.04),
-                ...wheelOffsets.map(([wx, wy, wz]) => bakePart(rimGeo, wx, wy, wz)),
-            ]),
-            plates: mergeParts([
-                bakePart(plateGeo, 0, 0.38, fZ + 0.08),
-                bakePart(plateGeo, 0, 0.44, rZ - 0.07),
-            ]),
-            tires: mergeParts(wheelOffsets.map(([wx, wy, wz]) => bakePart(wheelGeo, wx, wy, wz))),
-            headlights: mergeParts([
-                bakePart(lightGeo, -0.62, hlY, fZ + 0.03),
-                bakePart(lightGeo, 0.62, hlY, fZ + 0.03),
-            ]),
-            taillight: bakePart(tailStripGeo, 0, hlY + 0.06, rZ - 0.04),
-        };
-    });
+    const shadowInst = spawnCount > 0 ? new THREE.InstancedMesh(shadowGeo, shadowMat, spawnCount) : null;
+    if (shadowInst) {
+        shadowInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        shadowInst.frustumCulled = false;
+        shadowInst.renderOrder = 8;
+        group.add(shadowInst);
+    }
+    const shDummy = new THREE.Object3D();
 
+    const carNodes = [];
     function buildCarMesh(colorIdx) {
         const root = new THREE.Group();
-        const shapeIdx = colorIdx % bodyGeos.length;
-        const isPolice = shapeIdx === 4;
-        const bodyMat = isPolice ? policeBodyMat : bodyMats[colorIdx % bodyMats.length];
-        const mArch = archetypeMerged[shapeIdx];
-
-        const body = new THREE.Mesh(bodyGeos[shapeIdx], bodyMat);
-        body.castShadow = true;
-        body.receiveShadow = true;
-        root.add(body);
-
-        const glass = new THREE.Mesh(glassGeos[shapeIdx], glassMat);
-        glass.scale.set(1.07, 1.0, 1.015);
-        root.add(glass);
-
-        const sh = new THREE.Mesh(shadowGeo, shadowMat);
-        sh.position.set(0, 0.04, 0);
-        root.add(sh);
-
-        root.add(
-            new THREE.Mesh(mArch.trim, trimMat),
-            new THREE.Mesh(mArch.chrome, chromeMat),
-            new THREE.Mesh(mArch.plates, plateMat),
-            new THREE.Mesh(mArch.tires, tireMat),
-            new THREE.Mesh(mArch.headlights, headLightMat),
-            new THREE.Mesh(mArch.taillight, tailLightMat),
-        );
-
-        // Planche de surf sur le pick-up & le combi plage
-        if (shapeIdx === 2 || shapeIdx === 3) {
-            const sb = new THREE.Mesh(surfboardGeo, surfBoardMat);
-            sb.position.set(0.18, shapeIdx === 3 ? 1.92 : 1.18, shapeIdx === 3 ? -0.1 : -1.25);
-            sb.rotation.y = 0.06;
-            root.add(sb);
-        }
-        // Gyrophare Gendarmerie de Sanguinet
-        if (isPolice) {
-            const bL = new THREE.Mesh(beaconGeo, beaconBlueMat);
-            bL.position.set(-0.22, 1.47, -0.15);
-            const bR = new THREE.Mesh(beaconGeo, beaconRedMat);
-            bR.position.set(0.22, 1.47, -0.15);
-            root.add(bL, bR);
-        }
-
-        // Gèle les matrices locales des 9 sous-pièces statiques fusionnées (zéro recalcul CPU/frame)
-        for (let ci = 0; ci < root.children.length; ci++) {
-            const ch = root.children[ci];
-            ch.matrixAutoUpdate = false;
-            ch.updateMatrix();
-        }
-
-        return { root };
+        root.rotation.order = 'YXZ';
+        const isPolice = false;
+        // Berline Mercedes W202 (arch 2) pour la Gendarmerie, sinon Golf R / R32 / W202 / Crafter / Sport
+        const archOrder = [0, 1, 2, 3, 2, 0, 1, 2, 4, 5];
+        const archIdx = archOrder[colorIdx % archOrder.length];
+        carNodes.push({ root, colorIdx, isPolice, archIdx });
+        return { root, isPolice };
     }
+
+    loadRealCarFleet().then((fleet) => {
+        if (trafficDisposed || !fleet || !fleet.archetypes.length) return;
+        for (const item of carNodes) {
+            const arch = fleet.archetypes[Math.min(item.archIdx, fleet.archetypes.length - 1)];
+            const bodyMat = item.isPolice ? policeBodyMat : bodyMats[item.colorIdx % bodyMats.length];
+            const body = new THREE.Mesh(arch.bodyGeo, bodyMat);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            body.matrixAutoUpdate = false;
+            body.updateMatrix();
+            const detail = new THREE.Mesh(arch.detailGeo, fleet.detailMat);
+            detail.receiveShadow = true;
+            detail.matrixAutoUpdate = false;
+            detail.updateMatrix();
+            item.root.add(body, detail);
+
+            const halfL = (arch.length || 4.4) * 0.47;
+            for (const sx of [-0.56, 0.56]) {
+                const hl = new THREE.Mesh(lightStripGeo, headLightMat);
+                hl.position.set(sx, 0.54, halfL);
+                hl.matrixAutoUpdate = false;
+                hl.updateMatrix();
+                const tl = new THREE.Mesh(lightStripGeo, tailLightMat);
+                tl.position.set(sx, 0.58, -halfL);
+                tl.matrixAutoUpdate = false;
+                tl.updateMatrix();
+                item.root.add(hl, tl);
+            }
+            if (item.isPolice) {
+                const bL = new THREE.Mesh(beaconGeo, beaconBlueMat);
+                bL.position.set(-0.22, 1.47, -0.15);
+                bL.matrixAutoUpdate = false;
+                bL.updateMatrix();
+                const bR = new THREE.Mesh(beaconGeo, beaconRedMat);
+                bR.position.set(0.22, 1.47, -0.15);
+                bR.matrixAutoUpdate = false;
+                bR.updateMatrix();
+                item.root.add(bL, bR);
+            }
+        }
+    });
 
     const sampleOut = { x: 0, z: 0, fx: 0, fz: 1 };
 
@@ -368,24 +217,32 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
         const dist = startRatio * metric.total;
         const cruiseSpeed = 8.8 + (i % 5) * 1.45; // 32–53 km/h
 
-        const { root } = buildCarMesh(i);
+        const { root, isPolice } = buildCarMesh(i);
         group.add(root);
 
         samplePolyline(metric, dist, sampleOut);
         const fx = sampleOut.fx * dir;
         const fz = sampleOut.fz * dir;
-        const laneOff = 1.68;
-        const cx = sampleOut.x - fz * laneOff;
-        const cz = sampleOut.z + fx * laneOff;
+        const cx = sampleOut.x - fz * metric.laneOff;
+        const cz = sampleOut.z + fx * metric.laneOff;
         const yaw = Math.atan2(fx, fz);
-        const cy = sampleGroundYAt(cx, cz);
+        const gyFront = sampleGroundYAt(cx + fx * 1.4, cz + fz * 1.4);
+        const gyRear = sampleGroundYAt(cx - fx * 1.4, cz - fz * 1.4);
+        const cy = 0.5 * (gyFront + gyRear) + metric.roadYOff;
+        const pitchX = Math.max(-0.22, Math.min(0.22, -Math.atan2(gyFront - gyRear, 2.8)));
         root.position.set(cx, cy, cz);
-        root.rotation.y = yaw;
+        root.rotation.set(pitchX, yaw, 0);
+        if (shadowInst) {
+            shDummy.position.set(cx, cy + 0.025, cz);
+            shDummy.rotation.set(pitchX, yaw, 0);
+            shDummy.updateMatrix();
+            shadowInst.setMatrixAt(i, shDummy.matrix);
+        }
 
         cars.push({
             mesh: root,
             colorIdx: i,
-            isPolice: (i % bodyGeos.length) === 4,
+            isPolice,
             metric,
             dist,
             dir,
@@ -398,30 +255,7 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
         });
         radarPositions.push({ x: cx, z: cz, yaw });
     }
-
-    // Remplacement progressif par les vrais modèles GLB haute définition dès qu'ils sont chargés
-    let trafficDisposed = false;
-    Promise.all(AI_GLB_SPECS.map(s => loadNormalizedGLB(s.file, s.len, 0.0, s.facePlusZ).catch(() => null)))
-        .then(models => {
-            if (trafficDisposed) return;
-            for (const c of cars) {
-                const shapeIdx = c.colorIdx % bodyGeos.length;
-                const specIdx = shapeIdx === 4 ? 4 : (c.colorIdx % AI_GLB_SPECS.length);
-                const src = models[specIdx];
-                if (!src) continue;
-                const glb = src.clone(true);
-                const paintHex = c.isPolice ? '#12326b' : `#${AI_CAR_COLORS[c.colorIdx % AI_CAR_COLORS.length].toString(16).padStart(6, '0')}`;
-                paintVehicleGLB(glb, paintHex);
-                // Conserve uniquement l'ombre au sol (+ gyrophares si Gendarmerie)
-                const keep = c.mesh.children.filter((ch, idx) => idx === 2 || (c.isPolice && idx >= c.mesh.children.length - 2));
-                for (const ch of [...c.mesh.children]) {
-                    if (!keep.includes(ch)) c.mesh.remove(ch);
-                }
-                glb.matrixAutoUpdate = false;
-                glb.updateMatrix();
-                c.mesh.add(glb);
-            }
-        });
+    if (shadowInst) shadowInst.instanceMatrix.needsUpdate = true;
 
     const hitResult = { hit: false, pushX: 0, pushZ: 0 };
 
@@ -431,15 +265,12 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
         const flash = Math.sin(beaconClock * 14.0) > 0;
         beaconBlueMat.emissiveIntensity = flash ? 3.8 : 0.4;
         beaconRedMat.emissiveIntensity = flash ? 0.4 : 3.8;
+        headLightMat.emissiveIntensity = isNight ? 4.2 : 1.35;
+        tailLightMat.emissiveIntensity = isNight ? 3.4 : 1.45;
         hitResult.hit = false;
         hitResult.pushX = 0;
         hitResult.pushZ = 0;
 
-        headLightMat.emissiveIntensity = isNight ? 4.4 : 0.75;
-        tailLightMat.emissiveIntensity = isNight ? 3.2 : 0.7;
-        glassMat.emissiveIntensity = isNight ? 0.32 : 0.06;
-
-        const laneOff = 1.68;
         const px = playerPos.x;
         const pz = playerPos.z;
 
@@ -504,8 +335,8 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
             samplePolyline(c.metric, c.dist, sampleOut);
             const fx = sampleOut.fx * c.dir;
             const fz = sampleOut.fz * c.dir;
-            const nx = sampleOut.x - fz * laneOff;
-            const nz = sampleOut.z + fx * laneOff;
+            const nx = sampleOut.x - fz * c.metric.laneOff;
+            const nz = sampleOut.z + fx * c.metric.laneOff;
             const targetYaw = Math.atan2(fx, fz);
 
             // Smooth yaw interpolation (handles sharp polyline corners without jitter)
@@ -517,14 +348,26 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
             c.x += (nx - c.x) * Math.min(1, dt * 10);
             c.z += (nz - c.z) * Math.min(1, dt * 10);
 
-            const gy = sampleGroundYAt(c.x, c.z);
+            const dirX = Math.sin(c.yaw);
+            const dirZ = Math.cos(c.yaw);
+            const gyFront = sampleGroundYAt(c.x + dirX * 1.4, c.z + dirZ * 1.4);
+            const gyRear = sampleGroundYAt(c.x - dirX * 1.4, c.z - dirZ * 1.4);
+            const gy = 0.5 * (gyFront + gyRear) + c.metric.roadYOff;
+            const pitchX = Math.max(-0.22, Math.min(0.22, -Math.atan2(gyFront - gyRear, 2.8)));
             c.mesh.position.set(c.x, gy, c.z);
-            c.mesh.rotation.y = c.yaw;
+            c.mesh.rotation.set(pitchX, c.yaw, 0);
+            if (shadowInst) {
+                shDummy.position.set(c.x, gy + 0.025, c.z);
+                shDummy.rotation.set(pitchX, c.yaw, 0);
+                shDummy.updateMatrix();
+                shadowInst.setMatrixAt(i, shDummy.matrix);
+            }
 
             radarPositions[i].x = c.x;
             radarPositions[i].z = c.z;
             radarPositions[i].yaw = c.yaw;
         }
+        if (shadowInst) shadowInst.instanceMatrix.needsUpdate = true;
 
         return hitResult;
     }
@@ -536,33 +379,17 @@ export function createAiTraffic(scene, { roadPaths = [], sampleGroundYAt, maxCar
     function dispose() {
         trafficDisposed = true;
         scene.remove(group);
-        for (const g of bodyGeos) g.dispose();
-        for (const g of glassGeos) g.dispose();
-        for (const a of archetypeMerged) {
-            a.trim.dispose();
-            a.chrome.dispose();
-            a.plates.dispose();
-            a.tires.dispose();
-            a.headlights.dispose();
-            a.taillight.dispose();
-        }
-        bumperGeo.dispose();
-        grilleGeo.dispose();
-        plateGeo.dispose();
-        wheelGeo.dispose();
-        rimGeo.dispose();
-        lightGeo.dispose();
-        tailStripGeo.dispose();
+        beaconGeo.dispose();
+        lightStripGeo.dispose();
         shadowGeo.dispose();
         shadowTex.dispose();
         shadowMat.dispose();
-        glassMat.dispose();
-        trimMat.dispose();
-        chromeMat.dispose();
-        plateMat.dispose();
-        tireMat.dispose();
+        shadowInst?.dispose?.();
         headLightMat.dispose();
         tailLightMat.dispose();
+        policeBodyMat.dispose();
+        beaconBlueMat.dispose();
+        beaconRedMat.dispose();
         for (const m of bodyMats) m.dispose();
     }
 

@@ -3,22 +3,22 @@
 // avec découpe géométrique propre aux carrefours et devant les façades IGN (aucun chevauchement de chaussée).
 import * as THREE from 'three';
 import { applyPoliigonPbr } from './pbrTextures.js';
+import { enhanceGameWallMaterial } from './gameBuildingShaders.js';
 
-const TOWN_BOUNDS = { x0: 2700, x1: 5420, z0: -1860, z1: 320 };
-const inTown = (x, z) => x >= TOWN_BOUNDS.x0 && x <= TOWN_BOUNDS.x1 && z >= TOWN_BOUNDS.z0 && z <= TOWN_BOUNDS.z1;
+const TOWN_BOUNDS = { x0: 2650, x1: 5690, z0: -1980, z1: 1560 };
+const inTown = (x, z) => (
+  x >= TOWN_BOUNDS.x0 && x <= TOWN_BOUNDS.x1 && z >= TOWN_BOUNDS.z0 && z <= TOWN_BOUNDS.z1
+  && !(x >= 4778 && x <= 5162 && z >= -932 && z <= -600) // Port de Beaurivage HD GLB
+);
 
 function makeSidewalkTextures(maxAniso = 8) {
   const N = 512;
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const ctx = cv.getContext('2d');
-  const bCv = document.createElement('canvas'); bCv.width = bCv.height = N;
-  const bCtx = bCv.getContext('2d');
 
   // Béton désactivé / dallage clair landais (ton pierre sable chaud, harmonieux au coucher de soleil comme en plein jour)
   ctx.fillStyle = '#c9c2b5';
   ctx.fillRect(0, 0, N, N);
-  bCtx.fillStyle = 'rgb(138,138,138)';
-  bCtx.fillRect(0, 0, N, N);
 
   let s = 4871;
   const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -41,20 +41,15 @@ function makeSidewalkTextures(maxAniso = 8) {
     const hi = rnd() < 0.52;
     ctx.fillStyle = hi ? 'rgba(255,252,244,0.09)' : 'rgba(62,56,48,0.08)';
     ctx.fillRect(x, y, sz, sz);
-    bCtx.fillStyle = hi ? 'rgba(166,166,166,0.34)' : 'rgba(104,104,104,0.34)';
-    bCtx.fillRect(x, y, sz, sz);
   }
 
   // Joints de dilatation entre dalles
   ctx.fillStyle = 'rgba(72, 66, 58, 0.34)';
-  bCtx.fillStyle = 'rgb(74,74,74)';
   for (let r = 0; r < rows; r++) {
     const y = Math.round(r * rh);
     ctx.fillRect(0, y, N, 3);
-    bCtx.fillRect(0, y, N, 3);
   }
   ctx.fillRect(Math.round(cw) - 1, 0, 2, N);
-  bCtx.fillRect(Math.round(cw) - 1, 0, 2, N);
 
   // Bordure de rive claire côté chaussée (v ∈ [0, 0.14]) + bande podotactile/chanfrein discret
   const curbGrad = ctx.createLinearGradient(0, 0, N * 0.16, 0);
@@ -74,20 +69,14 @@ function makeSidewalkTextures(maxAniso = 8) {
   ctx.fillStyle = outAo;
   ctx.fillRect(N * 0.84, 0, N * 0.16, N);
 
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.generateMipmaps = true;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    t.anisotropy = maxAniso;
-    return t;
-  };
-  return {
-    map: wrap(cv, true),
-    bumpMap: wrap(bCv, false),
-  };
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.anisotropy = maxAniso;
+  return { map };
 }
 
 function makeCurbFaceTexture(maxAniso = 8) {
@@ -319,7 +308,7 @@ export function createTownSidewalks(parentGroup, {
       }
       if (!hasInside) continue;
 
-      const pts = resamplePolyline(raw, 2.5);
+      const pts = resamplePolyline(raw, 4.2);
       const lineId = `${sp.key}_${li}`;
       // Normales lissées par sommet pour des virages propres sans coupures
       const norms = [];
@@ -331,22 +320,30 @@ export function createTownSidewalks(parentGroup, {
         norms.push([-dz / l, dx / l]);
       }
 
-      let accV = 0;
-      for (let k = 0; k < pts.length - 1; k++) {
-        const a = pts[k], b = pts[k + 1];
-        const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (segLen < 0.2) continue;
-        const v0 = accV / 3.4;
-        const v1 = (accV + segLen) / 3.4;
-        accV += segLen;
+      for (const side of [-1, 1]) {
+        let accV = 0;
+        let prevCap = null;
+        const flushEndCap = () => {
+          if (!prevCap) return;
+          if (side > 0) pushQuad(curbPos, curbUv, curbMeta, prevCap.tI, prevCap.tO, prevCap.bO, prevCap.bI, 0, 0, 1, 1);
+          else pushQuad(curbPos, curbUv, curbMeta, prevCap.tO, prevCap.tI, prevCap.bI, prevCap.bO, 0, 0, 1, 1);
+          prevCap = null;
+        };
 
-        const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5;
-        if (!inTown(mx, mz)) continue;
-        // Sur les routes locales, ne poser des trottoirs que dans les zones habitées (évite les pistes forestières pures)
-        if (sp.key === 'local' && !isNearBuildings(mx, mz)) continue;
+        for (let k = 0; k < pts.length - 1; k++) {
+          const a = pts[k], b = pts[k + 1];
+          const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (segLen < 0.2) continue;
+          const v0 = accV / 3.4;
+          const v1 = (accV + segLen) / 3.4;
+          accV += segLen;
 
-        const na = norms[k], nb = norms[k + 1];
-        for (const side of [-1, 1]) {
+          const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5;
+          if (!inTown(mx, mz)) { flushEndCap(); continue; }
+          // Sur les routes locales, ne poser des trottoirs que dans les zones habitées (évite les pistes forestières pures)
+          if (sp.key === 'local' && !isNearBuildings(mx, mz)) { flushEndCap(); continue; }
+
+          const na = norms[k], nb = norms[k + 1];
           const i0x = a[0] + na[0] * side * sp.innerOff;
           const i0z = a[1] + na[1] * side * sp.innerOff;
           const i1x = b[0] + nb[0] * side * sp.innerOff;
@@ -355,19 +352,19 @@ export function createTownSidewalks(parentGroup, {
           const imx = (i0x + i1x) * 0.5, imz = (i0z + i1z) * 0.5;
           // Découpe nette dès qu'on approche d'une route transversale ou qu'un bâtiment empiète sur le caniveau
           if (hitsOtherRoad(i0x, i0z, lineId, 0.22) || hitsOtherRoad(i1x, i1z, lineId, 0.22)
-              || hitsOtherRoad(imx, imz, lineId, 0.35)) continue;
-          if (hitsBuilding(imx, imz)) continue;
+              || hitsOtherRoad(imx, imz, lineId, 0.35)) { flushEndCap(); continue; }
+          if (hitsBuilding(imx, imz)) { flushEndCap(); continue; }
 
           // Adapte la largeur si une façade est très proche de la bordure
           let effW = sp.width;
           const testMidX = imx + ((na[0] + nb[0]) * 0.5) * side * (effW * 0.72);
           const testMidZ = imz + ((na[1] + nb[1]) * 0.5) * side * (effW * 0.72);
-          if (hitsOtherRoad(testMidX, testMidZ, lineId, 0.10)) continue;
+          if (hitsOtherRoad(testMidX, testMidZ, lineId, 0.10)) { flushEndCap(); continue; }
           if (hitsBuilding(testMidX, testMidZ)) {
             effW = 1.05;
             const tightX = imx + ((na[0] + nb[0]) * 0.5) * side * (effW * 0.7);
             const tightZ = imz + ((na[1] + nb[1]) * 0.5) * side * (effW * 0.7);
-            if (hitsBuilding(tightX, tightZ)) continue;
+            if (hitsBuilding(tightX, tightZ)) { flushEndCap(); continue; }
           }
 
           const o0x = a[0] + na[0] * side * (sp.innerOff + effW);
@@ -376,7 +373,7 @@ export function createTownSidewalks(parentGroup, {
           const o1z = b[1] + nb[1] * side * (sp.innerOff + effW);
 
           const yTopOff = sp.yBase + sp.curbH;
-          const yBotOff = sp.yBase - 0.04;
+          const yBotOff = -0.18;
           const tI0 = { x: i0x, z: i0z, dy: yTopOff };
           const tI1 = { x: i1x, z: i1z, dy: yTopOff };
           const tO0 = { x: o0x, z: o0z, dy: yTopOff };
@@ -385,6 +382,11 @@ export function createTownSidewalks(parentGroup, {
           const bI1 = { x: i1x, z: i1z, dy: yBotOff };
           const bO0 = { x: o0x, z: o0z, dy: yBotOff };
           const bO1 = { x: o1x, z: o1z, dy: yBotOff };
+
+          if (!prevCap) {
+            if (side > 0) pushQuad(curbPos, curbUv, curbMeta, tO0, tI0, bI0, bO0, 0, 0, 1, 1);
+            else pushQuad(curbPos, curbUv, curbMeta, tI0, tO0, bO0, bI0, 0, 0, 1, 1);
+          }
 
           // Dalle supérieure orientée +Y (winding CCW selon le côté)
           const uOuter = effW / sp.width;
@@ -398,7 +400,9 @@ export function createTownSidewalks(parentGroup, {
             pushQuad(curbPos, curbUv, curbMeta, tI0, bI0, bI1, tI1, v0, 0, v1, 1);
             pushQuad(curbPos, curbUv, curbMeta, bO0, tO0, tO1, bO1, v0, 1, v1, 0);
           }
+          prevCap = { tI: tI1, tO: tO1, bI: bI1, bO: bO1 };
         }
+        flushEndCap();
       }
     }
   }
@@ -409,7 +413,7 @@ export function createTownSidewalks(parentGroup, {
 
   if (topPos.length) {
     const swTex = makeSidewalkTextures(maxAniso);
-    ownedRes.push(swTex.map, swTex.bumpMap);
+    ownedRes.push(swTex.map);
     const topGeo = new THREE.BufferGeometry();
     topGeo.setAttribute('position', new THREE.Float32BufferAttribute(topPos, 3));
     topGeo.setAttribute('uv', new THREE.Float32BufferAttribute(topUv, 2));
@@ -417,22 +421,21 @@ export function createTownSidewalks(parentGroup, {
 
     const topMat = new THREE.MeshStandardMaterial({
       map: swTex.map,
-      bumpMap: swTex.bumpMap,
-      bumpScale: 0.025,
       roughness: 0.88,
       metalness: 0.02,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    applyPoliigonPbr(topMat, 'sidewalk', {
+    applyPoliigonPbr(topMat, 'gt:limestone_pavers', {
       repeat: [1.0, 1.0],
       maxAniso,
-      normalScale: 0.72,
-      tint: '#e8e2d6',
+      normalScale: 0.85,
+      tint: '#f4eee2',
       roughness: 0.96,
       trackArr: ownedRes,
     });
+    enhanceGameWallMaterial(topMat, { grain: 0.06, mottle: 0.10, streaks: 0.02, underAo: 0.08, bump: 0.06, key: 'sidewalk-top' });
     ownedRes.push(topMat);
     const topMesh = new THREE.Mesh(topGeo, topMat);
     topMesh.name = 'TownSidewalksTop';
@@ -499,7 +502,11 @@ export function createTownSidewalks(parentGroup, {
     updateLayout,
     setVisible: v => { root.visible = Boolean(v); },
     dispose: () => {
-      for (const r of ownedRes) r?.dispose?.();
+      for (const r of ownedRes) {
+        if (!r || r.userData?.shared) continue;
+        if (r.isMaterial) r.userData.disposed = true;
+        r.dispose?.();
+      }
       root.removeFromParent();
     },
   };

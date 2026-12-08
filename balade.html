@@ -4,29 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Route des Lacs 3D — expérience Endless Riding Parallax le long du lac de Cazaux-Sanguinet : défilement infini, pins maritimes recyclés et panorama 10:1." />
-  <meta name="theme-color" content="#0b1521" />
+  <meta name="theme-color" content="#05080d" />
   <title>Route des Lacs · Endless Riding Parallax — Sanguinet 3D</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1521'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23f1b36b'%3E🛣️%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071019'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <style>
     :root {
-      --glass: rgba(10, 17, 27, 0.72);
-      --glass-strong: rgba(10, 17, 27, 0.84);
-      --border: rgba(255, 255, 255, 0.14);
-      --text: #eef5fc;
-      --muted: rgba(203, 219, 236, 0.86);
-      --accent: #f1b36b;
-      --lake: #38bdf8;
+      --glass: rgba(12, 17, 25, 0.66);
+      --glass-strong: rgba(11, 16, 24, 0.80);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f5f7fa;
+      --muted: rgba(226, 233, 242, 0.64);
+      --accent: #7dc4f2;
+      --lake: #7dc4f2;
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: #0b1521; color: var(--text);
+      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+      background: #05080d; color: var(--text);
       font: 300 13px/1.4 "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
       user-select: none;
       overscroll-behavior: none;
     }
-    #ride-canvas { display: block; width: 100vw; height: 100vh; }
+    #ride-canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; }
 
     :where(a, button, input):focus-visible {
       outline: 2px solid var(--accent);
@@ -110,8 +110,28 @@
 
     @media (max-width: 720px) {
       .hint { display: none; }
-      #hud-dock { bottom: 10px; left: 10px; right: 10px; }
-      .panel { width: 100%; justify-content: space-between; padding: 10px 12px; }
+      #topbar {
+        top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+        flex-wrap: nowrap; overflow-x: auto; gap: 6px;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        pointer-events: auto;
+      }
+      #topbar::-webkit-scrollbar { display: none; }
+      #topbar .cluster { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
+      #topbar .pill { height: 32px; padding: 0 10px; font-size: 11.5px; white-space: nowrap; }
+      #topbar .seg button { height: 26px; padding: 0 8px; font-size: 11px; }
+      #hud-dock {
+        bottom: calc(max(8px, env(safe-area-inset-bottom)) + 30px);
+        left: 10px; right: 10px; gap: 8px;
+      }
+      .panel { width: 100%; justify-content: space-between; padding: 8px 10px; gap: 8px 10px; }
+      .metric { min-width: 64px; }
+      .metric strong { font-size: 16px; }
+      .metric.speed strong { font-size: 20px; }
+      .speed-ctrl { min-width: 120px; flex: 1 1 120px; }
+      #btn-test-seam { display: none; }
+      #hud-dock .seg { width: 100%; justify-content: space-between; }
+      #hud-dock .seg button { flex: 1; padding: 0 6px; font-size: 11px; }
     }
   </style>
 </head>
@@ -120,9 +140,9 @@
 
   <header id="topbar">
     <div class="cluster">
-      <a class="pill" href="./index.html">← Lac 3D</a>
-      <a class="pill" href="./guide.html">✳ Guide de terrain</a>
-      <button type="button" class="pill" id="btn-pause">⏸ Pause</button>
+      <a class="pill" href="./index.html">← Portail</a>
+      <a class="pill" href="./guide.html">Guide de terrain</a>
+      <button type="button" class="pill" id="btn-pause">Pause</button>
     </div>
 
     <div class="cluster">
@@ -170,6 +190,7 @@
       <span class="hint">Flèches / ZQSD · C : caméra · Espace : pause</span>
     </div>
   </footer>
+  <div id="src" style="position:fixed;left:50%;bottom:max(4px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:19;max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis;padding:3px 10px;border-radius:8px;background:rgba(11,16,24,.72);border:1px solid rgba(255,255,255,.08);font-size:9.5px;color:rgba(226,233,242,.56);pointer-events:none;white-space:nowrap">IGN LiDAR HD &amp; BD ORTHO · OpenStreetMap · Sanguinet 3D</div>
 
   <script type="module" src="/src/endlessRiding.js"></script>
 </body>

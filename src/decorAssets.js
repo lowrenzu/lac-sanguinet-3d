@@ -1,9 +1,10 @@
 // Chargement des modèles 3D de décor (public/models/*.glb) : partie facultative « Décors 3D ».
-// Ne télécharge et n'analyse que les 103 modèles effectivement utilisés par src/lakeDecor.js (sur 121 dans le dossier),
-// évitant le transfert de 18 variantes LOD1 de pirogues / doublons inutiles.
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// Ne télécharge et n'analyse que les modèles effectivement utilisés par src/lakeDecor.js
+// (arbres migrés vers ez-tree-core ; variantes LOD1 de pirogues & anciens arbres exclus du préchargement).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fetchT, waitUnpaused } from './dataLoader.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
 
 export const USED_DECOR_MODELS = [
   'ajonc_bruyere',
@@ -27,8 +28,6 @@ export const USED_DECOR_MODELS = [
   'chandelle_calage',
   'characee_touffe_lod0',
   'characee_touffe_lod1',
-  'chene_lod0',
-  'chene_lod1',
   'cordon_bouees_module',
   'corps_mort_bouee',
   'digue_enrochement_a_lod0',
@@ -64,15 +63,7 @@ export const USED_DECOR_MODELS = [
   'pelouse_isoetides_patch_a',
   'pelouse_isoetides_patch_b',
   'pelouse_isoetides_patch_c',
-  'peuplier_ete_lod0',
-  'peuplier_ete_lod1',
   'pieu_amarrage',
-  'pin_maritime_a_lod0',
-  'pin_maritime_a_lod1',
-  'pin_maritime_b_lod0',
-  'pin_maritime_b_lod1',
-  'pin_maritime_c_lod0',
-  'pin_maritime_c_lod1',
   'piquet_bois_a',
   'piquet_bois_b',
   'pirogue_galloromaine_pin_arrondie_lod0',
@@ -110,17 +101,97 @@ export const USED_DECOR_MODELS = [
   'tronc_couche',
 ];
 
+const DECOR_PACK_URL = '/props_v2/sanguinet_decor_pack.glb';
+
+function extractMergedDecorGeometry(rootNode) {
+  rootNode.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(rootNode.matrixWorld).invert();
+  const relMat = new THREE.Matrix4();
+  const parts = [];
+  let hasColor = false;
+
+  rootNode.traverse(o => {
+    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    if (o.geometry.attributes.color) hasColor = true;
+    parts.push(o);
+  });
+  if (!parts.length) return null;
+
+  const geos = parts.map(o => {
+    const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone();
+    relMat.multiplyMatrices(invRoot, o.matrixWorld);
+    g.applyMatrix4(relMat);
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    if (hasColor && !g.getAttribute('color')) {
+      const n = g.getAttribute('position').count;
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    }
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'color') g.deleteAttribute(k);
+    }
+    return g;
+  });
+
+  // Harmoniser l'indexation si plusieurs sous-meshes mixent indexé et non-indexé
+  let merged;
+  if (geos.length === 1) {
+    merged = geos[0];
+  } else {
+    const allIdx = geos.every(g => Boolean(g.index));
+    const normGeos = allIdx ? geos : geos.map(g => (g.index ? g.toNonIndexed() : g));
+    merged = mergeGeometries(normGeos, false);
+    if (!merged) {
+      merged = normGeos[0];
+      for (let i = 1; i < normGeos.length; i++) normGeos[i].dispose();
+    } else {
+      for (const g of normGeos) g.dispose();
+    }
+  }
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  merged.userData.shared = true;
+  return merged;
+}
+
 let cachedModelsPromise = null;
 
 // Renvoie { nom: BufferGeometry } (mis en cache dans l'onglet). Un fichier illisible est ignoré.
 export const loadDecorModels = (fetcher = url => fetchT(url, 'decor')) => {
   if (cachedModelsPromise) return cachedModelsPromise;
   cachedModelsPromise = (async () => {
-    const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+    const loader = createSharedGltfLoader();
     const models = {};
-    // Démarrer tous les téléchargements réseau en parallèle, mais répartir le décodage GLB
-    // par lots de 6 avec cession de main au navigateur (et pause pendant l'intro) pour zéro blocage de trame.
-    const rawBuffers = await Promise.all(USED_DECOR_MODELS.map(async n => {
+    const wanted = new Set(USED_DECOR_MODELS);
+
+    // 1. Chargement groupé depuis le pack unique (/props_v2/sanguinet_decor_pack.glb) -> 1 requête HTTP
+    try {
+      const packRes = await fetcher(DECOR_PACK_URL);
+      if (packRes && packRes.ok !== false) {
+        const buf = await packRes.arrayBuffer();
+        const gltf = await new Promise((res, rej) => loader.parse(buf, '', res, rej));
+        gltf.scene.updateMatrixWorld(true);
+        const children = (gltf.scene.children || []).filter(c => wanted.has(c.name));
+        const BATCH = 12;
+        for (let i = 0; i < children.length; i += BATCH) {
+          await waitUnpaused();
+          for (const child of children.slice(i, i + BATCH)) {
+            const geo = extractMergedDecorGeometry(child);
+            if (geo) models[child.name] = geo;
+          }
+          if (i + BATCH < children.length) {
+            await new Promise(r => setTimeout(r, 8));
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[décor] pack groupé indisponible, repli unitaire :', e);
+    }
+
+    // 2. Repli unitaire pour tout modèle absent du pack
+    const missingNames = USED_DECOR_MODELS.filter(n => !models[n]);
+    if (!missingNames.length) return models;
+
+    const rawBuffers = await Promise.all(missingNames.map(async n => {
       try {
         const buf = await fetcher(`/models/${n}.glb`).then(r => r.arrayBuffer());
         return [n, buf];
@@ -129,7 +200,7 @@ export const loadDecorModels = (fetcher = url => fetchT(url, 'decor')) => {
         return null;
       }
     }));
-    const BATCH = 6;
+    const BATCH = 2;
     for (let i = 0; i < rawBuffers.length; i += BATCH) {
       await waitUnpaused();
       const slice = rawBuffers.slice(i, i + BATCH);
@@ -138,19 +209,14 @@ export const loadDecorModels = (fetcher = url => fetchT(url, 'decor')) => {
         const [n, buf] = entry;
         try {
           const gltf = await new Promise((res, rej) => loader.parse(buf, '', res, rej));
-          let mesh = null;
-          gltf.scene.traverse(o => { if (!mesh && o.isMesh) mesh = o; });
-          if (!mesh) return;
-          mesh.geometry.computeBoundingBox();
-          mesh.geometry.computeBoundingSphere();
-          mesh.geometry.userData.shared = true;
-          models[n] = mesh.geometry;
+          const geo = extractMergedDecorGeometry(gltf.scene);
+          if (geo) models[n] = geo;
         } catch (e) {
           console.warn(`[décor] ${n} : illisible`, e);
         }
       }));
       if (i + BATCH < rawBuffers.length) {
-        await new Promise(r => setTimeout(r, 0));
+        await new Promise(r => setTimeout(r, 12));
       }
     }
     return models;

@@ -1,0 +1,5 @@
+Cible : Bâtiment d'accueil Port de Beaurivage (capitainerie_beaurivage)
+Zone  : beaurivage (X=5030.0, Z=-738.0)
+Cotes : 9.5 x 4.2 x 6.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 dégagée côté digue et parking du port

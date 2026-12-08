@@ -1,0 +1,5 @@
+Cible : Hangar / chantier naval du Port de l'Estey (hangar_bateaux_estey)
+Zone  : estey (X=2910.0, Z=-78.0)
+Cotes : 20.0 x 7.5 x 13.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 dégagée du hangar à bateaux de l'Estey

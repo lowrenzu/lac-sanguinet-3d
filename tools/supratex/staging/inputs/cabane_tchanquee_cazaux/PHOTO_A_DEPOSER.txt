@@ -1,0 +1,5 @@
+Cible : Cabane bois traditionnelle rive nord (cabane_tchanquee_cazaux)
+Zone  : cazaux (X=-1490.0, Z=-5120.0)
+Cotes : 8.5 x 5.0 x 7.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Cabane bois/tôle typique du bassin et du lac de Cazaux

@@ -1,0 +1,8 @@
+# Dépendances Python tierces des scripts hors Blender/Unreal dans tools/*.py
+# Installation isolée :
+#   python -m venv .venv
+#   .\.venv\Scripts\pip.exe install -r requirements.txt
+numpy==2.5.3
+pillow==13.0.0
+scipy==1.18.1
+trimesh==5.2.2

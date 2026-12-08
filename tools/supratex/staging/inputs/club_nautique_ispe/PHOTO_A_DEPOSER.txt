@@ -1,0 +1,5 @@
+Cible : Base nautique du Port d'Ispe (club_nautique_ispe)
+Zone  : ispe (X=-1110.0, Z=3610.0)
+Cotes : 15.0 x 5.8 x 10.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 des bâtiments bois du Port d'Ispe

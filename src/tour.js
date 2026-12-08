@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MAQUETTES_ACTIVES } from './maquettesConfig.js';
 
 /**
  * Présentation & Visite guidée interactive — Lac de Cazaux-Sanguinet 3D
@@ -6,16 +7,16 @@ import * as THREE from 'three';
  * - Typographie IBM Plex Sans 300 + Geist Mono (tabulaire), aucun gras (font-weight: 300)
  * - Surfaces verre (--glass-bg / --glass-bg-strong), anneau 1 px, rayons 3 px / 6 px, zéro émoji
  * - `#src` toujours visible et sans chevauchement (body.tour-on)
- * - 7 chapitres fluides (50 s) : lac entier -> fosse 21,6 m -> Gourgue NGF -> 5 villages -> baie/ports -> bourg & Musée -> outils
+ * - 7 chapitres fluides (68 s) : lac entier -> fosse 21,6 m -> Gourgue NGF -> 5 villages -> baie/ports -> bourg & Musée -> outils
  */
 
-const DURATION_S = 50.0;
+const DURATION_S = 68.0;
 
 const SCENES = [
   {
     id: 'lac',
     start: 0.0,
-    end: 7.0,
+    end: 8.0,
     shortLabel: 'Le grand lac',
     accent: '#38bdf8',
     kicker: 'Vue d’ensemble · Landes & Gironde',
@@ -31,22 +32,22 @@ const SCENES = [
   },
   {
     id: 'fosse',
-    start: 7.0,
-    end: 14.0,
+    start: 8.0,
+    end: 22.0,
     shortLabel: 'La fosse · 21,6 m',
     accent: '#38bdf8',
     kicker: 'Bathymétrie & Clarté',
     title: 'Des plages en pente douce jusqu’à la fosse de 21,6 m',
-    desc: 'À l’est, les plages descendent en pente très douce ; vers l’ouest, le fond plonge jusqu’à 21,6 m au pied des dunes littorales. L’éclairage sous-marin révèle cette dissymétrie naturelle.',
-    liveGauge: { label: 'Clarté de l’eau', tone: '#38bdf8' },
+    desc: 'À l’est, les plages descendent en pente très douce ; vers l’ouest, le fond plonge jusqu’à 21,6 m au pied des dunes littorales. L’eau devient transparente, le relief se creuse et les courbes de niveau dessinent la fosse.',
+    liveGauge: { label: 'Profondeur sondée', tone: '#38bdf8' },
     metrics: [],
     links: [],
     chips: [],
   },
   {
     id: 'gourgue',
-    start: 14.0,
-    end: 21.5,
+    start: 22.0,
+    end: 32.0,
     shortLabel: 'Vallée noyée',
     accent: '#fb923c',
     kicker: 'Simulation du niveau NGF',
@@ -59,8 +60,8 @@ const SCENES = [
   },
   {
     id: 'archeo',
-    start: 21.5,
-    end: 30.0,
+    start: 32.0,
+    end: 43.0,
     shortLabel: '5 villages CRESS',
     accent: '#fbbf24',
     kicker: 'Archéologie subaquatique · CRESS',
@@ -74,25 +75,29 @@ const SCENES = [
   },
   {
     id: 'baie',
-    start: 30.0,
-    end: 37.0,
+    start: 43.0,
+    end: 51.0,
     shortLabel: 'Baie & ports',
     accent: '#2dd4bf',
-    kicker: 'Littoral & Maquettes LiDAR 3 m',
+    kicker: 'Littoral & ports · LiDAR 3 m',
     title: 'La baie de Sanguinet, ses plages et ses trois ports',
-    desc: 'Les hauts-fonds de sable clair relient la plage de Caton aux ports de Beau-Rivage, du Pavillon et de l’Estey. Chaque secteur dispose d’une maquette 3D en coupe dédiée.',
+    desc: MAQUETTES_ACTIVES
+      ? 'Les hauts-fonds de sable clair relient la plage de Caton aux ports de Beau-Rivage, du Pavillon et de l’Estey. Chaque secteur dispose d’une maquette 3D en coupe dédiée.'
+      : 'Les hauts-fonds de sable clair relient la plage de Caton aux ports de Beau-Rivage, du Pavillon et de l’Estey, tous modélisés en HD dans la carte du lac.',
     metrics: [],
-    links: [
+    links: MAQUETTES_ACTIVES ? [
       { label: 'Baie de Sanguinet →', href: './sanguinet.html' },
       { label: 'Plage de Caton →', href: './caton.html' },
       { label: 'Les 6 ports →', href: './ports.html' },
+    ] : [
+      { label: 'Aperçu du Port de Beaurivage HD →', href: './apercu_sanguinet.html#port_beaurivage' },
     ],
     chips: [],
   },
   {
     id: 'bourg',
-    start: 37.0,
-    end: 43.5,
+    start: 51.0,
+    end: 59.0,
     shortLabel: 'Bourg & Musée',
     accent: '#34d399',
     kicker: 'Bourg 3D & Patrimoine',
@@ -111,8 +116,8 @@ const SCENES = [
   },
   {
     id: 'outils',
-    start: 43.5,
-    end: 50.0,
+    start: 59.0,
+    end: 68.0,
     shortLabel: 'Explorer',
     accent: '#38bdf8',
     kicker: 'Outils d’analyse & Navigation libre',
@@ -163,15 +168,22 @@ const SCENE_PINS = {
 // Keyframes caméra continus (zéro saut brutal, garde au sol +38 m min)
 const CAM_KEYS = [
   { t:  0.0, pos: new THREE.Vector3(6480, 1220,  -960), tgt: new THREE.Vector3(3600,   0, -1050) }, // capturée au lancement
-  { t:  7.0, pos: new THREE.Vector3(4650, 1220,   420), tgt: new THREE.Vector3(1850,   0,  -980) }, // Ch 1 -> Ch 2
-  { t: 14.0, pos: new THREE.Vector3(1850, 1180,  1450), tgt: new THREE.Vector3(-1650, -14, -1050) }, // Ch 2 -> Ch 3
-  { t: 21.5, pos: new THREE.Vector3(2480,  680,  -180), tgt: new THREE.Vector3(2250, -10, -1260) }, // Ch 3 -> Ch 4
-  { t: 25.8, pos: new THREE.Vector3(2520,  235,  -660), tgt: new THREE.Vector3(2850,  -8, -1060) }, // Ch 4 milieu vallée
-  { t: 30.0, pos: new THREE.Vector3(3960,  195,  -650), tgt: new THREE.Vector3(4225,  -4,  -990) }, // Ch 4 fin (Losa) -> Ch 5
-  { t: 33.5, pos: new THREE.Vector3(3780,  430, -1520), tgt: new THREE.Vector3(4520,   0,  -920) }, // Ch 5 Caton / Beaurivage
-  { t: 37.0, pos: new THREE.Vector3(4520,  280, -1040), tgt: new THREE.Vector3(4760,   4,  -640) }, // Ch 5 -> Ch 6
-  { t: 43.5, pos: new THREE.Vector3(4785,  108,  -430), tgt: new THREE.Vector3(4960,  14,  -255) }, // Ch 6 Place de la Mairie / Musée -> Ch 7
-  { t: 50.0, pos: new THREE.Vector3(6480, 1220,  -960), tgt: new THREE.Vector3(3600,   0, -1050) }, // Ch 7 -> HOME
+  { t:  8.0, pos: new THREE.Vector3(4650, 1220,   420), tgt: new THREE.Vector3(1850,   0,  -980) }, // Ch 1 -> Ch 2
+  // Ch 2 · la fosse : approche haute depuis l'est, plongée, puis spirale basse autour du point le plus profond
+  { t: 11.5, pos: new THREE.Vector3(-400, 1350,  1150), tgt: new THREE.Vector3(-3200, -14, -1100) },
+  { t: 15.0, pos: new THREE.Vector3(-2100,  640,   650), tgt: new THREE.Vector3(-3500, -18, -1100) },
+  { t: 18.0, pos: new THREE.Vector3(-4950,  430,   250), tgt: new THREE.Vector3(-3500, -18, -1100) },
+  { t: 20.5, pos: new THREE.Vector3(-5250,  560, -2050), tgt: new THREE.Vector3(-3450, -18, -1150) },
+  // Ch 3 · remontée vers l'est le long de la vallée de la Gourgue
+  { t: 22.0, pos: new THREE.Vector3(-1800, 1250,   900), tgt: new THREE.Vector3(-300,  -14, -1150) },
+  { t: 26.0, pos: new THREE.Vector3(600,   1050,   900), tgt: new THREE.Vector3(1500,  -12, -1250) },
+  { t: 32.0, pos: new THREE.Vector3(2480,   680,  -180), tgt: new THREE.Vector3(2250,  -10, -1260) }, // Ch 3 -> Ch 4
+  { t: 37.5, pos: new THREE.Vector3(2520,   235,  -660), tgt: new THREE.Vector3(2850,   -8, -1060) }, // Ch 4 milieu vallée
+  { t: 43.0, pos: new THREE.Vector3(3960,   195,  -650), tgt: new THREE.Vector3(4225,   -4,  -990) }, // Ch 4 fin (Losa) -> Ch 5
+  { t: 47.0, pos: new THREE.Vector3(3780,   430, -1520), tgt: new THREE.Vector3(4520,    0,  -920) }, // Ch 5 Caton / Beaurivage
+  { t: 51.0, pos: new THREE.Vector3(4520,   280, -1040), tgt: new THREE.Vector3(4760,    4,  -640) }, // Ch 5 -> Ch 6
+  { t: 59.0, pos: new THREE.Vector3(4785,   108,  -430), tgt: new THREE.Vector3(4960,   14,  -255) }, // Ch 6 Place de la Mairie / Musée -> Ch 7
+  { t: 68.0, pos: new THREE.Vector3(6480,  1220,  -960), tgt: new THREE.Vector3(3600,    0, -1050) }, // Ch 7 -> HOME
 ];
 
 function evalTimedSafe(keys, tSec, field, out) {
@@ -530,6 +542,84 @@ export const createTour = ({
     @media (prefers-reduced-motion: reduce) {
       .lt-top-btn, .lt-btn, .lt-ep, .lt-link { transition: none; }
     }
+
+    /* ===== Habillage « Portail » (30/11/2026) : verre sombre, arrondis 8–12 px, choix actif blanc ===== */
+    #lac-tour { --lt-ease: cubic-bezier(0.22, 1, 0.36, 1); --lt-blur: saturate(160%) blur(20px); }
+    .lt-vignette { background: radial-gradient(ellipse at 50% 46%, transparent 55%, rgba(4, 8, 14, 0.5) 100%); }
+    :is(.lt-brand, #lt-card, #lt-dock) {
+      border-radius: 12px !important;
+      background: rgba(11, 16, 24, 0.74) !important;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px -24px rgba(0, 0, 0, 0.8) !important;
+      backdrop-filter: var(--lt-blur) !important; -webkit-backdrop-filter: var(--lt-blur) !important;
+    }
+    .lt-brand { padding: 8px 14px !important; }
+    .lt-brand-kicker { font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: color-mix(in srgb, var(--lt-accent) 70%, #d6e8f5); }
+    #lt-card {
+      padding: 18px 18px 14px !important; gap: 12px !important; width: min(420px, calc(100vw - 40px)) !important;
+      background:
+        radial-gradient(90% 60% at 100% 0%, color-mix(in srgb, var(--lt-accent) 14%, transparent), transparent 70%),
+        rgba(11, 16, 24, 0.76) !important;
+    }
+    #lt-card.lt-swap > :not(.lt-nav) { animation: ltIn 0.7s var(--lt-ease) both; }
+    #lt-card.lt-swap > :nth-child(2) { animation-delay: 0.05s; }
+    #lt-card.lt-swap > :nth-child(3) { animation-delay: 0.1s; }
+    #lt-card.lt-swap > :nth-child(n+4) { animation-delay: 0.15s; }
+    @keyframes ltIn { from { opacity: 0; translate: 0 8px; filter: blur(4px); } to { opacity: 1; translate: 0 0; filter: none; } }
+    #lt-badge { border-radius: 6px !important; padding: 3px 8px !important; }
+    #lt-kicker { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(226, 233, 242, 0.5); }
+    #lt-title { font-size: 21px !important; line-height: 1.2 !important; letter-spacing: -0.02em; }
+    #lt-desc { font-size: 13px !important; line-height: 1.55 !important; color: rgba(226, 233, 242, 0.72) !important; }
+    :is(#lt-gauge, .lt-metric) { border-radius: 10px !important; background: rgba(255, 255, 255, 0.035) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07) !important; }
+    #lt-gauge { padding: 11px 13px !important; }
+    #lt-gauge-val { font-size: 15px !important; color: #fff !important; }
+    .lt-gauge-track { height: 3px !important; }
+    #lt-gauge-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--lt-accent) 60%, #fff), var(--lt-accent)) !important; }
+    .lt-metric-val { font-size: 15px !important; }
+    :is(.lt-top-btn, .lt-btn, .lt-link, .lt-chip) {
+      border-radius: 8px !important;
+      background: rgba(255, 255, 255, 0.05) !important;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
+      transition: background 0.25s var(--lt-ease), box-shadow 0.25s var(--lt-ease), color 0.25s var(--lt-ease), translate 0.25s var(--lt-ease) !important;
+    }
+    .lt-top-btn { background: rgba(11, 16, 24, 0.7) !important; backdrop-filter: var(--lt-blur) !important; -webkit-backdrop-filter: var(--lt-blur) !important; }
+    :is(.lt-top-btn, .lt-btn, .lt-link):hover:not(:disabled) {
+      background: color-mix(in srgb, var(--lt-accent) 16%, rgba(255, 255, 255, 0.05)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lt-accent) 55%, transparent) !important;
+      color: #fff !important; translate: 0 -1px;
+    }
+    :is(.lt-btn.primary, .lt-link.primary) {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--lt-accent) 34%, #0f1c2e), color-mix(in srgb, var(--lt-accent) 16%, #0a1220)) !important;
+      color: #f5f9ff !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lt-accent) 58%, rgba(255, 255, 255, 0.2)), 0 10px 26px -12px color-mix(in srgb, var(--lt-accent) 68%, transparent) !important;
+    }
+    :is(.lt-btn.primary, .lt-link.primary):hover {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--lt-accent) 46%, #13253c), color-mix(in srgb, var(--lt-accent) 24%, #0d1a2c)) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lt-accent) 78%, #ffffff), 0 14px 32px -12px color-mix(in srgb, var(--lt-accent) 78%, transparent) !important;
+      color: #ffffff !important;
+    }
+    .lt-nav { border-top-color: rgba(255, 255, 255, 0.07) !important; padding-top: 12px !important; }
+    #lt-dock { padding: 8px !important; }
+    .lt-ep { border-radius: 8px !important; background: transparent !important; box-shadow: none !important; transition: background 0.25s var(--lt-ease), color 0.25s var(--lt-ease) !important; }
+    .lt-ep:hover { background: rgba(255, 255, 255, 0.06) !important; }
+    .lt-ep.active { background: rgba(255, 255, 255, 0.08) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lt-accent) 35%, transparent) !important; }
+    .lt-ep-bar { height: 2px !important; border-radius: 2px; left: 9px !important; right: 9px !important; bottom: 5px !important; }
+
+    /* repères : étiquettes de verre, apparition en cascade, la fosse « respire » pendant le sondage */
+    .lt-pin {
+      height: 26px !important; border-radius: 7px !important; padding: 0 10px 0 9px !important; gap: 7px !important;
+      background: rgba(9, 13, 20, 0.66) !important;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 10px 24px -12px rgba(0, 0, 0, 0.75) !important;
+      backdrop-filter: saturate(160%) blur(14px) !important; -webkit-backdrop-filter: saturate(160%) blur(14px) !important;
+      animation: ltPin 0.7s var(--lt-ease) both; animation-delay: calc(var(--i, 0) * 140ms + 250ms);
+    }
+    @keyframes ltPin { from { opacity: 0; scale: 0.9; } to { opacity: 1; scale: 1; } }
+    .lt-pin-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lt-accent) 20%, transparent), 0 0 10px var(--lt-accent); }
+    .lt-pin::after { bottom: -10px !important; height: 10px !important; background: linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05)) !important; }
+    .lt-pin-sub { color: rgba(226, 233, 242, 0.5) !important; }
+    #lac-tour.lt-sounding .lt-pin.hot { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lt-accent) 70%, transparent), 0 0 0 6px color-mix(in srgb, var(--lt-accent) 14%, transparent), 0 10px 24px -12px rgba(0, 0, 0, 0.75) !important; }
+    #lac-tour.lt-sounding .lt-pin.hot .lt-pin-dot { animation: ltPing 1.1s ease-out infinite; }
+    @keyframes ltPing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lt-accent) 70%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+    #lac-tour.lt-sounding #lt-gauge { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lt-accent) 40%, transparent) !important; }
   `;
   document.head.appendChild(style);
 
@@ -560,7 +650,7 @@ export const createTour = ({
           <span id="lt-badge">Chapitre 1 / 7</span>
           <span id="lt-kicker"></span>
         </div>
-        <span id="lt-clock">0,0 s / 50,0 s</span>
+        <span id="lt-clock">0,0 s / 68,0 s</span>
       </div>
 
       <h2 id="lt-title"></h2>
@@ -665,6 +755,8 @@ export const createTour = ({
         sub.textContent = p.sub;
         el.append(sub);
       }
+      el.style.setProperty('--i', String(activePins.length));
+      if (/^Fosse/.test(p.label)) el.classList.add('hot');
       elPins.append(el);
       activePins.push({ el, pos: new THREE.Vector3(p.x, p.y, p.z) });
     }
@@ -798,6 +890,11 @@ export const createTour = ({
   function enterScene(idx) {
     curIdx = idx;
     const sc = SCENES[idx];
+    overlay.classList.remove('lt-sounding');
+    // relance l'animation d'entrée de la carte et des repères à chaque chapitre
+    elCard.classList.remove('lt-swap');
+    void elCard.offsetWidth;
+    elCard.classList.add('lt-swap');
     overlay.style.setProperty('--lt-accent', sc.accent);
     elBadge.textContent = `Chapitre ${idx + 1} / ${SCENES.length}`;
     elKicker.textContent = sc.kicker;
@@ -926,12 +1023,19 @@ export const createTour = ({
       const p = Math.min(1, 0.35 + localT * 0.85);
       setPhotoLandFast?.(p);
     } else if (sc.id === 'fosse') {
-      const s = localT * localT * (3 - 2 * localT);
-      const clr = 0.22 + 0.74 * s;
-      setClarity?.(clr);
-      setExagBoost?.(Math.sin(localT * Math.PI) * 10.0);
-      gaugeFrac = clr;
-      gaugeText = `${Math.round(clr * 100)} %`;
+      // 1) l'eau devient transparente  2) sondage : la profondeur défile jusqu'à 21,6 m pendant la plongée
+      // 3) le relief se creuse (exagération) et les courbes de niveau s'allument  4) tout revient en douceur
+      const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+      setClarity?.(0.22 + 0.74 * sm(0.0, 0.3, localT));
+      const dig = sm(0.28, 0.55, localT) * (1 - sm(0.82, 1.0, localT));
+      setExagBoost?.(dig * 14.0);
+      const wire = sm(0.22, 0.42, localT) * (1 - sm(0.86, 1.0, localT));
+      setWire?.(wire * (0.42 + 0.12 * Math.sin(elapsed * 3.2)));
+      setFillGlow?.(Math.sin(sm(0.3, 0.62, localT) * Math.PI) * 0.45);
+      const depth = 21.6 * sm(0.18, 0.6, localT);
+      gaugeFrac = depth / 21.6;
+      gaugeText = `${nfTour(depth, 1)} m`;
+      overlay.classList.toggle('lt-sounding', localT > 0.18 && localT < 0.66);
     } else if (sc.id === 'gourgue') {
       let downFrac = 0;
       if (localT < 0.50) {
@@ -1023,7 +1127,7 @@ export const createTour = ({
     running = false;
     jumpBlend = null;
     setPins(null);
-    overlay.classList.remove('open');
+    overlay.classList.remove('open', 'lt-sounding');
     document.body.classList.remove('tour-on');
     startBtn.classList.remove('active');
     $('ui-a-tour')?.classList.remove('active');

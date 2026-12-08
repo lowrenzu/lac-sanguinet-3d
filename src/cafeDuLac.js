@@ -4,7 +4,7 @@
 // - Aile sud-ouest en brique et pierre, pergola claire sur la terrasse latérale droite
 // - Grande toiture en tuiles canal débordante au-dessus des stores, terrasse dallée, garde-corps sombre, tables et chaises bistrot
 import * as THREE from 'three';
-import { applyPoliigonPbr } from './pbrTextures.js';
+import { applyPoliigonPbr, getSharedCanalTileTextures } from './pbrTextures.js';
 import { createStaticMerger } from './staticMerge.js';
 export { isCafeDuLacBuilding } from './buildingFilters.js';
 
@@ -68,181 +68,6 @@ function makeClapboardBumpTexture() {
   tex.colorSpace = THREE.NoColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2, 1.4);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeBrickTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#cbbba2';
-  ctx.fillRect(0, 0, 256, 256);
-  const rows = 16;
-  const cols = 6;
-  const bh = 256 / rows;
-  const bw = 256 / cols;
-  let seed = 17;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let r = 0; r < rows; r++) {
-    const off = (r % 2) * (bw * 0.5);
-    for (let c = -1; c <= cols; c++) {
-      const t = rnd();
-      const red = Math.round(166 + (t - 0.5) * 34);
-      const grn = Math.round(98 + (t - 0.5) * 26);
-      const blu = Math.round(64 + (t - 0.5) * 18);
-      ctx.fillStyle = `rgb(${red},${grn},${blu})`;
-      ctx.fillRect(c * bw + off + 1.5, r * bh + 1.5, bw - 3, bh - 3);
-      ctx.fillStyle = 'rgba(255,240,220,0.09)';
-      ctx.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, 2);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2.2, 1.5);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeBrickBumpTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = 'rgb(48,48,48)';
-  ctx.fillRect(0, 0, 256, 256);
-  const rows = 16;
-  const cols = 6;
-  const bh = 256 / rows;
-  const bw = 256 / cols;
-  let seed = 17;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    const off = (r % 2) * (bw * 0.5);
-    for (let c = -1; c <= cols; c++) {
-      const v = Math.round(196 + (rnd() - 0.5) * 36);
-      const x = c * bw + off + 1.5, y = r * bh + 1.5, w = bw - 3, h = bh - 3;
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = `rgba(0,0,0,0.12)`;
-      ctx.fillRect(x, y + h - 1.5, w, 1.5);
-      for (let p = 0; p < 6; p++) {
-        ctx.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.12)';
-        ctx.fillRect(x + 1 + rnd() * (w - 3), y + 1 + rnd() * (h - 3), 2, 1.5);
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2.2, 1.5);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeRoofTileTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#bc8a6c';
-  ctx.fillRect(0, 0, 256, 256);
-  const cols = 10;
-  const rows = 8;
-  const cw = 256 / cols;
-  const rh = 256 / rows;
-  let seed = 42;
-  const rnd = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const t = rnd();
-      const cr = Math.round(186 + (t - 0.5) * 34);
-      const cg = Math.round(134 + (t - 0.5) * 26);
-      const cb = Math.round(104 + (t - 0.5) * 18);
-      const x = c * cw;
-      const y = r * rh;
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.0, `rgb(${Math.max(40, cr - 38)},${Math.max(25, cg - 24)},${Math.max(20, cb - 16)})`);
-      g.addColorStop(0.32, `rgb(${cr},${cg},${cb})`);
-      g.addColorStop(0.55, `rgb(${Math.min(245, cr + 22)},${Math.min(230, cg + 18)},${Math.min(210, cb + 14)})`);
-      g.addColorStop(0.88, `rgb(${Math.max(45, cr - 28)},${Math.max(28, cg - 18)},${Math.max(22, cb - 14)})`);
-      g.addColorStop(1.0, `rgb(${Math.max(35, cr - 45)},${Math.max(22, cg - 30)},${Math.max(18, cb - 20)})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-      ctx.fillStyle = 'rgba(28,16,12,0.28)';
-      ctx.fillRect(x, y + rh - 2.5, cw, 2.5);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeRoofTileBumpTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  const cols = 10;
-  const rows = 8;
-  const cw = 256 / cols;
-  const rh = 256 / rows;
-  let seed = 42;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const jitter = Math.round((rnd() - 0.5) * 18);
-      const x = c * cw, y = r * rh;
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.0, 'rgb(40,40,40)');
-      g.addColorStop(0.25, `rgb(${168 + jitter},${168 + jitter},${168 + jitter})`);
-      g.addColorStop(0.50, `rgb(${238 + Math.min(14, jitter)},${238 + Math.min(14, jitter)},${238 + Math.min(14, jitter)})`);
-      g.addColorStop(0.75, `rgb(${168 + jitter},${168 + jitter},${168 + jitter})`);
-      g.addColorStop(1.0, 'rgb(36,36,36)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-      // Overlap lip step between rows
-      ctx.fillStyle = 'rgb(28,28,28)';
-      ctx.fillRect(x, y + rh - 3, cw, 3);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(x, y, cw, 2);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makePlasterBumpTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 128;
-  cv.height = 128;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = 'rgb(128,128,128)';
-  ctx.fillRect(0, 0, 128, 128);
-  let seed = 823;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 2400; i++) {
-    const v = Math.round(92 + rnd() * 72);
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(rnd() * 128, rnd() * 128, 1.5 + rnd() * 2.5, 1.5 + rnd() * 2.5);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2);
   tex.anisotropy = 8;
   return tex;
 }
@@ -360,22 +185,18 @@ export function createCafeDuLac(parentGroup, { buildingsData, sampleGroundYAt })
 
   const texClap = regTex(makeClapboardTexture());
   const texClapBump = regTex(makeClapboardBumpTexture());
-  const texBrick = regTex(makeBrickTexture());
-  const texBrickBump = regTex(makeBrickBumpTexture());
-  const texRoof = regTex(makeRoofTileTexture());
-  const texRoofBump = regTex(makeRoofTileBumpTexture());
-  const texPlasterBump = regTex(makePlasterBumpTexture());
+  const roofShared = getSharedCanalTileTextures({ variant: 'warm', repeat: [1, 1], maxAniso: 8 });
   const texAwningSign = regTex(makeSignTexture({ bg: '#272e35', fg: '#f8fafc', text: 'BAR   RESTAURANT', font: '500 38px Inter, Arial, sans-serif' }));
   const texCafeSign = regTex(makeSignTexture({ bg: '#ece7dc', fg: '#1e3a5f', text: 'LE CAFÉ DU LAC', font: '600 44px Inter, Georgia, serif', border: '#c5bcab' }));
 
   const matClapboard = regMat(new THREE.MeshStandardMaterial({ map: texClap, bumpMap: texClapBump, bumpScale: 0.045, roughness: 0.72, metalness: 0.04 }));
-  const matBrick = regMat(new THREE.MeshStandardMaterial({ map: texBrick, bumpMap: texBrickBump, bumpScale: 0.055, roughness: 0.86, metalness: 0.02 }));
+  const matBrick = regMat(new THREE.MeshStandardMaterial({ color: '#b5684a', roughness: 0.86, metalness: 0.02 }));
   applyPoliigonPbr(matBrick, 'brick', { repeat: [2, 2], normalScale: 0.78, tint: '#ffffff', roughness: 0.90 });
-  const matPlaster = regMat(new THREE.MeshStandardMaterial({ color: '#ddd5c6', bumpMap: texPlasterBump, bumpScale: 0.025, roughness: 0.88 }));
+  const matPlaster = regMat(new THREE.MeshStandardMaterial({ color: '#ddd5c6', roughness: 0.88 }));
   applyPoliigonPbr(matPlaster, 'stucco', { repeat: [2.5, 2], normalScale: 0.42, tint: '#f2ece0', roughness: 0.92 });
-  const matStoneQuoin = regMat(new THREE.MeshStandardMaterial({ color: '#e3d9c5', bumpMap: texPlasterBump, bumpScale: 0.028, roughness: 0.84 }));
+  const matStoneQuoin = regMat(new THREE.MeshStandardMaterial({ color: '#e3d9c5', roughness: 0.84 }));
   applyPoliigonPbr(matStoneQuoin, 'brick_light', { repeat: [1.5, 2.5], normalScale: 0.55, tint: '#f4eee2', roughness: 0.88 });
-  const matRoof = regMat(new THREE.MeshStandardMaterial({ map: texRoof, bumpMap: texRoofBump, bumpScale: 0.075, roughness: 0.78, metalness: 0.02 }));
+  const matRoof = regMat(new THREE.MeshStandardMaterial({ map: roofShared.map, bumpMap: roofShared.bumpMap, bumpScale: 0.075, roughness: 0.78, metalness: 0.02 }));
   const matAwning = regMat(new THREE.MeshStandardMaterial({ color: '#2b3239', roughness: 0.85 }));
   const matAwningSign = regMat(new THREE.MeshStandardMaterial({ map: texAwningSign, roughness: 0.72 }));
   const matCafeSign = regMat(new THREE.MeshStandardMaterial({ map: texCafeSign, roughness: 0.65 }));
@@ -713,9 +534,10 @@ export function createCafeDuLac(parentGroup, { buildingsData, sampleGroundYAt })
 
   const dispose = () => {
     merger.dispose();
-    for (const g of geometries) g.dispose();
-    for (const m of materials) m.dispose();
-    for (const t of textures) t.dispose();
+    for (const m of materials) if (m) m.userData.disposed = true;
+    for (const g of geometries) if (g && !g.userData?.shared) g.dispose();
+    for (const m of materials) if (m && !m.userData?.shared) m.dispose();
+    for (const t of textures) if (t && !t.userData?.shared) t.dispose();
   };
 
   return { root, updateLayout, setVisible, dispose };

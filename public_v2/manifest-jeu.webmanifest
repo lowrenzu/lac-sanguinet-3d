@@ -1,0 +1,19 @@
+{
+  "name": "GTA 6 · Sanguinet Edition",
+  "short_name": "GTA Sanguinet",
+  "description": "Conduite arcade GTA dans Sanguinet en 3D : missions, courses, radio FM et cascades.",
+  "start_url": "/jeu.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07111d",
+  "theme_color": "#07111d",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/images/gta_sanguinet_title.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

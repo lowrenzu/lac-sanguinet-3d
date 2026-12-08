@@ -6,9 +6,8 @@
  * - Pilotage bidirectionnel scroll + curseur range accessible + figure SVG compagnon synchronisée
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
 
 export const SURVEY_SPECIMENS = [
   {
@@ -60,8 +59,8 @@ function createSurveyWireMaterial(minProj, maxProj, axis, bandWidth) {
       uAxis: { value: axis.clone() },
       uBand: { value: bandWidth },
       uActivity: { value: 0.35 },
-      uColorCore: { value: new THREE.Color('#225c4c') },
-      uColorCrest: { value: new THREE.Color('#d4a853') },
+      uColorCore: { value: new THREE.Color('#5fb8ec') },
+      uColorCrest: { value: new THREE.Color('#f2f5f8') },
     },
     vertexShader: `
       uniform vec3 uAxis;
@@ -118,7 +117,7 @@ export function createScrollMeshSurvey({ canvas, container, reducedMotion = fals
   const specimenPivot = new THREE.Group();
   scene.add(specimenPivot);
 
-  const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+  const loader = createSharedGltfLoader();
   const cache = new Map();
   let activeWireMats = [];
   let activeSpecimen = SURVEY_SPECIMENS[0];

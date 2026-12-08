@@ -1,0 +1,5 @@
+Cible : Église Saint-Sauveur de Sanguinet (eglise_saint_sauveur)
+Zone  : bourg (X=4118.0, Z=-67.0)
+Cotes : 16.5 x 22.0 x 32.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 clocher-porche et nef (image pilote déjà détectée dans nerf_eglise/images/view_000.png)

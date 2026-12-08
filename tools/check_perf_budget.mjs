@@ -11,9 +11,11 @@ const DIST = resolve(ROOT, process.argv[2] || 'dist');
 const BUDGETS = {
   // Budgets JS+CSS initiaux gzippés (inclut Three.js r187 ~158 KB gz + addons ~31 KB gz)
   pagesGzKB: {
-    'index.html': 445,
+    'index.html': 60,
+    'carte.html': 380,
     'jeu.html': 390,
-    'sanguinet.html': 435,
+    // sanguinet.html (maquette) retirée du build le 06/12/2026 → remplacée par la visite réaliste
+    'visite.html': 380,
     'musee.html': 250,
   },
   maxHeroWebpKB: 200,
@@ -58,12 +60,17 @@ if (existsSync(imgDir)) {
 }
 
 console.log('\n=== 3. Modèles GLB actifs (<= 2 048 KB) ===');
-const modelsDir = join(DIST, 'models');
-if (existsSync(modelsDir)) {
-  const heavy = readdirSync(modelsDir)
-    .filter(f => f.endsWith('.glb'))
-    .map(f => ({ f, kb: statSync(join(modelsDir, f)).size / 1024 }))
-    .sort((a, b) => b.kb - a.kb);
+const heavy = [];
+for (const rel of ['models', 'props_v2']) {
+  const dir = join(DIST, rel);
+  if (!existsSync(dir)) continue;
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith('.glb')) continue;
+    heavy.push({ f: `${rel}/${f}`, kb: statSync(join(dir, f)).size / 1024 });
+  }
+}
+if (heavy.length > 0) {
+  heavy.sort((a, b) => b.kb - a.kb);
   const over = heavy.filter(x => x.kb > BUDGETS.maxActiveGlbKB);
   if (over.length === 0) {
     const top = heavy[0];
@@ -71,6 +78,25 @@ if (existsSync(modelsDir)) {
   } else {
     for (const x of over) fail(`${x.f} : ${x.kb.toFixed(1)} KB dépasse ${BUDGETS.maxActiveGlbKB} KB`);
   }
+}
+
+console.log('\n=== 4. Qualité GPU des GLB (zéro transmission 2-passes) ===');
+const transOffenders = [];
+for (const item of heavy) {
+  try {
+    const buf = readFileSync(join(DIST, item.f));
+    if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67) continue;
+    const jlen = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.subarray(20, 20 + jlen).toString('utf8'));
+    const hasTrans = (gltf.extensionsUsed || []).includes('KHR_materials_transmission')
+      || (gltf.materials || []).some(m => m?.extensions?.KHR_materials_transmission);
+    if (hasTrans) transOffenders.push(item.f);
+  } catch {}
+}
+if (transOffenders.length === 0) {
+  ok(`${heavy.length} GLB actifs vérifiés — 0 matériau KHR_materials_transmission (aucune 2e passe opaque)`);
+} else {
+  for (const f of transOffenders) fail(`${f} embarque KHR_materials_transmission (déclenche une 2e passe complète de la scène !)`);
 }
 
 if (failed) {

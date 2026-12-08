@@ -2,35 +2,18 @@
 // Sur la vue du lac (index.html / conduire.html), installe l'en-tête haut-gauche,
 // les outils Visite/Coupe/Lumière dans #top-tools, et ouvre le panneau flotteur gauche,
 // tout en conservant 100 % des id existants pour src/main.js.
+import { APP_SCOPE } from '../appScope.js';
 
 export function initUiA() {
   const ui = document.getElementById('ui');
   if (!ui || !document.getElementById('water-styles')) return;
 
-  // Sur desktop, panneau ouvert par défaut (y compris après l'initialisation asynchrone des profils),
-  // tant que l'utilisateur n'a pas cliqué sur le bouton de repli.
+  // Sur desktop, pré-déplie les sections principales pour la première ouverture tout en laissant #ui replié au démarrage.
   if (window.innerWidth > 640) {
-    let userToggled = false;
-    const ensureOpen = () => {
-      if (userToggled) return;
-      ui.classList.remove('collapsed');
-      document.getElementById('toggle-ui')?.setAttribute('aria-expanded', 'true');
-      for (const sec of ['affichage', 'couches']) {
-        const det = ui.querySelector(`details[data-sec="${sec}"]`);
-        if (det) det.open = true;
-      }
-    };
-    ensureOpen();
-    document.getElementById('load-enter')?.addEventListener('click', () => {
-      requestAnimationFrame(ensureOpen);
-      setTimeout(ensureOpen, 120);
-    }, { once: true });
-    const bootObs = new MutationObserver(() => {
-      if (!userToggled && ui.classList.contains('collapsed')) ensureOpen();
-    });
-    bootObs.observe(ui, { attributes: true, attributeFilter: ['class'] });
-    setTimeout(() => bootObs.disconnect(), 4000);
-    document.getElementById('toggle-ui')?.addEventListener('click', () => { userToggled = true; });
+    for (const sec of ['affichage', 'couches']) {
+      const det = ui.querySelector(`details[data-sec="${sec}"]`);
+      if (det) det.open = true;
+    }
   }
 
   // 1. En-tête haut-gauche : carte titre 2 lignes + profil Découverte + repli panneau
@@ -88,7 +71,8 @@ export function initUiA() {
       topTools.insertBefore(btn, compass);
     };
 
-    mkTool(
+    // Visite guidée désactivée pour l'instant (src/appScope.js) : pas de bouton « Visite » dans la barre
+    if (APP_SCOPE.guidedTour) mkTool(
       'ui-a-tour',
       'btn-tour',
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 4l14 8-14 8z"/></svg><span>Visite</span>',

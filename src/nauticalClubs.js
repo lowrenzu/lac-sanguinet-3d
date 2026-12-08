@@ -4,6 +4,7 @@
 // - [48573, -15030]: Base Nautique / Poste de Caton (bardage bois doré, auvent & vigie vers la plage)
 import * as THREE from 'three';
 import { createStaticMerger } from './staticMerge.js';
+import { getSharedCanalTileTextures } from './pbrTextures.js';
 
 const CLUB_DEFS = [
   {
@@ -76,38 +77,6 @@ function makeClapboardTex(palette) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(2.2, 1.5);
-  return tex;
-}
-
-function makeCanalRoofTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#9f5234';
-  ctx.fillRect(0, 0, 256, 256);
-  let s = 8081;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  const cols = 10, rows = 8;
-  const cw = 256 / cols, rh = 256 / rows;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const t = (rnd() - 0.5) * 32;
-      const x = c * cw, y = r * rh;
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.0, `rgb(${Math.round(118 + t)},${Math.round(58 + t * 0.6)},${Math.round(38 + t * 0.4)})`);
-      g.addColorStop(0.45, `rgb(${Math.round(172 + t)},${Math.round(92 + t * 0.6)},${Math.round(58 + t * 0.4)})`);
-      g.addColorStop(1.0, `rgb(${Math.round(108 + t)},${Math.round(52 + t * 0.6)},${Math.round(34 + t * 0.4)})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-      ctx.fillStyle = 'rgba(24,14,10,0.28)';
-      ctx.fillRect(x, y + rh - 2.5, cw, 2.5);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
   return tex;
 }
 
@@ -186,14 +155,14 @@ export function createNauticalClubs(parentGroup, { buildingsData = [], sampleGro
   const matTrimWhite = regM(new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.65 }));
   const matShutterBlue = regM(new THREE.MeshStandardMaterial({ color: '#1e5f8c', roughness: 0.72 }));
   const matPlinth = regM(new THREE.MeshStandardMaterial({ color: '#949087', roughness: 0.94 }));
-  const matRoof = regM(new THREE.MeshStandardMaterial({ map: regT(makeCanalRoofTex()), roughness: 0.85 }));
+  const matRoof = regM(new THREE.MeshStandardMaterial({ map: getSharedCanalTileTextures({ variant: 'warm', repeat: [2, 2], maxAniso: 8 }).map, roughness: 0.85 }));
   const matWin = regM(new THREE.MeshStandardMaterial({ map: regT(makeWindowTex(false)), roughness: 0.25, metalness: 0.12 }));
   const matDoor = regM(new THREE.MeshStandardMaterial({ map: regT(makeWindowTex(true)), roughness: 0.28, metalness: 0.1 }));
   const matBuoy = regM(new THREE.MeshStandardMaterial({ color: '#ea580c', roughness: 0.45 }));
   const matMetal = regM(new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.35, metalness: 0.45 }));
   const matRackCyan = regM(new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.55 }));
   const matRackGold = regM(new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.55 }));
-  const matFlagRed = regM(new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.65, side: THREE.DoubleSide }));
+  const matFlagRed = regM(new THREE.MeshStandardMaterial({ color: '#e11d48', roughness: 0.65 }));
 
   const built = [];
   for (const def of activeDefs) {
@@ -332,9 +301,9 @@ export function createNauticalClubs(parentGroup, { buildingsData = [], sampleGro
 
   const dispose = () => {
     merger.dispose();
-    for (const g of geometries) g.dispose();
-    for (const m of materials) m.dispose();
-    for (const t of textures) t.dispose();
+    for (const g of geometries) if (g && !g.userData?.shared) g.dispose();
+    for (const m of materials) if (m && !m.userData?.shared) m.dispose();
+    for (const t of textures) if (t && !t.userData?.shared) t.dispose();
   };
 
   return { root, updateLayout, setVisible, dispose };

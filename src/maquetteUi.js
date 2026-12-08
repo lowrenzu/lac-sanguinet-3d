@@ -791,6 +791,7 @@ export function bindMaquetteAccessibility() {
  * Les horizons s'adaptent proportionnellement à la hauteur réelle de la paroi (ex. Gourgue ×16 comme Ports ×4).
  */
 export function applyStratigraphySkirtShader(skirtMat, skirtU) {
+  skirtMat.customProgramCacheKey = () => 'maquette-skirt-v1';
   skirtMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, skirtU);
     sh.vertexShader = sh.vertexShader

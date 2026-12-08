@@ -41,3 +41,20 @@ Claude outputs/
 public/data/ortho*.jpg
 
 .vercel
+
+# Copies de sécurité locales avant modification (ex. backups_optim_2026-12-07) et fichiers temporaires d'écriture
+backups/
+backups_optim_*/
+_quarantaine_*/
+site_release_*/
+rendus/
+blender/
+nerf_eglise/
+optim_veg/
+tools/_build_check/
+tools/_pages/
+tools/_sauvegardes/
+tools/audit_pages_out/
+dev_err.log
+dev_out.log
+*.tmp

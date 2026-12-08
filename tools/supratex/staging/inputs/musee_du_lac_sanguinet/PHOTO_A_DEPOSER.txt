@@ -1,0 +1,5 @@
+Cible : Musée du Lac de Sanguinet (musee_du_lac_sanguinet)
+Zone  : bourg (X=4142.0, Z=-48.0)
+Cotes : 19.0 x 9.0 x 13.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 de l'entrée du Musée du Lac

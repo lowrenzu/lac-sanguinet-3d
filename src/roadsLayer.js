@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { applyPoliigonPbr, applyPoliigonNormalRough } from './pbrTextures.js';
+import { mountRealParkedCars, REAL_CAR_PALETTE } from './carFleetAssets.js';
 
 /**
  * Réseau routier, urbain et paysager 3D haute fidélité (OSM + IGN) :
@@ -25,7 +26,7 @@ function setupRoadTex(cv, { srgb = true, wrapS = THREE.ClampToEdgeWrapping, wrap
 }
 
 function makeRoadTexture(kind, maxAniso = 8) {
-  const isHiRes = kind === 'main' || kind === 'local';
+  const isHiRes = kind === 'main' || kind === 'local' || kind === 'service';
   const W = isHiRes ? 512 : 256;
   const H = 512;
   const cv = document.createElement('canvas');
@@ -60,13 +61,13 @@ function makeRoadTexture(kind, maxAniso = 8) {
     grad.addColorStop(0.00, 'rgba(178, 166, 144, 0.0)');
     grad.addColorStop(0.055, 'rgba(178, 166, 144, 0.56)');
     grad.addColorStop(0.092, 'rgba(186, 178, 164, 0.94)');
-    grad.addColorStop(0.128, 'rgba(184, 178, 168, 0.98)'); // bordure granit clair
-    grad.addColorStop(0.140, 'rgba(52, 55, 62, 0.98)');    // ombre nette de caniveau
-    grad.addColorStop(0.158, 'rgba(72, 76, 84, 0.99)');
-    grad.addColorStop(0.500, 'rgba(64, 68, 76, 0.99)');
-    grad.addColorStop(0.842, 'rgba(72, 76, 84, 0.99)');
-    grad.addColorStop(0.860, 'rgba(52, 55, 62, 0.98)');
-    grad.addColorStop(0.872, 'rgba(184, 178, 168, 0.98)');
+    grad.addColorStop(0.128, 'rgba(168, 162, 152, 0.98)'); // bordure granit clair
+    grad.addColorStop(0.140, 'rgba(42, 46, 54, 0.98)');    // ombre nette de caniveau
+    grad.addColorStop(0.158, 'rgba(63, 69, 80, 0.99)');
+    grad.addColorStop(0.500, 'rgba(53, 58, 67, 0.99)');
+    grad.addColorStop(0.842, 'rgba(63, 69, 80, 0.99)');
+    grad.addColorStop(0.860, 'rgba(42, 46, 54, 0.98)');
+    grad.addColorStop(0.872, 'rgba(168, 162, 152, 0.98)');
     grad.addColorStop(0.908, 'rgba(186, 178, 164, 0.94)');
     grad.addColorStop(0.945, 'rgba(178, 166, 144, 0.56)');
     grad.addColorStop(1.00, 'rgba(178, 166, 144, 0.0)');
@@ -130,13 +131,13 @@ function makeRoadTexture(kind, maxAniso = 8) {
     const grad = ctx.createLinearGradient(0, 0, W, 0);
     grad.addColorStop(0.00, 'rgba(178, 168, 150, 0.0)');
     grad.addColorStop(0.065, 'rgba(180, 170, 154, 0.54)');
-    grad.addColorStop(0.100, 'rgba(182, 176, 166, 0.92)'); // bordure béton/granit
-    grad.addColorStop(0.130, 'rgba(62, 66, 72, 0.97)');    // caniveau AO
-    grad.addColorStop(0.150, 'rgba(90, 94, 102, 0.99)');
-    grad.addColorStop(0.500, 'rgba(82, 86, 94, 0.99)');
-    grad.addColorStop(0.850, 'rgba(90, 94, 102, 0.99)');
-    grad.addColorStop(0.870, 'rgba(62, 66, 72, 0.97)');
-    grad.addColorStop(0.900, 'rgba(182, 176, 166, 0.92)');
+    grad.addColorStop(0.100, 'rgba(168, 162, 152, 0.92)'); // bordure béton/granit
+    grad.addColorStop(0.130, 'rgba(46, 50, 58, 0.97)');    // caniveau AO
+    grad.addColorStop(0.150, 'rgba(64, 69, 77, 0.99)');
+    grad.addColorStop(0.500, 'rgba(56, 61, 69, 0.99)');
+    grad.addColorStop(0.850, 'rgba(64, 69, 77, 0.99)');
+    grad.addColorStop(0.870, 'rgba(46, 50, 58, 0.97)');
+    grad.addColorStop(0.900, 'rgba(168, 162, 152, 0.92)');
     grad.addColorStop(0.935, 'rgba(180, 170, 154, 0.54)');
     grad.addColorStop(1.00, 'rgba(178, 168, 150, 0.0)');
     ctx.fillStyle = grad;
@@ -166,19 +167,28 @@ function makeRoadTexture(kind, maxAniso = 8) {
       ctx.fillRect(x, y, sz, sz);
     }
   } else if (kind === 'service') {
-    // Allée de desserte / accès parking : grave-bitume gris clair gravillonné (distinct des rues)
+    // Allée de desserte / accès parking : enrobé net assorti aux rues et parkings (sans flou ni cailloux géants)
     const grad = ctx.createLinearGradient(0, 0, W, 0);
-    grad.addColorStop(0.00, 'rgba(128, 124, 116, 0.0)');
-    grad.addColorStop(0.14, 'rgba(124, 120, 114, 0.94)');
-    grad.addColorStop(0.50, 'rgba(114, 110, 106, 0.98)');
-    grad.addColorStop(0.86, 'rgba(124, 120, 114, 0.94)');
-    grad.addColorStop(1.00, 'rgba(128, 124, 116, 0.0)');
+    grad.addColorStop(0.000, 'rgba(110, 108, 104, 0.0)');
+    grad.addColorStop(0.025, 'rgba(166, 162, 156, 0.65)');
+    grad.addColorStop(0.030, 'rgba(176, 172, 166, 0.94)');
+    grad.addColorStop(0.055, 'rgba(166, 162, 156, 0.96)');
+    grad.addColorStop(0.060, 'rgba(58, 62, 68, 0.98)');
+    grad.addColorStop(0.075, 'rgba(88, 92, 98, 0.99)');
+    grad.addColorStop(0.500, 'rgba(78, 82, 88, 0.99)');
+    grad.addColorStop(0.925, 'rgba(88, 92, 98, 0.99)');
+    grad.addColorStop(0.940, 'rgba(58, 62, 68, 0.98)');
+    grad.addColorStop(0.945, 'rgba(166, 162, 156, 0.96)');
+    grad.addColorStop(0.970, 'rgba(176, 172, 166, 0.94)');
+    grad.addColorStop(0.975, 'rgba(166, 162, 156, 0.65)');
+    grad.addColorStop(1.000, 'rgba(110, 108, 104, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 1800; i++) {
-      const x = 28 + rnd() * 200, y = rnd() * H;
-      ctx.fillStyle = rnd() < 0.55 ? 'rgba(248,244,236,0.11)' : 'rgba(46,44,40,0.10)';
-      ctx.fillRect(x, y, 2, 2);
+    for (let i = 0; i < 3200; i++) {
+      const x = 36 + rnd() * (W - 72), y = rnd() * H;
+      const sz = rnd() < 0.7 ? 1.2 : 1.8;
+      ctx.fillStyle = rnd() < 0.52 ? 'rgba(244,244,240,0.065)' : 'rgba(26,28,34,0.08)';
+      ctx.fillRect(x, y, sz, sz);
     }
   } else {
     // Sentier pédestre & chemin forestier landais : sable compacté chaleureux à bords fondus
@@ -328,7 +338,7 @@ function makeParkingTexture(isGravel, maxAniso = 8) {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = isGravel ? '#bfb296' : '#767a82';
+  ctx.fillStyle = isGravel ? '#b2a588' : '#454b55';
   ctx.fillRect(0, 0, 512, 256);
 
   let s = isGravel ? 9137 : 4219;
@@ -362,7 +372,7 @@ function makeParkingTexture(isGravel, maxAniso = 8) {
     }
 
     // Marquage blanc cassé patiné des places (moins agressif que du blanc pur)
-    ctx.fillStyle = 'rgba(232, 233, 228, 0.54)';
+    ctx.fillStyle = 'rgba(232, 235, 230, 0.64)';
     for (const y of [4, 132]) {
       ctx.fillRect(10, y, 140, 5);
       ctx.fillRect(362, y, 140, 5);
@@ -377,7 +387,7 @@ function makeParkingTexture(isGravel, maxAniso = 8) {
     for (let i = 0; i < 160; i++) {
       const y = rnd() < 0.5 ? 3 + rnd() * 7 : 131 + rnd() * 7;
       const x = rnd() < 0.5 ? 10 + rnd() * 140 : 362 + rnd() * 140;
-      ctx.fillStyle = 'rgba(118, 122, 130, 0.42)';
+      ctx.fillStyle = 'rgba(69, 75, 85, 0.45)';
       ctx.fillRect(x, y, 4, 3);
     }
   } else {
@@ -785,7 +795,8 @@ function buildRibbonLayer(polylines, width, vScale, clipFilter = null, junctionN
         const rx = p[0] + nx * effHalfW, rz = p[1] + nz * effHalfW;
         verts.push(lx, 0, lz, rx, 0, rz);
         uvs.push(0, d / vScale, 1, d / vScale);
-        xzMeta.push([lx, lz], [rx, rz]);
+        // Stocke l'axe central [cx, cz] sur les paires gauche/droite pour le nivellement transversal (geo-flatten)
+        xzMeta.push([lx, lz, p[0], p[1]], [rx, rz, p[0], p[1]]);
 
         if (i < pts.length - 1) {
           // Ordre (a, b, c) et (b, dIdx, c) : normale orientée +Y vers le ciel !
@@ -1005,28 +1016,6 @@ function mergeBoxParts(parts) {
   return out;
 }
 
-function createCarGeometries() {
-  // Carrosserie sculptée (châssis + pavillon profilé)
-  const lower = new THREE.BoxGeometry(1.82, 0.56, 4.18);
-  lower.translate(0, 0.44, 0);
-  const cabin = new THREE.BoxGeometry(1.52, 0.50, 2.15);
-  cabin.translate(0, 0.94, -0.18);
-  const bodyGeo = mergeBoxParts([lower, cabin]);
-
-  // Vitrage teinté + roues + pare-chocs (second appel d'instanciation)
-  const glass = new THREE.BoxGeometry(1.56, 0.40, 2.20);
-  glass.translate(0, 0.93, -0.18);
-  const wheelParts = [glass];
-  for (const [wx, wz] of [[-0.86, 1.28], [0.86, 1.28], [-0.86, -1.28], [0.86, -1.28]]) {
-    const w = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10);
-    w.rotateZ(Math.PI / 2);
-    w.translate(wx, 0.31, wz);
-    wheelParts.push(w);
-  }
-  const trimGeo = mergeBoxParts(wheelParts);
-  return { bodyGeo, trimGeo };
-}
-
 function createStreetlampGeometries() {
   // Lampadaire arqué contemporain de Sanguinet (mât conique + crosse courbée + tête LED)
   const mast = new THREE.CylinderGeometry(0.055, 0.11, 5.8, 7);
@@ -1226,7 +1215,10 @@ function createParkBenchGeometry() {
   return out;
 }
 
-export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, clipFilter = null, maxAniso = 4, asphalt = null }) {
+export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, clipFilter = null, parkingClipFilter = null, maxAniso = 4, asphalt = null }) {
+  const polyClip = parkingClipFilter
+    ? ((x, z) => (!clipFilter || clipFilter(x, z)) && parkingClipFilter(x, z))
+    : clipFilter;
   const group = new THREE.Group();
   group.name = 'RoadsAndUrbanRealism3D';
   parentGroup.add(group);
@@ -1253,7 +1245,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
   // 1. Parvis civiques, places publiques & cours d'école (Place du Marché, Mairie, écoles)
   const plazas = Array.isArray(data?.plazas) ? data.plazas : [];
   if (plazas.length) {
-    const built = buildDrapedPolygons(plazas, 12.0, 12.0, 8.5, clipFilter);
+    const built = buildDrapedPolygons(plazas, 12.0, 12.0, 8.5, polyClip);
     if (built) {
       const mat = new THREE.MeshStandardMaterial({
         map: trackTex(makePlazaTexture(maxAniso)),
@@ -1354,7 +1346,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
   const gravelParkings = parkings.filter(p => p.s);
   for (const [list, isGrav, factor] of [[pavedParkings, false, -2], [gravelParkings, true, -2]]) {
     if (!list.length) continue;
-    const built = buildDrapedPolygons(list, 16.0, 5.1, 8.5, clipFilter);
+    const built = buildDrapedPolygons(list, 16.0, 5.1, 8.5, polyClip);
     if (!built) continue;
     const mat = new THREE.MeshStandardMaterial({
       map: trackTex(makeParkingTexture(isGrav, maxAniso)),
@@ -1372,18 +1364,43 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
   }
   if (pavedParkings.length) {
     const curbLoops = pavedParkings.map(p => [...p.pts, p.pts[0]]);
-    const curbs = buildExtrudedStrip(curbLoops, 0.22, 0.15, clipFilter);
+    const curbs = buildExtrudedStrip(curbLoops, 0.22, 0.15, polyClip);
     if (curbs) {
-      const curbMat = new THREE.MeshStandardMaterial({ color: '#b5b0a6', roughness: 0.88 });
+      const curbMat = new THREE.MeshStandardMaterial({ color: '#7a766e', roughness: 0.90 });
       materials.push(curbMat);
       regMesh(curbs.geo, curbMat, 0.16, 2);
       dynamicSurfaces.push({ geo: curbs.geo, xzMeta: curbs.xzMeta, yOff: 0.16 });
     }
   }
 
-  // Placement déterministe de voitures 3D garées dans les travées des parkings
+  // Exclut les parkings custom modélisés dans sanguinetVilleHD.js (dalle surélevée + places déjà peuplées)
+  const _cosInter = Math.cos(0.59), _sinInter = Math.sin(0.59);
+  const _cosGarage = Math.cos(0.72), _sinGarage = Math.sin(0.72);
+  const _cosKiosque = Math.cos(-0.98), _sinKiosque = Math.sin(-0.98);
+  const isInsideCustomHdParking = (x, z) => {
+    {
+      const dx = x - 4568.3, dz = z - (-101.7);
+      const lx = dx * _cosInter - dz * _sinInter;
+      const lz = dx * _sinInter + dz * _cosInter;
+      if (Math.abs(lx) < 35 && lz > -24 && lz < 54) return true;
+    }
+    {
+      const dx = x - 4680.8, dz = z - (-64.1);
+      const lx = dx * _cosGarage - dz * _sinGarage;
+      const lz = dx * _sinGarage + dz * _cosGarage;
+      if (Math.abs(lx) < 18 && Math.abs(lz) < 15) return true;
+    }
+    {
+      const dx = x - 4531.2, dz = z - (-137.2);
+      const lx = dx * _cosKiosque - dz * _sinKiosque;
+      const lz = dx * _sinKiosque + dz * _cosKiosque;
+      if (Math.abs(lx) < 9 && Math.abs(lz) < 9) return true;
+    }
+    return false;
+  };
+
+  // Placement déterministe de vraies voitures 3D garées dans les travées des parkings
   const carPlacements = [];
-  const CAR_PALETTE = ['#f1f2f4', '#d7dce2', '#9aa2ad', '#484e57', '#29323d', '#2b4360', '#6e282c', '#c8bfa8', '#4f6356'];
   for (let pIdx = 0; pIdx < parkings.length; pIdx++) {
     const pts = parkings[pIdx].pts;
     const fr = dominantPolyFrame(pts);
@@ -1393,21 +1410,26 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
       for (const bayOff of [0.0, 10.8]) {
         const u = fr.u0 + uRel + bayOff;
         if (u > fr.u1 - 2.2) continue;
-        for (let v = fr.v0 + 2.0; v <= fr.v1 - 2.0; v += 2.55) {
+        for (let v = fr.v0 + 2.0; v <= fr.v1 - 2.0; v += 2.70) {
           const h = Math.abs(Math.sin(u * 17.3 + v * 41.9 + pIdx * 7.1));
           if (h > 0.38) continue; // ~38 % de taux d'occupation réaliste
           const x = u * fr.c - v * fr.sn, z = u * fr.sn + v * fr.c;
-          if (clipFilter && !clipFilter(x, z)) continue;
+          if (polyClip && !polyClip(x, z)) continue;
+          if (isInsideCustomHdParking(x, z)) continue;
           if (!pointInPoly(x, z, pts) || distToPolyEdges(x, z, pts) < 2.3) continue;
+          let tooClose = false;
+          for (let k = carPlacements.length - 1; k >= 0; k--) {
+            const prev = carPlacements[k];
+            if (Math.hypot(x - prev.x, z - prev.z) < 2.65) { tooClose = true; break; }
+          }
+          if (tooClose) continue;
           const flip = h < 0.19 ? 0 : Math.PI;
-          const scaleVar = 0.94 + (h * 13.7 % 1) * 0.14;
+          const scaleVar = 0.96 + (h * 13.7 % 1) * 0.07;
           carPlacements.push({
             x, z,
             yaw: baseYaw + Math.PI * 0.5 + flip + ((h * 53.1 % 1) - 0.5) * 0.05,
-            sx: scaleVar,
-            sy: 0.92 + (h * 29.3 % 1) * 0.18,
-            sz: scaleVar,
-            color: CAR_PALETTE[Math.floor((h * 97.3) % CAR_PALETTE.length)],
+            scale: scaleVar,
+            color: REAL_CAR_PALETTE[Math.floor((h * 97.3) % REAL_CAR_PALETTE.length)],
           });
           if (carPlacements.length >= 520) break;
         }
@@ -1418,36 +1440,29 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
     if (carPlacements.length >= 520) break;
   }
   const microMeshes = [];
-  if (carPlacements.length) {
-    const { bodyGeo, trimGeo } = createCarGeometries();
-    geometries.push(bodyGeo, trimGeo);
-    const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.24 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#1d242d', roughness: 0.55, metalness: 0.15 });
-    materials.push(bodyMat, trimMat);
-    const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, carPlacements.length);
-    const trimInst = new THREE.InstancedMesh(trimGeo, trimMat, carPlacements.length);
-    bodyInst.castShadow = true;
-    bodyInst.receiveShadow = true;
-    bodyInst.matrixAutoUpdate = false;
-    bodyInst.updateMatrix();
-    trimInst.matrixAutoUpdate = false;
-    trimInst.updateMatrix();
-    const col = new THREE.Color();
-    for (let i = 0; i < carPlacements.length; i++) {
-      col.set(carPlacements[i].color);
-      bodyInst.setColorAt(i, col);
-    }
-    if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
-    group.add(bodyInst, trimInst);
-    microMeshes.push(bodyInst, trimInst);
-    instancedItems.push({ meshes: [{ inst: bodyInst, yOff: 0.17 }, { inst: trimInst, yOff: 0.17 }], list: carPlacements });
+  let microNear = true;
+  const realParkingCars = carPlacements.length
+    ? mountRealParkedCars(
+        group,
+        () => carPlacements.map(p => ({ ...p, y: sampleGroundYAt(p.x, p.z) + 0.16 })),
+        {
+          name: 'RoadsParkingRealCars',
+          allowVan: false,
+          allowSport: true,
+          castShadow: true,
+          onMounted: () => { realParkingCars.setVisible(microNear); },
+        }
+      )
+    : null;
+  if (realParkingCars) {
+    instancedItems.push({ list: carPlacements, meshes: [] });
   }
 
   // 4. Rubans routiers, allées de desserte, chemins piétons et pistes cyclables + tabliers de carrefour sans couture
   const junctionNodes = detectRoadJunctions(data, clipFilter);
   const specs = [
-    { key: 'service', width: 4.2, vScale: 14, yOff: 0.17, pOff: -2, order: 3 },
-    { key: 'foot',    width: 1.75, vScale: 10, yOff: 0.18, pOff: -3, order: 4 },
+    { key: 'service', width: 4.2, vScale: 7,  yOff: 0.17, pOff: -2, order: 3 },
+    { key: 'foot',    width: 1.75, vScale: 6, yOff: 0.18, pOff: -3, order: 4 },
     { key: 'local',   width: 5.8, vScale: 16, yOff: 0.20, pOff: -4, order: 5 },
     { key: 'main',    width: 7.8, vScale: 20, yOff: 0.23, pOff: -5, order: 6 },
     { key: 'cycle',   width: 3.2, vScale: 14, yOff: 0.25, pOff: -6, order: 7 },
@@ -1465,47 +1480,39 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
     const pbrMaps = hasPbrRoad ? makeRoadPbrMaps(sp.key, maxAniso) : null;
     if (pbrMaps) {
       trackTex(pbrMaps.roughnessMap);
-      trackTex(pbrMaps.bumpMap);
+      if (asphalt) pbrMaps.bumpMap.dispose();
+      else trackTex(pbrMaps.bumpMap);
     }
     const mat = new THREE.MeshStandardMaterial({
       map: trackTex(makeRoadTexture(sp.key, maxAniso)),
       roughnessMap: pbrMaps ? pbrMaps.roughnessMap : null,
-      bumpMap: pbrMaps ? pbrMaps.bumpMap : null,
-      bumpScale: sp.key === 'main' ? 0.062 : sp.key === 'local' ? 0.048 : 0,
+      bumpMap: (pbrMaps && !asphalt) ? pbrMaps.bumpMap : null,
+      bumpScale: (!asphalt && sp.key === 'main') ? 0.062 : (!asphalt && sp.key === 'local') ? 0.048 : 0,
       transparent: true,
       depthWrite: false,
       alphaTest: 0.03,
-      roughness: hasPbrRoad ? 1.0 : 0.84,
-      metalness: hasPbrRoad ? 0.04 : 0.03,
+      roughness: hasPbrRoad ? 1.0 : 0.92,
+      metalness: (hasPbrRoad || sp.key === 'service') ? 0.04 : 0.02,
       polygonOffset: true,
       polygonOffsetFactor: sp.pOff,
       polygonOffsetUnits: sp.pOff,
       side: THREE.DoubleSide,
       forceSinglePass: true,
     });
-    if (sp.key === 'main' || sp.key === 'local') {
-      const applyPromise = asphalt?.apply(mat, { ...sp, strength: sp.key === 'main' ? 0.95 : 0.72, relief: sp.key === 'main' ? 0.68 : 0.50 });
+    if (sp.key === 'main' || sp.key === 'local' || sp.key === 'service') {
+      const strength = sp.key === 'main' ? 0.95 : (sp.key === 'local' ? 0.72 : 0.55);
+      const relief = sp.key === 'main' ? 0.68 : (sp.key === 'local' ? 0.50 : 0.35);
+      const applyPromise = asphalt?.apply(mat, { ...sp, strength, relief });
       if (pbrMaps && applyPromise && typeof applyPromise.then === 'function') {
         applyPromise.then(() => {
           if (disposed) return;
-          // Préserver la roughnessMap à traces de pneus brillantes vs accotements mats + bumpMap des bordures granit
+          // Préserver la roughnessMap à traces de pneus brillantes vs accotements mats sans double-compiler USE_BUMPMAP
           mat.roughnessMap = pbrMaps.roughnessMap;
           mat.roughness = 1.0;
-          mat.bumpMap = pbrMaps.bumpMap;
-          mat.bumpScale = sp.key === 'main' ? 0.055 : 0.042;
+          mat.bumpMap = null;
           mat.needsUpdate = true;
         });
       }
-    } else {
-      // Relief PBR Poliigon diversifié via cache GPU partagé (zéro TextureLoader redondant)
-      const pbrSet = sp.key === 'service' ? 'gravel' : sp.key === 'cycle' ? 'concrete_floor' : 'sand';
-      applyPoliigonNormalRough(mat, pbrSet, {
-        repeat: [sp.width / 3.2, sp.vScale / 3.2],
-        maxAniso,
-        normalScale: sp.key === 'service' ? 0.62 : 0.45,
-        roughness: 0.96,
-        trackArr: ownedTextures,
-      });
     }
     materials.push(mat);
     regMesh(geo, mat, sp.yOff, sp.order);
@@ -1661,10 +1668,57 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
   }
 
   // 8. Lampadaires arqués contemporains le long des avenues principales des bourgs (Sanguinet, Cazaux, Navarrosse)
+  const crossCell = 24;
+  const crossGrid = new Map();
+  const addCrossSeg = (ax, az, bx, bz, hw, lineId) => {
+    const seg = { ax, az, bx, bz, hw, lineId };
+    const x0 = Math.floor((Math.min(ax, bx) - 6) / crossCell);
+    const x1 = Math.floor((Math.max(ax, bx) + 6) / crossCell);
+    const z0 = Math.floor((Math.min(az, bz) - 6) / crossCell);
+    const z1 = Math.floor((Math.max(az, bz) + 6) / crossCell);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const k = (gx << 16) ^ (gz & 0xffff);
+        let b = crossGrid.get(k);
+        if (!b) { b = []; crossGrid.set(k, b); }
+        b.push(seg);
+      }
+    }
+  };
+  const indexCrossLines = (list, hw, pfx) => {
+    if (!Array.isArray(list)) return;
+    for (let i = 0; i < list.length; i++) {
+      const pts = list[i];
+      if (!pts || pts.length < 2) continue;
+      for (let j = 0; j < pts.length - 1; j++) {
+        addCrossSeg(pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1], hw, `${pfx}_${i}`);
+      }
+    }
+  };
+  indexCrossLines(data?.main, 3.55, 'm');
+  indexCrossLines(data?.local, 2.65, 'l');
+  const hitsCrossRoad = (px, pz, myId, extra = 0.35) => {
+    const b = crossGrid.get((Math.floor(px / crossCell) << 16) ^ (Math.floor(pz / crossCell) & 0xffff));
+    if (!b) return false;
+    for (let i = 0; i < b.length; i++) {
+      const s = b[i];
+      if (s.lineId === myId) continue;
+      const dx = s.bx - s.ax, dz = s.bz - s.az;
+      const l2 = dx * dx + dz * dz;
+      let t = l2 > 1e-6 ? ((px - s.ax) * dx + (pz - s.az) * dz) / l2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const rx = px - (s.ax + dx * t), rz = pz - (s.az + dz * t);
+      const r = s.hw + extra;
+      if (rx * rx + rz * rz < r * r) return true;
+    }
+    return false;
+  };
+
   const lampPlacements = [];
   const mainLines = Array.isArray(data?.main) ? data.main : [];
   for (let lIdx = 0; lIdx < mainLines.length; lIdx++) {
     const pts = mainLines[lIdx];
+    const myId = `m_${lIdx}`;
     let acc = 12.0;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -1680,7 +1734,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
         const side = ((lampPlacements.length % 2) === 0) ? 1 : -1;
         const lx = a[0] + ux * acc + nx * side * 4.5;
         const lz = a[1] + uz * acc + nz * side * 4.5;
-        if (!clipFilter || clipFilter(lx, lz)) {
+        if ((!clipFilter || clipFilter(lx, lz)) && !hitsCrossRoad(lx, lz, myId, 0.35)) {
           // Orienter la crosse vers l'axe de la chaussée (-side * normale)
           const toRoadYaw = Math.atan2(-(nz * side), -(nx * side));
           lampPlacements.push({ x: lx, z: lz, yaw: toRoadYaw, sx: 1, sy: 1, sz: 1 });
@@ -1725,6 +1779,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
 
   for (let lIdx = 0; lIdx < mainLines.length; lIdx++) {
     const pts = mainLines[lIdx];
+    const myId = `m_${lIdx}`;
     let accBol = 6.0;
     let accSign = 18.0;
     let accBench = 14.0;
@@ -1745,7 +1800,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
           if (dAlong > segLen) break;
           const bx = a[0] + ux * dAlong + nx * side * 4.25;
           const bz = a[1] + uz * dAlong + nz * side * 4.25;
-          if (inCenter(bx, bz) && (!clipFilter || clipFilter(bx, bz))) {
+          if (inCenter(bx, bz) && (!clipFilter || clipFilter(bx, bz)) && !hitsCrossRoad(bx, bz, myId, 0.35)) {
             bollardPlacements.push({ x: bx, z: bz, yaw: 0, sx: 1, sy: 1, sz: 1 });
           }
         }
@@ -1758,7 +1813,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
         const side = (signPlacements.length % 2 === 0) ? 1 : -1;
         const sx = a[0] + ux * accSign + nx * side * 4.45;
         const sz = a[1] + uz * accSign + nz * side * 4.45;
-        if (inCenter(sx, sz) && (!clipFilter || clipFilter(sx, sz))) {
+        if (inCenter(sx, sz) && (!clipFilter || clipFilter(sx, sz)) && !hitsCrossRoad(sx, sz, myId, 0.35)) {
           // Face orientée vers la circulation arrivant sur cette voie
           const faceDir = side > 0 ? -1 : 1;
           const yaw = Math.atan2(ux * faceDir, uz * faceDir);
@@ -1774,7 +1829,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
         const side = (benchPlacements.length % 2 === 0) ? -1 : 1;
         const bx = a[0] + ux * accBench + nx * side * 5.05;
         const bz = a[1] + uz * accBench + nz * side * 5.05;
-        if (inCenter(bx, bz) && (!clipFilter || clipFilter(bx, bz))) {
+        if (inCenter(bx, bz) && (!clipFilter || clipFilter(bx, bz)) && !hitsCrossRoad(bx, bz, myId, 0.35)) {
           // Dossier côté façade, assise tournée vers la chaussée (-side * normale)
           const yaw = Math.atan2(-(nx * side), -(nz * side));
           benchPlacements.push({ x: bx, z: bz, yaw, sx: 1, sy: 1, sz: 1 });
@@ -1841,22 +1896,28 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
     for (let i = 0; i < signPlacements.length; i++) idxArr[i] = signPlacements[i].signIdx;
     signGeo.setAttribute('aSignIdx', new THREE.InstancedBufferAttribute(idxArr, 1));
     geometries.push(signGeo);
-    const signMat = new THREE.MeshStandardMaterial({
-      map: trackTex(makeFrenchSignAtlas(maxAniso)),
-      alphaTest: 0.45,
-      roughness: 0.42,
-      metalness: 0.18,
-      side: THREE.DoubleSide,
-    });
-    signMat.onBeforeCompile = shader => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute float aSignIdx;`)
-        .replace('#include <uv_vertex>', `#include <uv_vertex>
+    const atlasTex = trackTex(makeFrenchSignAtlas(maxAniso));
+    const tslMod = globalThis.__LAKE_TSL__;
+    const signMat = tslMod?.createRoadSignMaterialTSL
+      ? tslMod.createRoadSignMaterialTSL(atlasTex)
+      : new THREE.MeshStandardMaterial({
+        map: atlasTex,
+        alphaTest: 0.45,
+        roughness: 0.42,
+        metalness: 0.18,
+        side: THREE.DoubleSide,
+      });
+    if (!tslMod?.createRoadSignMaterialTSL) {
+      signMat.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nattribute float aSignIdx;`)
+          .replace('#include <uv_vertex>', `#include <uv_vertex>
 #ifdef USE_MAP
   vMapUv.x += step(0.24, uv.y) * aSignIdx * 0.3333333;
 #endif`);
-    };
-    signMat.customProgramCacheKey = () => 'french-road-signs-atlas';
+      };
+      signMat.customProgramCacheKey = () => 'french-road-signs-atlas';
+    }
     materials.push(signMat);
     const signInst = new THREE.InstancedMesh(signGeo, signMat, signPlacements.length);
     signInst.castShadow = false;
@@ -1902,22 +1963,35 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
   const lodCz = hasLodBounds ? (minLz + maxLz) * 0.5 : 0;
   const lodRad = hasLodBounds ? Math.hypot(maxLx - minLx, maxLz - minLz) * 0.5 : 4000;
 
-  let microNear = true;
   const updateLod = camPos => {
     const d3 = Math.hypot(camPos.x - lodCx, camPos.y, camPos.z - lodCz);
     const wantNear = camPos.y < 850 && d3 < lodRad + 1150;
     if (wantNear === microNear) return;
     microNear = wantNear;
     for (const m of microMeshes) m.visible = wantNear;
+    realParkingCars?.setVisible(wantNear);
   };
 
   const dummy = new THREE.Object3D();
   const updateLayout = () => {
     for (const rl of ribbonLayers) {
       const pos = rl.geo.attributes.position;
-      for (let i = 0; i < rl.xzMeta.length; i++) {
-        const [x, z] = rl.xzMeta[i];
-        pos.setY(i, sampleGroundYAt(x, z) + rl.yOff);
+      const meta = rl.xzMeta;
+      for (let i = 0; i < meta.length; i++) {
+        const m = meta[i];
+        // Nivellement transversal type geo-flatten sur les paires (gauche, droite) partageant le même axe central
+        if (m.length === 4 && i + 1 < meta.length && meta[i + 1].length === 4 && meta[i + 1][2] === m[2] && meta[i + 1][3] === m[3]) {
+          const mr = meta[i + 1];
+          const yL = sampleGroundYAt(m[0], m[1]);
+          const yR = sampleGroundYAt(mr[0], mr[1]);
+          const yC = sampleGroundYAt(m[2], m[3]);
+          const yDeck = Math.max(yC, 0.5 * (yL + yR));
+          pos.setY(i, yDeck * 0.72 + yL * 0.28 + rl.yOff);
+          pos.setY(i + 1, yDeck * 0.72 + yR * 0.28 + rl.yOff);
+          i++;
+        } else {
+          pos.setY(i, sampleGroundYAt(m[0], m[1]) + rl.yOff);
+        }
       }
       pos.needsUpdate = true;
       rl.geo.computeVertexNormals();
@@ -1950,6 +2024,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
         m.inst.computeBoundingSphere();
       }
     }
+    realParkingCars?.refresh();
   };
 
   // Adaptation douce de l'opacité des rubans 2D quand la photo aérienne IGN est active (routes nettes et opaques
@@ -1957,7 +2032,7 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
   const setPhotoLand = photoAmt => {
     const k = Math.max(0, Math.min(1, photoAmt));
     for (const rl of ribbonLayers) {
-      const base = rl.key === 'foot' ? 0.34 : rl.key === 'cycle' ? 0.56 : rl.key === 'service' ? 0.64 : rl.key === 'local' ? 0.78 : 0.88;
+      const base = rl.key === 'foot' ? 0.72 : rl.key === 'cycle' ? 0.88 : rl.key === 'service' ? 0.90 : rl.key === 'local' ? 0.95 : 0.97;
       rl.mat.opacity = 1.0 * (1 - k) + base * k;
     }
   };
@@ -1966,13 +2041,33 @@ export function createRoadsAndCycleways(parentGroup, { data, sampleGroundYAt, cl
 
   const dispose = () => {
     disposed = true;
-    for (const g of geometries) g.dispose();
-    for (const t of ownedTextures) t.dispose();
-    for (const m of materials) m.dispose();
+    realParkingCars?.dispose();
+    for (const m of materials) if (m) m.userData.disposed = true;
+    for (const g of geometries) if (g && !g.userData?.shared) g.dispose();
+    for (const t of ownedTextures) if (t && !t.userData?.shared) t.dispose();
+    for (const m of materials) if (m && !m.userData?.shared) m.dispose();
   };
+
+  const colliders = [];
+  for (let i = 0; i < lampPlacements.length; i++) {
+    const p = lampPlacements[i];
+    colliders.push({ x: p.x, z: p.z, r: 0.22, kind: 'pole' });
+  }
+  for (let i = 0; i < bollardPlacements.length; i++) {
+    const p = bollardPlacements[i];
+    colliders.push({ x: p.x, z: p.z, r: 0.16, kind: 'pole' });
+  }
+  for (let i = 0; i < signPlacements.length; i++) {
+    const p = signPlacements[i];
+    colliders.push({ x: p.x, z: p.z, r: 0.18, kind: 'pole' });
+  }
+  for (let i = 0; i < benchPlacements.length; i++) {
+    const p = benchPlacements[i];
+    colliders.push({ x: p.x, z: p.z, r: 0.65, kind: 'furniture' });
+  }
 
   for (const t of ownedTextures) {
     t.anisotropy = maxAniso;
   }
-  return { group, updateLayout, updateLod, setPhotoLand, setVisible, dispose };
+  return { group, updateLayout, updateLod, setPhotoLand, setVisible, dispose, colliders };
 }

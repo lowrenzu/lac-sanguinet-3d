@@ -1,0 +1,5 @@
+Cible : Capitainerie et club nautique de l'Estey (capitainerie_estey)
+Zone  : estey (X=2875.0, Z=-105.0)
+Cotes : 18.0 x 6.8 x 12.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade 3/4 côté pontons du Port de l'Estey

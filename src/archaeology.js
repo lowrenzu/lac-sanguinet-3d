@@ -1,5 +1,44 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStaticMerger } from './staticMerge.js';
+import { getBarkTexture, getLeafTexture } from './ezTreeTextures.js';
+
+function mergeGroupByMaterial(group, skipPred = null) {
+  group.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const buckets = new Map();
+  const toRemove = [];
+  group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
+    if (!o.geometry || !o.material || o.material.transparent) return;
+    if (skipPred && skipPred(o)) return;
+    const key = o.material.uuid;
+    let b = buckets.get(key);
+    if (!b) { b = { mat: o.material, geos: [] }; buckets.set(key, b); }
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const rel = new THREE.Matrix4().multiplyMatrices(invRoot, o.matrixWorld);
+    g.applyMatrix4(rel);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) {
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    }
+    for (const k of Object.keys(g.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    }
+    b.geos.push(g);
+    toRemove.push(o);
+  });
+  if (!toRemove.length) return;
+  for (const o of toRemove) {
+    if (o.parent) o.parent.remove(o);
+    if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose();
+  }
+  for (const { mat, geos } of buckets.values()) {
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (merged) group.add(new THREE.Mesh(merged, mat));
+  }
+}
 
 /**
  * 3D Archaeological Reconstruction Layer for the submerged valley of La Gourgue
@@ -134,8 +173,11 @@ function makePirogue(length, width, height, woodMat, darkWoodMat, opts = {}) {
     g.add(hull);
   }
 
+  const localShared = [];
+  const shareLocal = g => { g.userData.shared = true; localShared.push(g); return g; };
+
   // Tapered bow & stern tips
-  const tipGeo = new THREE.ConeGeometry(width * 0.42, length * 0.13, 8);
+  const tipGeo = shareLocal(new THREE.ConeGeometry(width * 0.42, length * 0.13, 8));
   tipGeo.rotateZ(-Math.PI / 2);
   const bow = new THREE.Mesh(tipGeo, woodMat);
   bow.position.set(length * 0.5 + length * 0.04, height * 0.42, 0);
@@ -146,7 +188,7 @@ function makePirogue(length, width, height, woodMat, darkWoodMat, opts = {}) {
 
   // Transverse ribs sculpted from solid trunk (28/30 pirogues)
   if (ribs > 0) {
-    const ribGeo = new THREE.BoxGeometry(0.14, height * 0.42, width * 0.76);
+    const ribGeo = shareLocal(new THREE.BoxGeometry(0.14, height * 0.42, width * 0.76));
     for (let i = 0; i < ribs; i++) {
       const frac = ribs === 1 ? 0 : -0.30 + (i / (ribs - 1)) * 0.60;
       const rib = new THREE.Mesh(ribGeo, darkWoodMat);
@@ -156,7 +198,7 @@ function makePirogue(length, width, height, woodMat, darkWoodMat, opts = {}) {
   }
   // Wooden dowels plugging thickness-gauge bottom holes (23/30 pirogues)
   if (pegs) {
-    const pegGeo = new THREE.CylinderGeometry(0.035, 0.035, height * 0.12, 6);
+    const pegGeo = shareLocal(new THREE.CylinderGeometry(0.035, 0.035, height * 0.12, 6));
     for (const frac of [-0.18, 0.18]) {
       const peg = new THREE.Mesh(pegGeo, darkWoodMat);
       peg.position.set(length * frac, height * 0.25, 0);
@@ -171,13 +213,15 @@ function makePirogue(length, width, height, woodMat, darkWoodMat, opts = {}) {
   }
   // Repair wooden strips fastened along hull (n°22)
   if (repairStrips) {
-    const stripGeo = new THREE.BoxGeometry(length * 0.22, 0.07, 0.05);
+    const stripGeo = shareLocal(new THREE.BoxGeometry(length * 0.22, 0.07, 0.05));
     for (const side of [-1, 1]) {
       const st = new THREE.Mesh(stripGeo, darkWoodMat);
       st.position.set(length * 0.08, height * 0.52, side * (width * 0.46));
       g.add(st);
     }
   }
+  mergeGroupByMaterial(g);
+  for (const sg of localShared) sg.dispose();
   return g;
 }
 
@@ -411,9 +455,15 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   const timberMat = new THREE.MeshStandardMaterial({ color: '#563a24', roughness: 0.88, metalness: 0.02 });
   const shutterMat = new THREE.MeshStandardMaterial({ color: '#47301e', roughness: 0.90, metalness: 0.02 });
   const darkVoidMat = new THREE.MeshStandardMaterial({ color: '#1b1410', roughness: 0.96, metalness: 0.0 });
-  const foliagePineMat = new THREE.MeshStandardMaterial({ color: '#3b5e36', roughness: 0.92, metalness: 0.0 });
-  const foliageOakMat = new THREE.MeshStandardMaterial({ color: '#4d6f3b', roughness: 0.92, metalness: 0.0 });
-  const barkMat = new THREE.MeshStandardMaterial({ color: '#4e3726', roughness: 0.95, metalness: 0.0 });
+  const foliagePineMat = new THREE.MeshStandardMaterial({
+    map: getLeafTexture('pine'), color: '#9ab58a', alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.90, metalness: 0.0,
+  });
+  const foliageOakMat = new THREE.MeshStandardMaterial({
+    map: getLeafTexture('oak'), color: '#a8b87d', alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.90, metalness: 0.0,
+  });
+  const barkMat = new THREE.MeshStandardMaterial({
+    map: getBarkTexture('pine', 'color', { x: 1, y: 2 }), color: '#c4a890', roughness: 0.95, metalness: 0.0,
+  });
   const wattleMat = new THREE.MeshStandardMaterial({ color: '#8c6e4b', roughness: 0.94, metalness: 0.0 });
 
   const haloRoot = new THREE.Group();
@@ -435,7 +485,11 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   const drapedMeshes = []; // { mesh, geo, cx, cz, rotY, yOff, localXZ, siteId }
   const pirogueGroups = []; // exclues de la fusion statique pour permettre leur remplacement GLB par lakeDecor
   const extraDisposables = []; // matériaux propres à un site
+  const extraExagUpdaters = [];
+  const strictBuilders = [];
+  const domaineBuilders = [];
   const anchor = (group, x, z, yOff = 0, parent = root) => {
+    if (!useMerge && !group.userData?.pirogue) mergeGroupByMaterial(group);
     group.position.set(x, 0, z);
     parent.add(group);
     if (group.userData?.pirogue) pirogueGroups.push(group);
@@ -468,34 +522,65 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   };
 
   // Reusable estate prop helpers (Landes maritime pine, oak tree, woven wattle fence, stone well, Roman cart)
+  const sharedGeos = [];
+  const markSharedGeo = g => {
+    g.userData.shared = true;
+    sharedGeos.push(g);
+    return g;
+  };
+  const rosettePlaneGeo = markSharedGeo(new THREE.PlaneGeometry(1, 1));
+  const pineTrunkUnitGeo = markSharedGeo(new THREE.CylinderGeometry(0.14, 0.24, 1, 6));
+  const oakTrunkUnitGeo = markSharedGeo(new THREE.CylinderGeometry(0.20, 0.32, 1, 6));
+
+  const addLeafRosette = (g, r, cx, cy, cz, mat, seed) => {
+    const w = r * 2.35, hCard = r * 1.45;
+    for (let k = 0; k < 3; k++) {
+      const card = new THREE.Mesh(rosettePlaneGeo, mat);
+      card.scale.set(w, hCard, 1);
+      card.position.set(cx, cy, cz);
+      card.rotation.set(((k % 2) ? 0.32 : -0.26), seed + (k * Math.PI) / 3, 0);
+      g.add(card);
+    }
+  };
+
   const makePineTree = (h = 7.5, seed = 1) => {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, h * 0.72, 6), barkMat);
+    const trunk = new THREE.Mesh(pineTrunkUnitGeo, barkMat);
+    trunk.scale.set(1, h * 0.72, 1);
     trunk.position.y = h * 0.36;
     trunk.rotation.z = Math.sin(seed * 3.1) * 0.04;
     g.add(trunk);
     for (let i = 0; i < 3; i++) {
       const r = (2.1 - i * 0.42) * (h / 7.5);
-      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), foliagePineMat);
-      crown.scale.set(1.35, 0.52, 1.35);
-      crown.position.set(Math.sin(seed + i * 2.2) * 0.55, h * (0.64 + i * 0.12), Math.cos(seed + i * 1.9) * 0.55);
-      g.add(crown);
+      addLeafRosette(
+        g, r,
+        Math.sin(seed + i * 2.2) * 0.55,
+        h * (0.64 + i * 0.12),
+        Math.cos(seed + i * 1.9) * 0.55,
+        foliagePineMat,
+        seed + i * 0.9
+      );
     }
     return g;
   };
 
   const makeOakTree = (h = 6.0, seed = 1) => {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.32, h * 0.45, 6), barkMat);
+    const trunk = new THREE.Mesh(oakTrunkUnitGeo, barkMat);
+    trunk.scale.set(1, h * 0.45, 1);
     trunk.position.y = h * 0.225;
     g.add(trunk);
     for (let i = 0; i < 4; i++) {
       const a = seed + i * 1.6;
       const r = (1.65 - (i === 3 ? 0.2 : 0)) * (h / 6.0);
-      const blob = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), foliageOakMat);
-      blob.scale.set(1.15, 0.82, 1.15);
-      blob.position.set(Math.cos(a) * (i === 3 ? 0 : 0.9), h * (0.52 + (i === 3 ? 0.18 : 0.04)), Math.sin(a) * (i === 3 ? 0 : 0.9));
-      g.add(blob);
+      addLeafRosette(
+        g, r,
+        Math.cos(a) * (i === 3 ? 0 : 0.9),
+        h * (0.52 + (i === 3 ? 0.18 : 0.04)),
+        Math.sin(a) * (i === 3 ? 0 : 0.9),
+        foliageOakMat,
+        seed + i * 1.1
+      );
     }
     return g;
   };
@@ -505,7 +590,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.10, h * 0.82, len), wattleMat);
     panel.position.y = h * 0.44;
     g.add(panel);
-    const postGeo = new THREE.CylinderGeometry(0.06, 0.07, h, 5);
+    const postGeo = markSharedGeo(new THREE.CylinderGeometry(0.06, 0.07, h, 5));
     const n = Math.max(2, Math.round(len / 1.8));
     for (let i = 0; i <= n; i++) {
       const p = new THREE.Mesh(postGeo, timberMat);
@@ -522,12 +607,13 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.92, 10), darkVoidMat);
     hole.position.y = 0.46;
     g.add(curb, hole);
+    const postGeo = markSharedGeo(new THREE.BoxGeometry(0.12, 1.55, 0.12));
     for (const sz of [-0.75, 0.75]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.55, 0.12), timberMat);
+      const post = new THREE.Mesh(postGeo, timberMat);
       post.position.set(0, 1.35, sz);
       g.add(post);
     }
-    const roofGeo = new THREE.BoxGeometry(1.15, 0.10, 1.95);
+    const roofGeo = markSharedGeo(new THREE.BoxGeometry(1.15, 0.10, 1.95));
     for (const sx of [-1, 1]) {
       const r = new THREE.Mesh(roofGeo, tileMat);
       r.position.set(sx * 0.42, 2.28, 0);
@@ -542,15 +628,16 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const bed = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.32, 2.35), pineMat);
     bed.position.y = 0.85;
     g.add(bed);
-    const wheelGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.12, 12);
+    const wheelGeo = markSharedGeo(new THREE.CylinderGeometry(0.58, 0.58, 0.12, 12));
     wheelGeo.rotateZ(Math.PI / 2);
     for (const sx of [-0.82, 0.82]) {
       const w = new THREE.Mesh(wheelGeo, timberMat);
       w.position.set(sx, 0.58, 0);
       g.add(w);
     }
+    const shaftGeo = markSharedGeo(new THREE.BoxGeometry(0.08, 0.08, 1.5));
     for (const sx of [-0.45, 0.45]) {
-      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.5), timberMat);
+      const shaft = new THREE.Mesh(shaftGeo, timberMat);
       shaft.position.set(sx, 0.72, 1.75);
       g.add(shaft);
     }
@@ -565,7 +652,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     body.position.y = baseY + wallH * 0.5;
     g.add(body);
     // Corner & side oak posts
-    const pGeo = new THREE.CylinderGeometry(0.09, 0.11, wallH + 0.12, 6);
+    const pGeo = markSharedGeo(new THREE.CylinderGeometry(0.09, 0.11, wallH + 0.12, 6));
     for (const sx of [-wid / 2, wid / 2]) {
       for (const sz of [-len / 2, 0, len / 2]) {
         const p = new THREE.Mesh(pGeo, timberMat);
@@ -581,7 +668,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const halfSpan = wid / 2 + 0.65;
     const slopeLen = Math.hypot(halfSpan, roofH);
     const slopeAng = Math.atan2(roofH, halfSpan);
-    const rGeo = new THREE.BoxGeometry(slopeLen, 0.22, len + 1.35);
+    const rGeo = markSharedGeo(new THREE.BoxGeometry(slopeLen, 0.22, len + 1.35));
     for (const sx of [-1, 1]) {
       const rp = new THREE.Mesh(rGeo, thatchMat);
       rp.position.set(sx * halfSpan * 0.5, baseY + wallH + roofH * 0.5 - 0.05, 0);
@@ -595,7 +682,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     // Wattle gable ends
     const gs = new THREE.Shape();
     gs.moveTo(-wid / 2, 0); gs.lineTo(wid / 2, 0); gs.lineTo(0, roofH - 0.1); gs.closePath();
-    const gGeo = new THREE.ExtrudeGeometry(gs, { depth: 0.18, bevelEnabled: false });
+    const gGeo = markSharedGeo(new THREE.ExtrudeGeometry(gs, { depth: 0.18, bevelEnabled: false }));
     for (const sz of [-1, 1]) {
       const gb = new THREE.Mesh(gGeo, wattleMat);
       gb.position.set(0, baseY + wallH, sz * (len / 2 - 0.09) - (sz > 0 ? 0.09 : 0));
@@ -607,7 +694,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   // Reusable raised timber granary on 4 stilts (grenier protohistorique)
   const makeStiltGranary = () => {
     const g = new THREE.Group();
-    const stiltGeo = new THREE.CylinderGeometry(0.10, 0.12, 1.3, 6);
+    const stiltGeo = markSharedGeo(new THREE.CylinderGeometry(0.10, 0.12, 1.3, 6));
     for (const sx of [-1.0, 1.0]) {
       for (const sz of [-1.0, 1.0]) {
         const s = new THREE.Mesh(stiltGeo, oakMat);
@@ -629,8 +716,9 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   // Reusable wooden fish/hide drying rack & timber jetty
   const makeDryingRack = () => {
     const g = new THREE.Group();
+    const pGeo = markSharedGeo(new THREE.CylinderGeometry(0.06, 0.07, 1.9, 5));
     for (const sz of [-1.4, 1.4]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.9, 5), timberMat);
+      const p = new THREE.Mesh(pGeo, timberMat);
       p.position.set(0, 0.95, sz);
       g.add(p);
     }
@@ -646,7 +734,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const deck = new THREE.Mesh(new THREE.BoxGeometry(wid, 0.16, len), pineMat);
     deck.position.y = 0.85;
     g.add(deck);
-    const pGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.6, 6);
+    const pGeo = markSharedGeo(new THREE.CylinderGeometry(0.09, 0.11, 1.6, 6));
     for (let z = -len / 2 + 0.5; z <= len / 2; z += 2.2) {
       for (const sx of [-wid / 2 + 0.15, wid / 2 - 0.15]) {
         const p = new THREE.Mesh(pGeo, oakMat);
@@ -698,7 +786,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     fanum.add(nWall, sWall, wWall, eWallN, eWallS, vestN, vestS);
 
     // Dressed garluche stone blocks along top of ruined walls for authentic submerged texture
-    const blkGeo = new THREE.BoxGeometry(0.68, 0.28, 0.50);
+    const blkGeo = markSharedGeo(new THREE.BoxGeometry(0.68, 0.28, 0.50));
     for (let bx = -5.2; bx <= 5.2; bx += 1.05) {
       const b1 = new THREE.Mesh(blkGeo, garlucheMat);
       b1.position.set(bx, wallH + 0.34, -outerD / 2);
@@ -708,7 +796,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
 
     // Imported pale limestone corner quoins
-    const quoinGeo = new THREE.BoxGeometry(0.76, wallH + 0.12, 0.76);
+    const quoinGeo = markSharedGeo(new THREE.BoxGeometry(0.76, wallH + 0.12, 0.76));
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const q = new THREE.Mesh(quoinGeo, limeMat);
@@ -743,7 +831,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const habX = roadAxisX + rxW * 20.0, habZ = roadAxisZ + rzW * 20.0;
     const habGrp = new THREE.Group();
     habGrp.rotation.y = -ang;
-    const stakeGeo = new THREE.CylinderGeometry(0.08, 0.10, 1.35, 5);
+    const stakeGeo = markSharedGeo(new THREE.CylinderGeometry(0.08, 0.10, 1.35, 5));
     const habFloor = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.16, 18.4), oakMat);
     habFloor.position.y = 0.08;
     habGrp.add(habFloor);
@@ -755,7 +843,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       }
     }
     // Iconic Losa pitch/resin storage jars (dolia)
-    const doliaGeo = new THREE.CylinderGeometry(0.42, 0.28, 0.95, 10);
+    const doliaGeo = markSharedGeo(new THREE.CylinderGeometry(0.42, 0.28, 0.95, 10));
     for (const [jx, jz] of [[-1.2, -4.5], [1.4, -2.0], [-0.8, 3.5], [1.1, 5.2]]) {
       const jar = new THREE.Mesh(doliaGeo, clayMat);
       jar.position.set(jx, 0.55, jz);
@@ -797,7 +885,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
         }
 
         // Exposed oak timber framing (posts, wall plates, and diagonal corner braces)
-        const postGeo = new THREE.BoxGeometry(0.18, wallH + 0.12, 0.18);
+        const postGeo = markSharedGeo(new THREE.BoxGeometry(0.18, wallH + 0.12, 0.18));
         const nBays = Math.max(2, Math.round(len / 3.2));
         for (let bi = 0; bi <= nBays; bi++) {
           const pz = -len / 2 + (bi / nBays) * len;
@@ -807,7 +895,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
             hg.add(p);
           }
         }
-        const plateGeo = new THREE.BoxGeometry(0.22, 0.20, len + 0.35);
+        const plateGeo = markSharedGeo(new THREE.BoxGeometry(0.22, 0.20, len + 0.35));
         for (const sx of [-1, 1]) {
           const pl = new THREE.Mesh(plateGeo, timberMat);
           pl.position.set(sx * (wid / 2 + 0.02), wallH + 0.36, 0);
@@ -842,7 +930,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
           const vDeck = new THREE.Mesh(new THREE.BoxGeometry(vDepth, 0.28, len + 0.2), pineMat);
           vDeck.position.set(wid / 2 + vDepth * 0.5, 0.16, 0);
           hg.add(vDeck);
-          const vPostGeo = new THREE.CylinderGeometry(0.10, 0.12, vH, 6);
+          const vPostGeo = markSharedGeo(new THREE.CylinderGeometry(0.10, 0.12, vH, 6));
           for (let bi = 0; bi <= nBays; bi++) {
             const pz = -len / 2 + (bi / nBays) * len;
             const vp = new THREE.Mesh(vPostGeo, timberMat);
@@ -864,7 +952,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
         const halfSpan = wid / 2 + overhangX;
         const slopeLen = Math.hypot(halfSpan, roofH);
         const slopeAng = Math.atan2(roofH, halfSpan);
-        const roofPanelGeo = new THREE.BoxGeometry(slopeLen, 0.15, len + overhangZ * 2);
+        const roofPanelGeo = markSharedGeo(new THREE.BoxGeometry(slopeLen, 0.15, len + overhangZ * 2));
         for (const sx of [-1, 1]) {
           const panel = new THREE.Mesh(roofPanelGeo, tileMat);
           panel.position.set(sx * halfSpan * 0.5, wallH + 0.36 + roofH * 0.5, 0);
@@ -881,7 +969,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
         gableShape.lineTo(wid / 2, 0);
         gableShape.lineTo(0, roofH);
         gableShape.closePath();
-        const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.22, bevelEnabled: false });
+        const gableGeo = markSharedGeo(new THREE.ExtrudeGeometry(gableShape, { depth: 0.22, bevelEnabled: false }));
         for (const sz of [-1, 1]) {
           const gb = new THREE.Mesh(gableGeo, plasterMat);
           gb.position.set(0, wallH + 0.34, sz * (len / 2 - 0.11) - (sz > 0 ? 0.11 : 0));
@@ -898,8 +986,9 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
         return hg;
       };
 
-      // A) Fanum of Losa — True mitered hipped ambulatory roof + cella tower + téménos sanctuary courtyard
-      const fRest = new THREE.Group();
+      strictBuilders.push(() => {
+        // A) Fanum of Losa — True mitered hipped ambulatory roof + cella tower
+        const fRest = new THREE.Group();
       const cellaX = -0.35;
       const cellaBaseY = 1.32, cellaUpperH = 4.15;
 
@@ -908,7 +997,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       fRest.add(cellaTower);
 
       // Limestone corner pilasters & molded cornice on cella tower
-      const pilGeo = new THREE.BoxGeometry(0.32, cellaUpperH + 0.12, 0.32);
+      const pilGeo = markSharedGeo(new THREE.BoxGeometry(0.32, cellaUpperH + 0.12, 0.32));
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           const pil = new THREE.Mesh(pilGeo, limeMat);
@@ -942,8 +1031,8 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
 
       // Ambulatory gallery limestone columns with capitals & architrave beams
       const colH = 1.95, colY = wallH + 0.28 + colH * 0.5;
-      const colGeo = new THREE.CylinderGeometry(0.16, 0.19, colH, 10);
-      const capGeo = new THREE.BoxGeometry(0.46, 0.16, 0.46);
+      const colGeo = markSharedGeo(new THREE.CylinderGeometry(0.16, 0.19, colH, 10));
+      const capGeo = markSharedGeo(new THREE.BoxGeometry(0.46, 0.16, 0.46));
       const addCol = (cx, cz) => {
         const c = new THREE.Mesh(colGeo, limeMat);
         c.position.set(cx, colY, cz);
@@ -984,7 +1073,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       }
       const pSlopeLen = Math.hypot(1.88, 0.96);
       const pTilt = Math.atan2(0.96, 1.88);
-      const pRoofGeo = new THREE.BoxGeometry(2.85, 0.14, pSlopeLen);
+      const pRoofGeo = markSharedGeo(new THREE.BoxGeometry(2.85, 0.14, pSlopeLen));
       for (const sz of [-1, 1]) {
         const pr = new THREE.Mesh(pRoofGeo, tileMat);
         pr.position.set(porchX + 0.15, beamY + 0.56, sz * 0.88);
@@ -995,6 +1084,14 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       pRidge.position.set(porchX + 0.15, beamY + 1.06, 0);
       fRest.add(pRidge);
 
+      // Strict mode: ONLY the attested Fanum elevation & main 18 × 6 m house
+      anchor(fRest, fx, fz, -0.2, strictRoot);
+      const mainHouse = buildGalloHouse(17.6, 5.8, 2.75, 2.05, { veranda: true, chimney: true });
+      mainHouse.rotation.y = -ang;
+      anchor(mainHouse, habX, habZ, -0.05, strictRoot);
+      });
+
+      domaineBuilders.push(() => {
       // Sacred stone altar (ara) & low garluche téménos enclosure wall (Domaine mode only)
       const fDom = new THREE.Group();
       const altar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.85), limeMat);
@@ -1013,12 +1110,6 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       tE1.position.set(1.5 + temW / 2, temH * 0.5, -temD * 0.32);
       const tE2 = tE1.clone(); tE2.position.z = temD * 0.32;
       fDom.add(tN, tS, tW, tE1, tE2);
-
-      // Strict mode: ONLY the attested Fanum elevation & main 18 × 6 m house
-      anchor(fRest, fx, fz, -0.2, strictRoot);
-      const mainHouse = buildGalloHouse(17.6, 5.8, 2.75, 2.05, { veranda: true, chimney: true });
-      mainHouse.rotation.y = -ang;
-      anchor(mainHouse, habX, habZ, -0.05, strictRoot);
 
       // Domaine mode: sanctuary téménos, forecourt, U-shaped courtyard, wings, fences, well, cart & trees
       anchor(fDom, fx, fz, -0.2, domaineRoot);
@@ -1079,14 +1170,15 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
         const tree = kind === 'pine' ? makePineTree(th, seed) : makeOakTree(th, seed);
         anchor(tree, tx, tz, -0.1, domaineRoot);
       }
+      });
     }
 
     // Voie Romaine Principale ("Long Pont" 1, Fig. 1 p. 212) — bande de pieux ≤ 4 m (offsets -1,7..+1,7 m) :
     // Effectif attesté : 25 pieux sur 0–12 m + 10 (pont 1) + 63 sur 20–41 m + 20 (pont 2) + 43 sur 62–80 m = 161 pieux
     const lpStartX = roadAxisX + dx * 26.0, lpStartZ = roadAxisZ + dz * 26.0;
-    const pileGeo = new THREE.CylinderGeometry(0.13, 0.15, 2.3, 6);
-    const bridgeDeckGeo = new THREE.BoxGeometry(4.0, 0.20, 1.4);
-    const fascineGeo = new THREE.CylinderGeometry(0.14, 0.14, 3.9, 6);
+    const pileGeo = markSharedGeo(new THREE.CylinderGeometry(0.13, 0.15, 2.3, 6));
+    const bridgeDeckGeo = markSharedGeo(new THREE.BoxGeometry(4.0, 0.20, 1.4));
+    const fascineGeo = markSharedGeo(new THREE.CylinderGeometry(0.14, 0.14, 3.9, 6));
     fascineGeo.rotateZ(Math.PI / 2);
 
     extraDisposables.push(lateWoodMat, coinMat, zoneMat, occMat);
@@ -1127,7 +1219,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     const northRoadGeo = new THREE.PlaneGeometry(14.8, 60.0, 10, 26);
     northRoadGeo.rotateX(-Math.PI / 2);
     drape(northRoadGeo, roadMat, lpStartX + dx * 112.0, lpStartZ + dz * 112.0, -ang, 0.20);
-    const kerbGeo = new THREE.CylinderGeometry(0.14, 0.14, 10.5, 6);
+    const kerbGeo = markSharedGeo(new THREE.CylinderGeometry(0.14, 0.14, 10.5, 6));
     kerbGeo.rotateX(Math.PI / 2);
     for (let s = 88; s <= 134; s += 11.5) {
       const kg = new THREE.Group();
@@ -1140,6 +1232,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       anchor(kg, lpStartX + dx * s, lpStartZ + dz * s, 0.02);
     }
 
+    domaineBuilders.push(() => {
     // 3 pirogues gallo-romaines à fond arrondi près du Long Pont (Hypothèse [H] -> domaineRoot uniquement)
     for (const [along, side, len, rot] of [[24, 9, 7.64, 0.35], [31, 13, 6.87, -0.7], [38, -10, 6.58, 1.15]]) {
       const p = makePirogue(len, 0.72, 0.50, pineMat, oakMat, {
@@ -1150,7 +1243,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
 
     // Souches parmi les ruines de Losa (Hypothèse [H] : village détruit avant immersion ~Ve s.)
-    const losaStumpGeo = new THREE.CylinderGeometry(0.24, 0.42, 0.95, 7);
+    const losaStumpGeo = markSharedGeo(new THREE.CylinderGeometry(0.24, 0.42, 0.95, 7));
     for (const [ox, oz, tilt] of [
       [-8, -7, 0.08], [9, 6, -0.06], [14, -5, 0.05], [-13, 8, -0.09],
       [-26, -12, 0.07], [-32, 4, -0.05], [-19, 14, 0.09], [-4, -14, -0.04],
@@ -1162,6 +1255,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       st.add(sm);
       anchor(st, fx + ox, fz + oz, -0.08, domaineRoot);
     }
+    });
 
     // Voie Secondaire ("Long Pont" 2, 500 m en amont dans le lit noyé de la Gourgue, IIIe s. ap. J.-C.) :
     // Remblai ~7–8 m de large × ~2 m de haut + travée bois de 14 m sur exactement 27 pieux (caractère plus tardif)
@@ -1169,9 +1263,9 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     losaSecDist = Math.round(Math.hypot(secX - fx, secZ - fz));
     const secAng = THREE.MathUtils.degToRad(-25);
     const sdx = Math.sin(secAng), sdz = -Math.cos(secAng);
-    const secLogGeo = new THREE.CylinderGeometry(0.15, 0.15, 7.6, 6);
+    const secLogGeo = markSharedGeo(new THREE.CylinderGeometry(0.15, 0.15, 7.6, 6));
     secLogGeo.rotateZ(Math.PI / 2);
-    const secPileGeo = new THREE.CylinderGeometry(0.12, 0.14, 2.75, 6);
+    const secPileGeo = markSharedGeo(new THREE.CylinderGeometry(0.12, 0.14, 2.75, 6));
 
     // 9 palées espacées de 1,75 m × 3 pieux = exactement 27 pieux sous la travée de 14 m (s = -7..+7)
     for (let i = 0; i < 9; i++) {
@@ -1208,7 +1302,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     // Repère discret du dépôt monétaire IIIe s. (48 monnaies dont ~94 % d'antoniniens) au pied de la travée
     {
       const coins = new THREE.Group();
-      const coinGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.03, 8);
+      const coinGeo = markSharedGeo(new THREE.CylinderGeometry(0.10, 0.10, 0.03, 8));
       for (let c = 0; c < 8; c++) {
         const cm = new THREE.Mesh(coinGeo, coinMat);
         cm.position.set(3.8 + (c % 3) * 0.22, 0.15, ((c / 3) | 0) * 0.24);
@@ -1284,7 +1378,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
 
     // --- Assise en troncs de pin Ø 20–27 cm, deux couches : // courbes (dessous) puis ⟂ pente (dessus)
     const logGeos = [0.10, 0.12, 0.135].map(r => {
-      const lg = new THREE.CylinderGeometry(r, r, 3.4, 7);
+      const lg = markSharedGeo(new THREE.CylinderGeometry(r, r, 3.4, 7));
       lg.rotateZ(Math.PI / 2);
       return lg;
     });
@@ -1310,9 +1404,9 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
 
     // --- Double palissade : ~100 pieux conservés (surtout O, S, E), extérieurs plus gros
-    const outerGeo = new THREE.CylinderGeometry(0.15, 0.17, 1, 7);
-    const innerGeo = new THREE.CylinderGeometry(0.10, 0.12, 1, 7);
-    const plankStub = new THREE.BoxGeometry(1, 0.28, 0.04);
+    const outerGeo = markSharedGeo(new THREE.CylinderGeometry(0.15, 0.17, 1, 7));
+    const innerGeo = markSharedGeo(new THREE.CylinderGeometry(0.10, 0.12, 1, 7));
+    const plankStub = markSharedGeo(new THREE.BoxGeometry(1, 0.28, 0.04));
     const RINGS = [
       { inset: 0, n: 67, geo: outerGeo, outer: true },
       { inset: GAP, n: 62, geo: innerGeo, outer: false },
@@ -1353,7 +1447,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
 
     // --- Pieux inclinés à ~45° (arcs-boutants), à l'extérieur, côté pente
-    const braceGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.75, 7);
+    const braceGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.13, 1.75, 7));
     for (let i = 0; i < 67; i += 5) {
       const t = (i / 67) * Math.PI * 2;
       const p = ring(t, 0);
@@ -1381,20 +1475,20 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       anchor(g, c.x, c.z, 0);
     }
 
-    // --- Tessons : nuages d'éclats (InstancedMesh), denses dans la pièce ouest et le long du rempart
+    // --- Tessons : nuages d'éclats fusionnés en 1 seul InstancedMesh
     const shardGeo = new THREE.BoxGeometry(0.10, 0.02, 0.07);
-    const dummy = new THREE.Object3D();
+    const allShards = [];
     const shardCluster = (x, z, count, radius, yBase, seed) => {
-      const im = new THREE.InstancedMesh(shardGeo, sherdMat, count);
       for (let j = 0; j < count; j++) {
         const a = hash(seed + j * 3) * Math.PI * 2, r = Math.sqrt(hash(seed + j * 3 + 1)) * radius;
-        dummy.position.set(Math.cos(a) * r, yBase, Math.sin(a) * r);
-        dummy.rotation.set((hash(seed + j) - 0.5) * 0.6, hash(seed + j * 7) * Math.PI, 0);
-        dummy.updateMatrix();
-        im.setMatrixAt(j, dummy.matrix);
+        allShards.push({
+          wx: x + Math.cos(a) * r,
+          wz: z + Math.sin(a) * r,
+          yBase,
+          rx: (hash(seed + j) - 0.5) * 0.6,
+          ry: hash(seed + j * 7) * Math.PI,
+        });
       }
-      const g = new THREE.Group(); g.add(im);
-      anchor(g, x, z, 0);
     };
     roomCells.forEach(({ c }, k) => shardCluster(c.x, c.z, 60, 1.3, 0.59, 500 + k * 97));
     for (let i = 0; i < 26; i++) {
@@ -1405,8 +1499,8 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
 
     // --- Foyers simples (sans structure construite), à l'intérieur
-    const hearthGeo = new THREE.CylinderGeometry(0.55, 0.62, 0.06, 14);
-    const stoneGeo = new THREE.DodecahedronGeometry(0.13, 0);
+    const hearthGeo = markSharedGeo(new THREE.CylinderGeometry(0.55, 0.62, 0.06, 14));
+    const stoneGeo = markSharedGeo(new THREE.DodecahedronGeometry(0.13, 0));
     const hearthSpots = [];
     for (let i = 0; i < 9; i++) {
       const t = hash(i * 61) * Math.PI * 2, rr = 0.25 + hash(i * 67) * 0.55;
@@ -1425,6 +1519,28 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       }
       anchor(g, x, z, 0);
       if (i % 3 === 0) shardCluster(x, z, 10, 1.4, 0.03, 1500 + i * 13);
+    }
+    if (allShards.length) {
+      const shardIm = new THREE.InstancedMesh(shardGeo, sherdMat, allShards.length);
+      const shardDummy = new THREE.Object3D();
+      const exDepth = sampleRawDepthAt(ex, ez);
+      const shardSync = exag => {
+        for (let j = 0; j < allShards.length; j++) {
+          const sh = allShards[j];
+          const relY = (-sampleRawDepthAt(sh.wx, sh.wz) + exDepth) * exag + sh.yBase;
+          shardDummy.position.set(sh.wx - ex, relY, sh.wz - ez);
+          shardDummy.rotation.set(sh.rx, sh.ry, 0);
+          shardDummy.updateMatrix();
+          shardIm.setMatrixAt(j, shardDummy.matrix);
+        }
+        shardIm.instanceMatrix.needsUpdate = true;
+        shardIm.computeBoundingSphere();
+      };
+      shardSync(1.0);
+      const sg = new THREE.Group();
+      sg.add(shardIm);
+      anchor(sg, ex, ez, 0);
+      extraExagUpdaters.push(shardSync);
     }
 
     // --- Dalle d'agglomérat ~3 m² (8–10 cm) : résidu de forge, avec quelques scories
@@ -1460,8 +1576,23 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     // ===== STRICT : élévation de la double palissade (2,2 m) sur les emprises attestées + toiture de la pièce ouest
     const tLand = tFacing(-vx, -vz);    // entrée supposée côté terre (laissée ouverte)
     const wallH = 2.2;
-    const strictPostGeo = new THREE.CylinderGeometry(0.13, 0.15, wallH + 0.6, 7);
-    const strictPlankGeo = new THREE.BoxGeometry(1, wallH, 0.045);
+    const roofBay = (c, len, seedTint) => {
+      const g = new THREE.Group();
+      const halfW = GAP / 2 + 0.4;
+      const rise = 0.9;
+      const slope = Math.hypot(halfW, rise), ang = Math.atan2(rise, halfW);
+      for (const s of [-1, 1]) {
+        const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, slope), thatchMat);
+        r.position.set(0, wallH + 0.35 + rise / 2, s * halfW / 2);
+        r.rotation.x = s * ang;
+        g.add(r);
+      }
+      g.rotation.y = yawOf(c.tx, c.tz) + seedTint * 0;
+      return g;
+    };
+    strictBuilders.push(() => {
+    const strictPostGeo = markSharedGeo(new THREE.CylinderGeometry(0.13, 0.15, wallH + 0.6, 7));
+    const strictPlankGeo = markSharedGeo(new THREE.BoxGeometry(1, wallH, 0.045));
     for (const R of RINGS) {
       for (let i = 0; i < R.n; i++) {
         const t0 = (i / R.n) * Math.PI * 2, t1 = ((i + 1) / R.n) * Math.PI * 2;
@@ -1483,20 +1614,6 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
         anchor(g, p0.x, p0.z, 0, strictRoot);
       }
     }
-    const roofBay = (c, len, seedTint) => {
-      const g = new THREE.Group();
-      const halfW = GAP / 2 + 0.4;
-      const rise = 0.9;
-      const slope = Math.hypot(halfW, rise), ang = Math.atan2(rise, halfW);
-      for (const s of [-1, 1]) {
-        const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, slope), thatchMat);
-        r.position.set(0, wallH + 0.35 + rise / 2, s * halfW / 2);
-        r.rotation.x = s * ang;
-        g.add(r);
-      }
-      g.rotation.y = yawOf(c.tx, c.tz) + seedTint * 0;
-      return g;
-    };
     roomCells.forEach(({ c }) => anchor(roofBay(c, 3.15, 0), c.x, c.z, 0, strictRoot));
     // Cloisons de fermeture de la pièce ouest
     for (const k of [-1, 1]) {
@@ -1508,8 +1625,10 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       g.rotation.y = yawOf(c.tx, c.tz);
       anchor(g, c.x, c.z, 0, strictRoot);
     }
+    });
 
     // ===== DOMAINE : autres habitations intégrées au rempart (O et S), ponton vers la rivière, arbres
+    domaineBuilders.push(() => {
     for (let k = 0; k < 7; k++) {
       const t = tWest + (k < 4 ? -(1.0 + k * 0.32) : (0.9 + (k - 4) * 0.34));
       if (angDist(t, tLand) < 0.25) continue;
@@ -1544,6 +1663,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       const th = 7 + hash(i * 7) * 1.8;
       anchor(kind === 'pine' ? makePineTree(th, i + 1.3) : makeOakTree(th, i + 1.7), p.x, p.z, -0.1, domaineRoot);
     }
+    });
 
     addSiteHalo(ex, ez, A + 7);
     console.info(`[archeo] Estey du Large : ${keptCount} pieux conservés modélisés`);
@@ -1561,8 +1681,9 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     addSiteHalo(lx, lz, 24);
 
     // Hypothèses non confirmées (souches, pieux, pirogue et plateforme) réservées au mode Domaine
-    const stumpGeo = new THREE.CylinderGeometry(0.28, 0.45, 1.15, 7);
-    const stakeGeo = new THREE.CylinderGeometry(0.10, 0.12, 1.6, 5);
+    domaineBuilders.push(() => {
+    const stumpGeo = markSharedGeo(new THREE.CylinderGeometry(0.28, 0.45, 1.15, 7));
+    const stakeGeo = markSharedGeo(new THREE.CylinderGeometry(0.10, 0.12, 1.6, 5));
     const stumpCoords = [];
     for (let k = 0; k < 22; k++) {
       const a = k * 2.39996;
@@ -1599,6 +1720,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     anchor(lfJetty, lx + 9.5, lz - 5.0, -0.25, domaineRoot);
     anchor(makeDryingRack(), lx - 5.5, lz + 4.5, 0, domaineRoot);
     anchor(makeStiltGranary(), lx - 8.0, lz - 4.0, 0, domaineRoot);
+    });
   }
 
   // =========================================================================
@@ -1607,7 +1729,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   let putBlancPirogues = 0;
   {
     const px = 1850, pz = -1440;
-    const postGeo = new THREE.CylinderGeometry(0.11, 0.13, 1.9, 6);
+    const postGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.13, 1.9, 6));
 
     // 3 habitats attestés sur le plateau 12–13 m (Put Blanc I, II, III) : pieux, foyers simples & zones d'occupation
     const pbHabitats = [
@@ -1645,13 +1767,14 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       bar.rotateX(-Math.PI / 2);
       drape(bar, zoneMat, px + bx, pz + bz, 0, 0.22);
     }
-    const cornerMarkerGeo = new THREE.CylinderGeometry(0.11, 0.12, 1.45, 6);
+    const cornerMarkerGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.12, 1.45, 6));
+    const cornerCapGeo = markSharedGeo(new THREE.CylinderGeometry(0.13, 0.13, 0.24, 6));
     for (const sx of [-25, 25]) {
       for (const sz of [-25, 25]) {
         const g = new THREE.Group();
         const st = new THREE.Mesh(cornerMarkerGeo, lateWoodMat);
         st.position.y = 0.72;
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.24, 6), coinMat);
+        const cap = new THREE.Mesh(cornerCapGeo, coinMat);
         cap.position.y = 1.38;
         g.add(st, cap);
         anchor(g, px + sx, pz + sz, -0.1);
@@ -1697,6 +1820,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
 
     // DOMAINE / HYPOTHÈSES : cabane 4,60 × 3,30 m sur Put Blanc III + 2 habitats I & II + village du 1er âge du Fer
+    domaineBuilders.push(() => {
     const pbYard = new THREE.PlaneGeometry(36, 30, 12, 10);
     pbYard.rotateX(-Math.PI / 2);
     drape(pbYard, yardMat, px - 6, pz, 0, 0.08, domaineRoot);
@@ -1706,7 +1830,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     logBase.position.y = 0.18;
     const clayFloor = new THREE.Mesh(new THREE.BoxGeometry(4.60, 0.22, 3.30), clayMat);
     clayFloor.position.y = 0.44;
-    const postTallGeo = new THREE.CylinderGeometry(0.11, 0.13, 2.2, 6);
+    const postTallGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.13, 2.2, 6));
     for (const sx of [-2.2, 0, 2.2]) {
       for (const sz of [-1.55, 1.55]) {
         const post = new THREE.Mesh(postTallGeo, pineMat);
@@ -1739,6 +1863,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     ]) {
       anchor(kind === 'pine' ? makePineTree(th, sd) : makeOakTree(th, sd), px + tx, pz + tz, -0.1, domaineRoot);
     }
+    });
     addSiteHalo(px, pz, 28);
   }
 
@@ -1753,7 +1878,8 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     addSiteHalo(mx, mz, 24);
 
     // Hypothèses non confirmées (pieux de chêne, pirogues n°20, n°22, n°7 en pin & élévations) -> domaineRoot
-    const pileGeo = new THREE.CylinderGeometry(0.11, 0.12, 1.85, 6);
+    domaineBuilders.push(() => {
+    const pileGeo = markSharedGeo(new THREE.CylinderGeometry(0.11, 0.12, 1.85, 6));
     for (let k = 0; k < 34; k++) {
       const a = k * 2.15;
       const r = 3 + (k % 8) * 3.1;
@@ -1799,6 +1925,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     ]) {
       anchor(kind === 'pine' ? makePineTree(th, sd) : makeOakTree(th, sd), mx + tx, mz + tz, -0.1, domaineRoot);
     }
+    });
   }
 
   root.userData.archeoStats = {
@@ -1810,9 +1937,15 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   };
 
   // Fusion statique des maillages archéologiques par couche active (pirogues exclues pour upgradePirogues)
+  let strictBuilt = false;
+  let domaineBuilt = false;
   const vestigesMerger = useMerge ? createStaticMerger(root, { exclude: [haloRoot, strictRoot, domaineRoot, ...pirogueGroups] }) : null;
-  const strictMerger = useMerge ? createStaticMerger(strictRoot, { exclude: pirogueGroups }) : null;
-  const domaineMerger = useMerge ? createStaticMerger(domaineRoot, { exclude: pirogueGroups }) : null;
+  const pirogueMergers = useMerge ? pirogueGroups.map(pg => createStaticMerger(pg)) : [];
+  if (pirogueMergers.length) {
+    for (const pm of pirogueMergers) pm.run();
+  }
+  let strictMerger = null;
+  let domaineMerger = null;
   let strictDirty = true;
   let domaineDirty = true;
   const siteProgress = Object.fromEntries(ARCHEO_SITES.map(s => [s.id, 1]));
@@ -1820,8 +1953,75 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   // Snap all archaeological structures cleanly to the lakebed elevation for any vertical exaggeration
   // and keep restored buildings/trees submerged beneath the water surface when water is present
   let lastExag = null;
+  let lastWaterY = 0;
+  let lastIsDry = false;
   let pendingExag = null;
+
+  const syncItemBatch = (startObjIdx, startDrapeIdx, exag, waterY, isDry) => {
+    for (let i = startObjIdx; i < anchoredObjects.length; i++) {
+      const item = anchoredObjects[i];
+      const d = sampleRawDepthAt(item.x, item.z);
+      const baseY = -d * exag + item.yOff;
+      item.baseY = baseY;
+      const sp = useMerge ? 1 : (siteProgress[item.siteId] ?? 1);
+      item.group.position.y = baseY - (1 - sp) * 4.5;
+      if (item.isRestit) {
+        item.group.scale.y = (isDry ? 1.0 : Math.min(1.0, Math.max(0.6, (waterY - 0.45) - baseY) / item.maxH)) * (useMerge ? 1 : Math.max(0.01, sp));
+      } else {
+        item.group.scale.y = useMerge ? 1.0 : Math.max(0.01, sp);
+      }
+    }
+    for (let j = startDrapeIdx; j < drapedMeshes.length; j++) {
+      const dm = drapedMeshes[j];
+      const pos = dm.geo.attributes.position;
+      const cosR = Math.cos(dm.rotY), sinR = Math.sin(dm.rotY);
+      for (let i = 0; i < pos.count; i++) {
+        const lx = dm.localXZ[i * 2];
+        const lz = dm.localXZ[i * 2 + 1];
+        const wx = dm.cx + lx * cosR + lz * sinR;
+        const wz = dm.cz - lx * sinR + lz * cosR;
+        const d = sampleRawDepthAt(wx, wz);
+        pos.setY(i, -d * exag + dm.yOff);
+      }
+      pos.needsUpdate = true;
+      dm.geo.computeVertexNormals();
+    }
+  };
+
+  const ensureStrictBuilt = () => {
+    if (strictBuilt) return;
+    strictBuilt = true;
+    const o0 = anchoredObjects.length, d0 = drapedMeshes.length;
+    for (const fn of strictBuilders) fn();
+    if (useMerge) strictMerger = createStaticMerger(strictRoot, { exclude: pirogueGroups });
+    const ex = lastExag ?? pendingExag?.exag;
+    if (ex !== undefined && ex !== null) {
+      syncItemBatch(o0, d0, ex, lastWaterY, lastIsDry);
+      if (strictMerger) { strictMerger.run(); strictDirty = false; }
+    }
+  };
+
+  const ensureDomaineBuilt = () => {
+    if (domaineBuilt) return;
+    domaineBuilt = true;
+    const o0 = anchoredObjects.length, d0 = drapedMeshes.length;
+    for (const fn of domaineBuilders) fn();
+    if (useMerge) domaineMerger = createStaticMerger(domaineRoot, { exclude: pirogueGroups });
+    const ex = lastExag ?? pendingExag?.exag;
+    if (ex !== undefined && ex !== null) {
+      syncItemBatch(o0, d0, ex, lastWaterY, lastIsDry);
+      if (domaineMerger) { domaineMerger.run(); domaineDirty = false; }
+    }
+  };
+
+  if (!useMerge) {
+    ensureStrictBuilt();
+    ensureDomaineBuilt();
+  }
+
   const updateExag = (exag, waterY = 0, isDry = false) => {
+    lastWaterY = waterY;
+    lastIsDry = isDry;
     pendingExag = { exag, waterY, isDry };
     if (!root.visible) return;
     const exagChanged = lastExag === null || Math.abs(exag - lastExag) > 1e-4;
@@ -1844,6 +2044,7 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
       }
     }
     if (exagChanged) {
+      for (const fn of extraExagUpdaters) fn(exag);
       for (const dm of drapedMeshes) {
         const pos = dm.geo.attributes.position;
         const cosR = Math.cos(dm.rotY), sinR = Math.sin(dm.rotY);
@@ -1892,14 +2093,45 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
     }
   };
 
+  let disposed = false;
+  let callerVisible = true;
+  let cullHidden = false;
+  const _cullCamPos = new THREE.Vector3();
+  let prevSceneBeforeRender = scene.onBeforeRender;
+  let archeoOnBeforeRender = null;
+  if (scene.name === 'LacCazauxSanguinetScene') {
+    archeoOnBeforeRender = function (...args) {
+      if (typeof prevSceneBeforeRender === 'function') prevSceneBeforeRender.apply(this, args);
+      if (disposed) return;
+      const cam = args[2];
+      if (!cam || !cam.isPerspectiveCamera || !callerVisible) return;
+      _cullCamPos.setFromMatrixPosition(cam.matrixWorld);
+      const dist = Math.hypot(_cullCamPos.x - 2780, _cullCamPos.z + 1200);
+      if (cullHidden && dist < 2700) {
+        cullHidden = false;
+        root.visible = true;
+        if (pendingExag) updateExag(pendingExag.exag, pendingExag.waterY, pendingExag.isDry);
+      } else if (!cullHidden && dist > 2900) {
+        cullHidden = true;
+        root.visible = false;
+      }
+    };
+    archeoOnBeforeRender._prev = prevSceneBeforeRender;
+    archeoOnBeforeRender._setPrev = fn => { prevSceneBeforeRender = fn; };
+    scene.onBeforeRender = archeoOnBeforeRender;
+  }
+
   const setVisible = v => {
-    root.visible = v;
-    if (v && pendingExag) updateExag(pendingExag.exag, pendingExag.waterY, pendingExag.isDry);
+    callerVisible = !!v;
+    root.visible = callerVisible && !cullHidden;
+    if (root.visible && pendingExag) updateExag(pendingExag.exag, pendingExag.waterY, pendingExag.isDry);
   };
   // mode: 'vestiges' (attested plans only) | 'strict' (elevations on attested footprints) | 'domaine' (full living estate)
   const setRestitutionMode = mode => {
     const isStrict = mode === 'strict' || mode === 'domaine';
     const isDomaine = mode === 'domaine';
+    if (isStrict) ensureStrictBuilt();
+    if (isDomaine) ensureDomaineBuilt();
     strictRoot.visible = isStrict;
     domaineRoot.visible = isDomaine;
     haloRoot.visible = !isStrict;
@@ -1908,12 +2140,30 @@ export function createArchaeologyLayer(scene, sampleRawDepthAt, options = {}) {
   };
 
   const dispose = () => {
+    disposed = true;
+    if (archeoOnBeforeRender) {
+      if (scene.onBeforeRender === archeoOnBeforeRender) {
+        scene.onBeforeRender = prevSceneBeforeRender;
+      } else {
+        let cur = scene.onBeforeRender;
+        while (cur && typeof cur === 'function') {
+          if (cur._prev === archeoOnBeforeRender) {
+            cur._prev = prevSceneBeforeRender;
+            cur._setPrev?.(prevSceneBeforeRender);
+            break;
+          }
+          cur = cur._prev;
+        }
+      }
+    }
     if (vestigesMerger) vestigesMerger.dispose();
+    for (const pm of pirogueMergers) pm.dispose();
     if (strictMerger) strictMerger.dispose();
     if (domaineMerger) domaineMerger.dispose();
     root.traverse(obj => {
       if (obj.geometry && !obj.geometry.userData?.shared) obj.geometry.dispose();
     });
+    for (const g of sharedGeos) g.dispose();
     for (const t of [tileTex, thatchTex, garlucheTex, plasterTex, roadTex, yardTex]) t.dispose();
     for (const m of [
       garlucheMat, limeMat, oakMat, pineMat, clayMat, hearthMat, beaconMat,

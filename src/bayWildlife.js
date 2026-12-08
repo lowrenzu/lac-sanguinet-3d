@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { APP_SCOPE } from './appScope.js';
 
 /**
  * Vie côtière animée sur la Baie de Sanguinet (threejs-animation) :
@@ -10,7 +11,11 @@ import * as THREE from 'three';
 export function createBayWildlife(parentGroup) {
   const root = new THREE.Group();
   root.name = 'BayWildlifeSeagulls';
-  parentGroup.add(root);
+  root.visible = Boolean(APP_SCOPE.birds);
+  parentGroup?.add?.(root);
+  if (!APP_SCOPE.birds) {
+    return { root, update() {}, dispose() { root.removeFromParent(); } };
+  }
 
   const bodyGeo = new THREE.ConeGeometry(0.18, 1.05, 5);
   bodyGeo.rotateX(Math.PI * 0.5);
@@ -57,20 +62,26 @@ export function createBayWildlife(parentGroup) {
     { cx: 3100, cz: -260,  r: 115, y: 29, spd: 0.18, ph: 4.6, sc: 1.04 },
   ];
 
+  const bodyInst = new THREE.InstancedMesh(bodyGeo, bodyMat, SPECS.length);
+  const wingLInst = new THREE.InstancedMesh(wingGeo, wingMat, SPECS.length);
+  const wingRInst = new THREE.InstancedMesh(wingGeo, wingMat, SPECS.length);
+  bodyInst.frustumCulled = false;
+  wingLInst.frustumCulled = false;
+  wingRInst.frustumCulled = false;
+  root.add(bodyInst, wingLInst, wingRInst);
+
   const birds = [];
   const mixers = [];
   for (let i = 0; i < SPECS.length; i++) {
     const sp = SPECS[i];
     const g = new THREE.Group();
     g.scale.setScalar(sp.sc);
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    const wingL = new THREE.Mesh(wingGeo, wingMat);
+    const wingL = new THREE.Object3D();
     wingL.name = 'wingL';
     wingL.scale.x = -1;
-    const wingR = new THREE.Mesh(wingGeo, wingMat);
+    const wingR = new THREE.Object3D();
     wingR.name = 'wingR';
-    g.add(body, wingL, wingR);
-    root.add(g);
+    g.add(wingL, wingR);
 
     const mixer = new THREE.AnimationMixer(g);
     const action = mixer.clipAction(flapClip);
@@ -79,7 +90,7 @@ export function createBayWildlife(parentGroup) {
     action.time = (i * 0.43) % 2.4;
     action.play();
     mixers.push(mixer);
-    birds.push({ g, sp });
+    birds.push({ g, wingL, wingR, sp });
   }
 
   let visible = true;
@@ -91,7 +102,7 @@ export function createBayWildlife(parentGroup) {
     }
     if (!want) return;
     for (let i = 0; i < birds.length; i++) {
-      const { g, sp } = birds[i];
+      const { g, wingL, wingR, sp } = birds[i];
       const ang = sec * sp.spd + sp.ph;
       g.position.set(
         sp.cx + Math.cos(ang) * sp.r,
@@ -101,7 +112,14 @@ export function createBayWildlife(parentGroup) {
       // Tangente au cercle + légère inclinaison en virage
       g.rotation.set(0, -ang, 0.22);
       mixers[i].update(dtSec);
+      g.updateMatrixWorld(true);
+      bodyInst.setMatrixAt(i, g.matrixWorld);
+      wingLInst.setMatrixAt(i, wingL.matrixWorld);
+      wingRInst.setMatrixAt(i, wingR.matrixWorld);
     }
+    bodyInst.instanceMatrix.needsUpdate = true;
+    wingLInst.instanceMatrix.needsUpdate = true;
+    wingRInst.instanceMatrix.needsUpdate = true;
   };
 
   const dispose = () => {

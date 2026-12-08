@@ -7,6 +7,10 @@ import * as THREE from 'three';
 export function createWalkMode({
   camera, controls, domElement,
   sampleSurfaceYAt, sampleSdfAt, getWaterY,
+  portals = [],
+  buildingColliders = [],
+  buildingCollision = null,
+  worldBounds = null,
   onEnter, onExit,
 }) {
   let active = false;
@@ -19,41 +23,77 @@ export function createWalkMode({
   let savedTarget = new THREE.Vector3();
   const keys = new Set();
 
-  // ---------- UI : bouton pilule + mini-carte radar ronde + bandeau d'aide ----------
+  // ---------- UI : bouton + mini-carte radar ronde + bandeau d'aide + invite portail ----------
   const style = document.createElement('style');
   style.textContent = `
-    #walk-btn {
-      position: fixed; bottom: 56px; left: 14px; z-index: 25;
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 8px 14px; border-radius: 999px; cursor: pointer;
-      font: 600 12px/1 "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
-      color: #e6f4fb; background: rgba(9, 20, 32, 0.80);
-      border: 1px solid rgba(125, 211, 252, 0.28);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
-      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    body:is(.intro, .tour-on) :is(#walk-btn, #walk-hint, #walk-minimap, #walk-portal-prompt) {
+      display: none !important;
     }
-    #walk-btn:hover { border-color: rgba(56, 189, 248, 0.65); background: rgba(14, 34, 54, 0.90); transform: translateY(-1px); }
+    #walk-btn {
+      position: fixed; bottom: 84px; left: 20px; z-index: 25;
+      display: none; align-items: center; gap: 7px;
+      height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+      font: 300 12px/1 "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
+      color: rgba(236, 242, 249, 0.88); background: rgba(11, 16, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+      box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.75);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s, background 0.25s, color 0.25s;
+    }
+    #walk-btn:hover:not(.active) { border-color: rgba(125, 196, 242, 0.5); background: rgba(125, 196, 242, 0.14); color: #fff; transform: translateY(-1px); }
     #walk-btn.active {
-      background: rgba(16, 185, 129, 0.28); border-color: rgba(52, 211, 153, 0.72); color: #ecfdf5;
+      background: linear-gradient(180deg, rgba(125, 196, 242, 0.26), rgba(125, 196, 242, 0.12)), rgba(14, 22, 34, 0.86) !important;
+      border-color: rgba(125, 196, 242, 0.56) !important;
+      color: #f5f9ff !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 20px -10px rgba(125, 196, 242, 0.62) !important;
     }
     #walk-hint {
-      position: fixed; bottom: 58px; left: 166px; z-index: 25;
-      padding: 6px 13px; border-radius: 999px; font: 500 11px/1.2 "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
-      color: rgba(236, 248, 255, 0.92); background: rgba(9, 20, 32, 0.78);
-      border: 1px solid rgba(125, 211, 252, 0.24); backdrop-filter: blur(12px);
+      position: fixed; bottom: 86px; left: 164px; z-index: 25;
+      padding: 7px 12px; border-radius: 8px; font: 300 11px/1.2 "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
+      color: rgba(226, 233, 242, 0.72); background: rgba(11, 16, 24, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: saturate(160%) blur(16px); -webkit-backdrop-filter: saturate(160%) blur(16px);
       display: none; pointer-events: none; white-space: nowrap;
     }
-    #walk-minimap {
-      position: fixed; bottom: 20px; right: 18px; z-index: 26;
-      width: 132px; height: 132px; border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.36);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 0 14px rgba(0, 0, 0, 0.35);
-      display: none; pointer-events: none; overflow: hidden;
-      background: #0d3a4f;
+    #walk-portal-prompt {
+      position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); z-index: 27;
+      height: 38px; padding: 0 16px; border-radius: 8px; cursor: pointer;
+      font: 400 12.5px/1 "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
+      color: #f5f9ff;
+      background: linear-gradient(135deg, rgba(125, 196, 242, 0.34), rgba(14, 24, 38, 0.90));
+      border: 1px solid rgba(125, 196, 242, 0.58);
+      backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 36px -14px rgba(0, 0, 0, 0.8);
+      display: none; align-items: center; gap: 8px; white-space: nowrap;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s, border-color 0.25s;
     }
+    #walk-portal-prompt:hover {
+      background: linear-gradient(135deg, rgba(125, 196, 242, 0.48), rgba(18, 32, 50, 0.94));
+      border-color: rgba(159, 210, 245, 0.85);
+      transform: translateX(-50%) translateY(-1px);
+    }
+    #walk-minimap {
+      position: fixed; bottom: 54px; right: 18px; z-index: 26;
+      width: 136px; height: 136px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+      display: none; pointer-events: none; overflow: hidden;
+      background: #05080d;
+    }
+    @media (max-width: 1140px) {
+      body.walk-mode #walk-hint { display: none !important; }
+    }
+    @media (max-width: 640px) {
+      #walk-btn { bottom: 102px; left: 10px; }
+    }
+    body.walk-mode #walk-btn { bottom: 14px; }
+    body.walk-mode #walk-hint { bottom: 14px; left: 162px; }
+    body.walk-mode #walk-portal-prompt { bottom: 54px; }
+    body.walk-mode #src { margin-left: auto; }
+    body.walk-mode #hud-left,
     body.walk-mode #sonar, body.walk-mode #sonar-box, body.walk-mode .sonar-box {
-      opacity: 0 !important; pointer-events: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
   `;
   document.head.appendChild(style);
@@ -61,13 +101,22 @@ export function createWalkMode({
   const btn = document.createElement('button');
   btn.id = 'walk-btn';
   btn.type = 'button';
-  btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M9 20l2-6 3 2v4"/><path d="M13 10l-3 1-2 4"/><path d="M13 10l3 2 2-1"/></svg><span>Balade à pied</span>`;
+  btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M9 20l2-6 3 2v4"/><path d="M13 10l-3 1-2 4"/><path d="M13 10l3 2 2-1"/></svg><span>Balade à pied</span>`;
   document.body.appendChild(btn);
 
   const hint = document.createElement('div');
   hint.id = 'walk-hint';
-  hint.innerHTML = '<b>ZQSD / WASD / Flèches</b> : marcher · <b>Shift</b> : courir · <b>Clic-glissé</b> : regarder · <b>Échap</b> : quitter';
+  hint.textContent = 'ZQSD / Flèches : marcher · Shift : courir · Clic-glissé : regarder · E : ouvrir portail · Échap : quitter';
   document.body.appendChild(hint);
+
+  let nearPortal = null;
+  const portalPrompt = document.createElement('button');
+  portalPrompt.id = 'walk-portal-prompt';
+  portalPrompt.type = 'button';
+  portalPrompt.addEventListener('click', () => {
+    if (nearPortal?.href) window.open(nearPortal.href, '_blank', 'noopener');
+  });
+  document.body.appendChild(portalPrompt);
 
   const mapCv = document.createElement('canvas');
   mapCv.id = 'walk-minimap';
@@ -92,10 +141,6 @@ export function createWalkMode({
       for (let px = 0; px < N; px++) {
         const dx = ((px - half) / half) * MAP_RADIUS_M;
         const p4 = (py * N + px) * 4;
-        if (dx * dx + dz * dz > MAP_RADIUS_M * MAP_RADIUS_M) {
-          d[p4 + 3] = 0;
-          continue;
-        }
         const sd = sampleSdfAt(cx + dx, cz + dz);
         let r, g, b;
         if (sd > 2.2) {
@@ -168,7 +213,7 @@ export function createWalkMode({
     mapCtx.arc(half, 12, 8.5, 0, Math.PI * 2);
     mapCtx.fill();
     mapCtx.fillStyle = '#f8fafc';
-    mapCtx.font = '700 9.5px system-ui, sans-serif';
+    mapCtx.font = '300 9.5px "Geist Mono Variable", monospace';
     mapCtx.textAlign = 'center';
     mapCtx.textBaseline = 'middle';
     mapCtx.fillText('N', half, 12.5);
@@ -196,6 +241,11 @@ export function createWalkMode({
     if (!active) return;
     if (e.code === 'Escape') { exit(); return; }
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'KeyE' && nearPortal?.href) {
+      e.preventDefault();
+      window.open(nearPortal.href, '_blank', 'noopener');
+      return;
+    }
     keys.add(e.code);
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault();
@@ -214,23 +264,86 @@ export function createWalkMode({
   const right = new THREE.Vector3();
   const move = new THREE.Vector3();
 
+  const WALL_MARGIN_SQ = 0.42 * 0.42;
+  function hitsBuilding(px, pz) {
+    if (buildingCollision) return buildingCollision(px, pz, 0.45);
+    for (let i = 0; i < buildingColliders.length; i++) {
+      const b = buildingColliders[i];
+      const dx = px - b.cx;
+      const dz = pz - b.cz;
+      if (dx * dx + dz * dz > b.rMaxSq) continue;
+      const pts = b.pts;
+      const n = pts.length >> 1;
+      if (n < 3) continue;
+      let inside = false;
+      for (let k = 0, j = n - 1; k < n; j = k++) {
+        const ax = pts[2 * k], az = pts[2 * k + 1];
+        const bx = pts[2 * j], bz = pts[2 * j + 1];
+        if (((az > pz) !== (bz > pz)) && (px < (bx - ax) * (pz - az) / (bz - az + 1e-12) + ax)) {
+          inside = !inside;
+        }
+        const ex = bx - ax, ez = bz - az;
+        const len2 = ex * ex + ez * ez;
+        if (len2 > 1e-6) {
+          const t = Math.max(0, Math.min(1, ((px - ax) * ex + (pz - az) * ez) / len2));
+          const cx = ax + ex * t - px;
+          const cz = az + ez * t - pz;
+          if (cx * cx + cz * cz < WALL_MARGIN_SQ) return true;
+        }
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+
+  let uiVisible = false;
+  let preferredSpawn = null;
+
+  function findClearGroundPoint(x0, z0) {
+    if (!hitsBuilding(x0, z0) && sampleSdfAt(x0, z0) < -1.5) return [x0, z0];
+    for (let r = 2; r <= 20; r += 2) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const tx = x0 + Math.cos(a) * r;
+        const tz = z0 + Math.sin(a) * r;
+        if (!hitsBuilding(tx, tz) && sampleSdfAt(tx, tz) < -1.5) return [tx, tz];
+      }
+    }
+    return [x0, z0];
+  }
+
   function enter(customPos = null) {
-    if (active) return;
+    if (active) {
+      if (customPos) {
+        const groundY = Math.max(sampleSurfaceYAt(customPos.x, customPos.z), getWaterY() + 0.15);
+        camera.position.set(customPos.x, groundY + 1.72, customPos.z);
+        yaw = customPos.yaw ?? yaw;
+        pitch = -0.05;
+        euler.set(pitch, yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+        mapCenterX = 1e9;
+        renderMinimap(customPos.x, customPos.z);
+      }
+      return;
+    }
     if (onEnter) onEnter();
     savedCamPos.copy(camera.position);
     savedTarget.copy(controls.target);
 
-    // Si l'utilisateur est en vue haute, on le dépose sur le sable doré de la Plage de Caton face au lac, aux oyats et au poste de secours
+    // Si l'utilisateur est en vue haute ou près d'une escale sélectionnée, on le dépose au point prévu
     let sx, sz, initYaw;
     if (customPos) {
       sx = customPos.x; sz = customPos.z; initYaw = customPos.yaw ?? 1.15;
+    } else if (preferredSpawn && (camera.position.y > 180 || Math.hypot(controls.target.x - preferredSpawn.x, controls.target.z - preferredSpawn.z) < 165)) {
+      sx = preferredSpawn.x; sz = preferredSpawn.z; initYaw = preferredSpawn.yaw ?? 1.08;
     } else if (camera.position.y > 180 || sampleSdfAt(controls.target.x, controls.target.z) > -2) {
-      sx = 4862; sz = -1418; initYaw = 1.25;
+      sx = 4944; sz = -296; initYaw = 1.08;
     } else {
       sx = controls.target.x; sz = controls.target.z;
       const dx = controls.target.x - camera.position.x;
       const dz = controls.target.z - camera.position.z;
       initYaw = Math.atan2(-dx, -dz);
+      [sx, sz] = findClearGroundPoint(sx, sz);
     }
 
     const groundY = Math.max(sampleSurfaceYAt(sx, sz), getWaterY() + 0.15);
@@ -255,6 +368,8 @@ export function createWalkMode({
     if (!active) return;
     active = false;
     looking = false;
+    nearPortal = null;
+    portalPrompt.style.display = 'none';
     keys.clear();
     controls.enabled = true;
     document.body.classList.remove('walk-mode');
@@ -293,12 +408,20 @@ export function createWalkMode({
       move.normalize().multiplyScalar(speed);
       const nx = camera.position.x + move.x;
       const nz = camera.position.z + move.z;
-      // Empêche de marcher dans l'eau profonde (autorise jusqu'au bord de l'eau à 20 cm)
-      if (sampleSdfAt(nx, nz) < 1.8) {
+      const canStep = (tx, tz) =>
+        (!worldBounds || (tx >= worldBounds.x0 && tx <= worldBounds.x1 && tz >= worldBounds.z0 && tz <= worldBounds.z1)) &&
+        sampleSdfAt(tx, tz) < 1.8 &&
+        !hitsBuilding(tx, tz);
+      // Empêche de marcher dans l'eau profonde ou à travers les façades (avec glissement fluide le long des murs)
+      if (canStep(nx, nz)) {
         camera.position.x = nx;
         camera.position.z = nz;
+      } else if (Math.abs(move.x) > 1e-4 && canStep(nx, camera.position.z)) {
+        camera.position.x = nx;
+      } else if (Math.abs(move.z) > 1e-4 && canStep(camera.position.x, nz)) {
+        camera.position.z = nz;
       }
-      walkPhase += dt * (keys.has('ShiftLeft') ? 11.5 : 7.5);
+      walkPhase += dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 11.5 : 7.5);
     }
 
     const groundY = Math.max(sampleSurfaceYAt(camera.position.x, camera.position.z), getWaterY() + 0.12);
@@ -315,6 +438,28 @@ export function createWalkMode({
       camera.position.z + fwd.z * 26
     );
     renderMinimap(camera.position.x, camera.position.z);
+
+    let best = null;
+    let bestD = 34;
+    for (let i = 0; i < portals.length; i++) {
+      const p = portals[i];
+      const px = p.x ?? p.pos?.x ?? 0;
+      const pz = p.z ?? p.pos?.z ?? 0;
+      const d = Math.hypot(camera.position.x - px, camera.position.z - pz);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    if (best !== nearPortal) {
+      nearPortal = best;
+      if (best) {
+        portalPrompt.textContent = `À proximité : ${best.label} — ${best.actionLabel || 'Ouvrir'} (touche E ou clic)`;
+        portalPrompt.style.display = 'inline-flex';
+      } else {
+        portalPrompt.style.display = 'none';
+      }
+    }
     return true;
   }
 
@@ -323,9 +468,11 @@ export function createWalkMode({
     enter,
     exit,
     step,
+    setPreferredSpawn(sp) { preferredSpawn = sp || null; },
     setUiVisible(v) {
-      btn.style.display = v ? 'inline-flex' : 'none';
-      if (!v && active) exit();
+      uiVisible = Boolean(v);
+      btn.style.display = uiVisible ? 'inline-flex' : 'none';
+      if (!uiVisible && active) exit();
     },
   };
 }

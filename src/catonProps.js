@@ -1,201 +1,18 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStaticMerger } from './staticMerge.js';
 import { createDetailedBoatFleet } from './boatModels.js';
-import { getEzTreePrototypes } from './ezTreePrototypes.js';
+import { getEzTreePrototypes, createTreeLodCluster } from './ezTreePrototypes.js';
+import { getReedTexture, getBeachGrassTexture } from './ezTreeTextures.js';
+import { loadDecorModels } from './decorAssets.js';
+import { loadPack, FOLIAGE_PACK_URL } from './retroWorldPropsV2.js';
 
 /**
  * Photo-accurate Three.js scenery for Plage de Caton (Sanguinet), rebuilt from the 20 real photos
  * in Photosdulac/plage_caton (Nov 2026) and aligned to the IGN HD ortho & LiDAR HD terrain:
- * - 1 248 REAL IGN LiDAR HD trees (maritime pines A/B, Landes oaks, coastal shrubs)
- * - Exact reedbed footprints (Pointe boisée NW cove + Grande Roselière Sud-Est peninsula + SE lagoon)
- * - Real curved concrete PMR path, dark timber-edged kiosk ramp & beach landing pad
- * - Real beach furniture: galvanized sand flagpole, wooden-framed info signboard ("112") + small post sign,
- *   2 rustic A-frame wooden bike racks, vertical wood-slat trash bins, parking bollards, chestnut ganivelle fence
- * - Natural coastal details: alios/garluche rock outcrops at the SE waterline, driftwood branches,
- *   standing dead snag near the SE reedbed, beach grass tufts & shoreline reed-wrack
- * - Octagonal kiosk fallback (green/yellow) auto-swapped for public/models/poste_secours_caton.glb
+ * - 1 248 REAL IGN LiDAR HD trees (3-tier spatial LOD + near-only crown shadows)
+ * - Exact reedbed footprints, PMR path, kiosk, beach furniture, alios outcrops & driftwood.
  */
-
-function makeBarkTexture(isOak = false) {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = isOak ? '#4c463e' : '#5e3c2c';
-  ctx.fillRect(0, 0, 256, 512);
-  let s = isOak ? 2027 : 1337;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 420; i++) {
-    const x = rnd() * 256, y = rnd() * 512;
-    const w = 3 + rnd() * 14, h = 24 + rnd() * 88;
-    const tone = rnd();
-    if (isOak) {
-      ctx.fillStyle = tone < 0.38 ? '#312d27' : tone < 0.75 ? '#5e574c' : '#746e62';
-    } else {
-      ctx.fillStyle = tone < 0.35 ? '#362118' : tone < 0.72 ? '#724935' : '#8d6047';
-    }
-    ctx.globalAlpha = 0.45 + rnd() * 0.45;
-    ctx.fillRect(x, y, w, h);
-  }
-  for (let i = 0; i < 120; i++) {
-    ctx.fillStyle = isOak ? '#656e54' : '#787167';
-    ctx.globalAlpha = 0.16 + rnd() * 0.16;
-    ctx.fillRect(rnd() * 256, rnd() * 512, 4 + rnd() * 12, 10 + rnd() * 32);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1, 2);
-  return tex;
-}
-
-function makePineFoliageTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 9001;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-
-  ctx.strokeStyle = '#5c402c';
-  ctx.lineCap = 'round';
-  for (let b = 0; b < 9; b++) {
-    const a = (b / 9) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
-    const len = 110 + rnd() * 85;
-    ctx.lineWidth = 4 + rnd() * 3;
-    ctx.beginPath();
-    ctx.moveTo(256, 256);
-    ctx.lineTo(256 + Math.cos(a) * len, 256 + Math.sin(a) * len);
-    ctx.stroke();
-  }
-  for (let c = 0; c < 44; c++) {
-    const ang = rnd() * Math.PI * 2;
-    const dist = Math.sqrt(rnd()) * 185;
-    const cx = 256 + Math.cos(ang) * dist;
-    const cy = 256 + Math.sin(ang) * dist;
-    const needles = 34 + Math.floor(rnd() * 24);
-    for (let n = 0; n < needles; n++) {
-      const na = rnd() * Math.PI * 2;
-      const nlen = 22 + rnd() * 34;
-      const shade = rnd();
-      ctx.strokeStyle = shade < 0.35 ? '#1c3b23' : shade < 0.72 ? '#2b532f' : '#3f6c38';
-      ctx.lineWidth = 1.6 + rnd() * 1.4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(na) * nlen, cy + Math.sin(na) * nlen);
-      ctx.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeOakFoliageTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 512; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  let s = 4242;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-
-  ctx.strokeStyle = '#4c3e2e';
-  for (let b = 0; b < 8; b++) {
-    const a = (b / 8) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(256, 256);
-    ctx.lineTo(256 + Math.cos(a) * 165, 256 + Math.sin(a) * 165);
-    ctx.stroke();
-  }
-  // Landes oak leaves: olive-greens blended with warm golden-russet oak tones from real Caton photos
-  for (let i = 0; i < 360; i++) {
-    const a = rnd() * Math.PI * 2;
-    const d = Math.sqrt(rnd()) * 195;
-    const x = 256 + Math.cos(a) * d;
-    const y = 256 + Math.sin(a) * d;
-    const rx = 11 + rnd() * 14, ry = 7 + rnd() * 9;
-    const sh = rnd();
-    ctx.fillStyle = sh < 0.28 ? '#314c25' : sh < 0.58 ? '#4c672f' : sh < 0.80 ? '#787539' : '#9c713b';
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rnd() * Math.PI);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeReedTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 512;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 256, 512);
-  let s = 777;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-
-  // Lower olive-green sedge blades (matching caton_roseliere_sud_est.jpg & MVIMG_20261124_110941.jpg)
-  for (let i = 0; i < 28; i++) {
-    const bx = 20 + rnd() * 216;
-    const topX = bx + (rnd() - 0.5) * 85;
-    const topY = 270 + rnd() * 140;
-    ctx.strokeStyle = rnd() < 0.55 ? '#566d32' : '#73823d';
-    ctx.lineWidth = 2.4 + rnd() * 2.2;
-    ctx.beginPath();
-    ctx.moveTo(bx, 512);
-    ctx.quadraticCurveTo((bx + topX) * 0.5, (512 + topY) * 0.5, topX, topY);
-    ctx.stroke();
-  }
-  // Tall golden-straw Phragmites reed stalks + feathery beige plumes
-  for (let i = 0; i < 48; i++) {
-    const bx = 22 + rnd() * 212;
-    const topX = bx + (rnd() - 0.5) * 60;
-    const topY = 18 + rnd() * 145;
-    const sh = rnd();
-    ctx.strokeStyle = sh < 0.30 ? '#8c7a4e' : sh < 0.68 ? '#b39c68' : '#c6b17f';
-    ctx.lineWidth = 2.0 + rnd() * 2.1;
-    ctx.beginPath();
-    ctx.moveTo(bx, 512);
-    ctx.quadraticCurveTo((bx + topX) * 0.5 + (rnd() - 0.5) * 18, (512 + topY) * 0.5, topX, topY);
-    ctx.stroke();
-    if (rnd() < 0.72) {
-      ctx.fillStyle = rnd() < 0.5 ? '#d4c398' : '#c0ab7c';
-      ctx.beginPath();
-      ctx.ellipse(topX, topY + 14, 5 + rnd() * 4.5, 19 + rnd() * 14, (topX - bx) * 0.004, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeBeachGrassTexture() {
-  const cv = document.createElement('canvas');
-  cv.width = 256; cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
-  let s = 31415;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let i = 0; i < 44; i++) {
-    const bx = 42 + rnd() * 172;
-    const topX = bx + (rnd() - 0.5) * 120;
-    const topY = 48 + rnd() * 125;
-    const sh = rnd();
-    ctx.strokeStyle = sh < 0.45 ? '#526b30' : sh < 0.78 ? '#72823c' : '#9c8b52';
-    ctx.lineWidth = 2.4 + rnd() * 2.0;
-    ctx.beginPath();
-    ctx.moveTo(bx, 256);
-    ctx.quadraticCurveTo((bx + topX) * 0.5, 190, topX, topY);
-    ctx.stroke();
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 function makeSignboardTexture() {
   const cv = document.createElement('canvas');
@@ -246,168 +63,10 @@ function makeSignboardTexture() {
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
   return tex;
-}
-
-function mergeGeos(geos) {
-  let totalV = 0, totalI = 0;
-  for (const g of geos) {
-    totalV += g.attributes.position.count;
-    totalI += g.index ? g.index.count : g.attributes.position.count;
-  }
-  const pos = new Float32Array(totalV * 3);
-  const nrm = new Float32Array(totalV * 3);
-  const uv = new Float32Array(totalV * 2);
-  const idx = new Uint32Array(totalI);
-  let vOff = 0, iOff = 0;
-  for (const g of geos) {
-    const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv;
-    pos.set(p.array, vOff * 3);
-    nrm.set(n.array, vOff * 3);
-    uv.set(u.array, vOff * 2);
-    if (g.index) {
-      const gi = g.index.array;
-      for (let k = 0; k < gi.length; k++) idx[iOff++] = gi[k] + vOff;
-    } else {
-      for (let k = 0; k < p.count; k++) idx[iOff++] = k + vOff;
-    }
-    vOff += p.count;
-    g.dispose();
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  out.setIndex(new THREE.BufferAttribute(idx, 1));
-  return out;
-}
-
-// Variant 1: Tall umbrella maritime pine trunk
-function buildPineTrunkGeo(variant = 0) {
-  const parts = [];
-  const main = new THREE.CylinderGeometry(0.14, 0.30, 0.84, 7, 3);
-  main.translate(0, 0.42, 0);
-  const pa = main.attributes.position;
-  for (let i = 0; i < pa.count; i++) {
-    const y = pa.getY(i);
-    const dir = variant === 0 ? 1 : -1;
-    pa.setX(i, pa.getX(i) + dir * Math.sin(y * 3.4) * 0.09);
-    pa.setZ(i, pa.getZ(i) + Math.cos(y * 2.5) * 0.06);
-  }
-  main.computeVertexNormals();
-  parts.push(main);
-
-  const nLimbs = variant === 0 ? 3 : 4;
-  for (let b = 0; b < nLimbs; b++) {
-    const ang = (b / nLimbs) * Math.PI * 2 + (variant ? 0.9 : 0.4);
-    const limb = new THREE.CylinderGeometry(0.05, 0.11, 0.28, 5, 1);
-    limb.translate(0, 0.14, 0);
-    limb.rotateZ(variant === 0 ? 0.72 : 0.56);
-    limb.rotateY(ang);
-    limb.translate(0, variant === 0 ? 0.72 : 0.62 + (b % 2) * 0.12, 0);
-    parts.push(limb);
-  }
-  return mergeGeos(parts);
-}
-
-// Variant 1 (wide umbrella) & Variant 2 (tiered slender pine) crowns
-function buildPineCrownGeo(variant = 0) {
-  const cards = [];
-  const tiers = variant === 0
-    ? [
-        { y: 0.74, r: 0.94, count: 5, size: 1.38, tilt: 0.26 },
-        { y: 0.87, r: 0.72, count: 5, size: 1.46, tilt: 0.18 },
-        { y: 0.98, r: 0.24, count: 3, size: 1.32, tilt: 0.08 },
-      ]
-    : [
-        { y: 0.58, r: 0.78, count: 4, size: 1.25, tilt: 0.32 },
-        { y: 0.74, r: 0.70, count: 5, size: 1.32, tilt: 0.24 },
-        { y: 0.88, r: 0.48, count: 4, size: 1.26, tilt: 0.16 },
-        { y: 0.99, r: 0.16, count: 2, size: 1.12, tilt: 0.06 },
-      ];
-  for (const t of tiers) {
-    for (let k = 0; k < t.count; k++) {
-      const a = (k / t.count) * Math.PI * 2 + t.y * 5.1;
-      const g = new THREE.PlaneGeometry(t.size, t.size);
-      g.rotateX(-Math.PI / 2 + t.tilt);
-      g.rotateY(a);
-      g.translate(Math.cos(a) * t.r * 0.55, t.y, Math.sin(a) * t.r * 0.55);
-      cards.push(g);
-    }
-  }
-  for (let k = 0; k < 2; k++) {
-    const g = new THREE.PlaneGeometry(1.7, variant === 0 ? 0.36 : 0.46);
-    g.rotateY(k * Math.PI * 0.5 + 0.35);
-    g.translate(0, variant === 0 ? 0.86 : 0.78, 0);
-    cards.push(g);
-  }
-  return mergeGeos(cards);
-}
-
-// Variant 3: Landes Oak trunk (thicker, splits lower into 4 spreading gnarled limbs)
-function buildOakTrunkGeo() {
-  const parts = [];
-  const main = new THREE.CylinderGeometry(0.24, 0.42, 0.46, 7, 2);
-  main.translate(0, 0.23, 0);
-  parts.push(main);
-  for (let b = 0; b < 4; b++) {
-    const ang = (b / 4) * Math.PI * 2 + 0.5;
-    const limb = new THREE.CylinderGeometry(0.08, 0.18, 0.42, 5, 1);
-    limb.translate(0, 0.21, 0);
-    limb.rotateZ(0.62 + (b % 2) * 0.14);
-    limb.rotateY(ang);
-    limb.translate(0, 0.38, 0);
-    parts.push(limb);
-  }
-  return mergeGeos(parts);
-}
-
-// Variant 3: Rounded, full Landes Oak canopy
-function buildOakCrownGeo() {
-  const cards = [];
-  const tiers = [
-    { y: 0.46, r: 0.82, count: 5, size: 1.42, tilt: 0.42 },
-    { y: 0.64, r: 0.90, count: 6, size: 1.52, tilt: 0.30 },
-    { y: 0.82, r: 0.64, count: 5, size: 1.44, tilt: 0.20 },
-    { y: 0.96, r: 0.22, count: 3, size: 1.28, tilt: 0.08 },
-  ];
-  for (const t of tiers) {
-    for (let k = 0; k < t.count; k++) {
-      const a = (k / t.count) * Math.PI * 2 + t.y * 4.3;
-      const g = new THREE.PlaneGeometry(t.size, t.size);
-      g.rotateX(-Math.PI / 2 + t.tilt);
-      g.rotateY(a);
-      g.translate(Math.cos(a) * t.r * 0.52, t.y, Math.sin(a) * t.r * 0.52);
-      cards.push(g);
-    }
-  }
-  for (let k = 0; k < 3; k++) {
-    const g = new THREE.PlaneGeometry(1.9, 0.58);
-    g.rotateY((k / 3) * Math.PI);
-    g.translate(0, 0.66, 0);
-    cards.push(g);
-  }
-  return mergeGeos(cards);
-}
-
-// Variant 4: Low coastal shrub / young oak (< 7 m)
-function buildShrubCrownGeo() {
-  const cards = [];
-  for (let k = 0; k < 4; k++) {
-    const g = new THREE.PlaneGeometry(2.0, 0.72);
-    g.rotateY((k / 4) * Math.PI);
-    g.translate(0, 0.60, 0);
-    cards.push(g);
-  }
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2;
-    const g = new THREE.PlaneGeometry(1.65, 1.65);
-    g.rotateX(-Math.PI / 2 + 0.32);
-    g.rotateY(a);
-    g.translate(Math.cos(a) * 0.35, 0.74, Math.sin(a) * 0.35);
-    cards.push(g);
-  }
-  return mergeGeos(cards);
 }
 
 function buildReedTuftGeo() {
@@ -418,7 +77,9 @@ function buildReedTuftGeo() {
     g.rotateY(k * Math.PI * 0.5 + 0.25);
     cards.push(g);
   }
-  return mergeGeos(cards);
+  const merged = mergeGeometries(cards, false);
+  for (const c of cards) c.dispose();
+  return merged;
 }
 
 export function createCatonScenery(parentGroup, {
@@ -447,7 +108,7 @@ export function createCatonScenery(parentGroup, {
   const zMax = bounds.cz + bounds.wid * 0.5;
 
   // =========================================================================
-  // 1. REAL IGN LiDAR HD TREES classified into 4 botanical variants
+  // 1. REAL IGN LiDAR HD TREES classified into 4 botanical variants (3-tier LOD)
   // =========================================================================
   const pinesA = [];
   const pinesB = [];
@@ -482,55 +143,35 @@ export function createCatonScenery(parentGroup, {
     }
   }
 
-  const reedTex = makeReedTexture();
-  const grassTex = makeBeachGrassTexture();
+  const reedTex = getReedTexture();
+  const grassTex = getBeachGrassTexture();
   const ez = getEzTreePrototypes();
 
-  const makeTreeInstPair = (list, tGeo, cGeo, tMat, cMat, warmBias = 0) => {
-    const tInst = new THREE.InstancedMesh(tGeo, tMat, Math.max(1, list.length));
-    const cInst = new THREE.InstancedMesh(cGeo, cMat, Math.max(1, list.length));
-    const tmpCol = new THREE.Color();
-    for (let i = 0; i < list.length; i++) {
-      const t = list[i].tone;
-      tmpCol.setRGB(
-        0.84 + t * 0.24 + warmBias * 0.08,
-        0.86 + t * 0.20,
-        0.78 + t * 0.16 - warmBias * 0.06
-      );
-      cInst.setColorAt(i, tmpCol);
-    }
-    if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
-    tInst.count = list.length;
-    cInst.count = list.length;
-    tInst.castShadow = true;
-    tInst.receiveShadow = true;
-    cInst.castShadow = true;
-    cInst.receiveShadow = true;
-    root.add(tInst, cInst);
-    return { list, tInst, cInst };
-  };
-
-  const pineGroupA = makeTreeInstPair(pinesA, ez.pineA.trunkGeo, ez.pineA.crownGeo, ez.pineA.trunkMat, ez.pineA.crownMat, 0);
-  const pineGroupB = makeTreeInstPair(pinesB, ez.pineB.trunkGeo, ez.pineB.crownGeo, ez.pineB.trunkMat, ez.pineB.crownMat, 0);
-  const oakGroup = makeTreeInstPair(oaks, ez.oak.trunkGeo, ez.oak.crownGeo, ez.oak.trunkMat, ez.oak.crownMat, 1);
-  const shrubGroup = makeTreeInstPair(coastalShrubs, ez.shrub.trunkGeo, ez.shrub.crownGeo, ez.shrub.trunkMat, ez.shrub.crownMat, 1);
+  const treeLod = createTreeLodCluster(root, {
+    name: 'CatonTreesLOD',
+    cellSize: 220,
+    shadowDist: 120,
+    lod1Dist: 200,
+    lod2Dist: 900,
+    cullDist: 1600,
+    species: [
+      { proto: ez.pineA, list: pinesA, radScale: 1.08, warmBias: 0 },
+      { proto: ez.pineB, list: pinesB, radScale: 1.02, warmBias: 0 },
+      { proto: ez.oak, list: oaks, radScale: 1.12, warmBias: 1 },
+      { proto: ez.shrub, list: coastalShrubs, radScale: 0.96, warmBias: 1 },
+    ],
+  });
 
   // =========================================================================
   // 2. PHOTO-ACCURATE INSTANCED REEDBEDS (aligned to IGN ortho + Nov 2026 photos)
-  //    - NW Pointe boisée cove (visible on right of MVIMG_20261124_110716 & 141401)
-  //    - Grande Roselière Sud-Est rounded peninsula jutting into the lake at z ≈ -1356
-  //    - Southern cove & lagoon rim (caton_roseliere_sud_est, caton_vue_roseliere2)
   // =========================================================================
   const reedData = [];
   const reedPatches = [
-    // NW cove / Pointe boisée
     { cx: 4755, cz: -1524, rx: 24, rz: 12, count: 140, maxSd: 34, minSd: -2.0 },
     { cx: 4728, cz: -1528, rx: 14, rz: 10, count: 70,  maxSd: 38, minSd: -2.0 },
     { cx: 4712, cz: -1506, rx: 12, rz: 9,  count: 55,  maxSd: 40, minSd: -1.5 },
-    // Grande Roselière Sud-Est: prominent rounded peninsula visible in caton1, caton_roseliere_sud_est & ortho
     { cx: 4832, cz: -1356, rx: 30, rz: 22, count: 290, maxSd: 64, minSd: -2.0 },
     { cx: 4812, cz: -1344, rx: 18, rz: 14, count: 110, maxSd: 70, minSd: 0.0 },
-    // Southern lagoon rim & SE cove reedbed
     { cx: 4878, cz: -1274, rx: 28, rz: 24, count: 240, maxSd: 58, minSd: -2.5 },
     { cx: 4852, cz: -1242, rx: 20, rz: 16, count: 110, maxSd: 56, minSd: -1.0 },
   ];
@@ -550,8 +191,8 @@ export function createCatonScenery(parentGroup, {
         x, z, sd,
         rawD: d,
         relM: sampleReliefAt(x, z),
-        s: 1.45 + rnd() * 1.25,
-        h: 1.7 + rnd() * 1.5,
+        s: 1.15 + rnd() * 0.85,
+        h: 1.35 + rnd() * 0.95,
         yaw: rnd() * Math.PI * 2,
         tone: rnd(),
       });
@@ -559,8 +200,9 @@ export function createCatonScenery(parentGroup, {
     }
   }
 
+  const reedTuftGeo = buildReedTuftGeo();
   const reedInst = new THREE.InstancedMesh(
-    buildReedTuftGeo(),
+    reedTuftGeo,
     new THREE.MeshStandardMaterial({ map: reedTex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.94 }),
     Math.max(1, reedData.length)
   );
@@ -575,7 +217,7 @@ export function createCatonScenery(parentGroup, {
   reedInst.userData.reedbed = true;
   root.add(reedInst);
 
-  // Low beach grass / sedge tufts along the SE sandy shore & back-beach (caton_roseliere_sud_est.jpg)
+  // Low beach grass / sedge tufts along the SE sandy shore & back-beach (géométrie remplacée plus bas par les touffes du pack V2)
   const grassData = [];
   const grassZones = [
     { cx: 4888, cz: -1336, rx: 14, rz: 24, count: 65 },
@@ -602,13 +244,21 @@ export function createCatonScenery(parentGroup, {
       n++;
     }
   }
+  const grassTuftGeo = reedTuftGeo.clone();
   const grassInst = new THREE.InstancedMesh(
-    buildReedTuftGeo(),
+    grassTuftGeo,
     new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.96 }),
     Math.max(1, grassData.length)
   );
   grassInst.count = grassData.length;
   root.add(grassInst);
+  // roseaux & herbes : quenouilles (Cattail_A) & herbes denses du pack de végétation V2
+  import('./foliageTreeUpgrade.js').then(m => m.upgradeReedSets({
+    geo: reedTuftGeo,
+    grassGeo: grassTuftGeo,
+    reedMats: [reedInst.material],
+    grassMats: [grassInst.material],
+  })).catch(() => {});
 
   // =========================================================================
   // 3. REAL PHOTO-BASED LANDMARKS, PATHS & BEACH FURNITURE
@@ -638,13 +288,15 @@ export function createCatonScenery(parentGroup, {
     const core = new THREE.Mesh(new THREE.CylinderGeometry(3.65, 3.65, 2.35, 8), greenMat);
     core.position.y = 1.28;
     g.add(deck, core);
+    const kPostGeo = new THREE.CylinderGeometry(0.11, 0.12, 2.35, 7);
+    const kDoorGeo = new THREE.BoxGeometry(0.92, 2.0, 0.08);
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.35, 7), postMat);
+      const post = new THREE.Mesh(kPostGeo, postMat);
       post.position.set(Math.cos(a) * 4.35, 1.32, Math.sin(a) * 4.35);
       g.add(post);
       if (k >= 2 && k <= 4) {
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.0, 0.08), yellowMat);
+        const door = new THREE.Mesh(kDoorGeo, yellowMat);
         const da = (k / 8) * Math.PI * 2;
         door.position.set(Math.cos(da) * 3.52, 1.12, Math.sin(da) * 3.52);
         door.rotation.y = -da + Math.PI * 0.5;
@@ -784,83 +436,16 @@ export function createCatonScenery(parentGroup, {
   smallSign.rotation.y = -1.25;
   addAnchored(smallSign, 4882, -1443.5, 0.0);
 
-  // Two rustic A-frame wooden bike racks on the sand north of the kiosk (MVIMG_20261124_110723.jpg)
-  const rackWoodMat = new THREE.MeshStandardMaterial({ color: '#9c9282', roughness: 0.94 });
-  const ironFootMat = new THREE.MeshStandardMaterial({ color: '#3b4046', roughness: 0.75, metalness: 0.3 });
-  const makeWoodenBikeRack = () => {
-    const g = new THREE.Group();
-    const W = 2.35, H = 0.88, spread = 0.42;
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(W, 0.08, 0.09), rackWoodMat);
-    topBar.position.y = H;
-    g.add(topBar);
-    const nSlots = 5;
-    for (let i = 0; i <= nSlots; i++) {
-      const x = -W * 0.46 + (i / nSlots) * (W * 0.92);
-      for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, H * 1.12, 0.075), rackWoodMat);
-        leg.position.set(x, H * 0.48, side * spread * 0.5);
-        leg.rotation.x = side * -0.44;
-        g.add(leg);
-      }
-      if (i === 0 || i === nSlots) {
-        for (const side of [-1, 1]) {
-          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.12), ironFootMat);
-          foot.position.set(x, 0.07, side * spread);
-          g.add(foot);
-        }
-      }
-    }
-    return g;
-  };
-  for (const [rx, rz, ry] of [[4865.0, -1479.0, 0.62], [4867.9, -1476.6, 0.58]]) {
-    const rack = makeWoodenBikeRack();
-    rack.rotation.y = ry;
-    addAnchored(rack, rx, rz, 0.0);
-  }
-
-  // Vertical wooden-slat rectangular trash bins (caton_kiosque.jpg & MVIMG_20261124_110723.jpg)
-  const makeWoodSlatBin = () => {
-    const g = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 0.46), ironFootMat);
-    core.position.y = 0.45;
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.05, 0.54), ironFootMat);
-    rim.position.y = 0.91;
-    g.add(core, rim);
-    for (let f = 0; f < 4; f++) {
-      const a = f * Math.PI * 0.5;
-      for (let s = -2; s <= 2; s++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.86, 0.025), rackWoodMat);
-        const lx = s * 0.095, lz = 0.255;
-        slat.position.set(lx * Math.cos(a) - lz * Math.sin(a), 0.45, lx * Math.sin(a) + lz * Math.cos(a));
-        slat.rotation.y = -a;
-        g.add(slat);
-      }
-    }
-    return g;
-  };
-  for (const [bx, bz, by] of [[4873.5, -1469.5, 0.45], [4880.5, -1418.0, 0.2]]) {
-    const bin = makeWoodSlatBin();
-    bin.rotation.y = by;
-    addAnchored(bin, bx, bz, 0.0);
-  }
-
-  // Low wooden parking bollards lining the north-east beach / parking edge (MVIMG_20261124_110720 & 110721)
+  // Râteliers vélos, poubelles, bornes bois, ganivelles & chicot mort chargés depuis les GLB de la Bibliothèque
   const bollardLine = [[4812, -1526], [4836, -1512], [4856, -1498]];
   const bollardCurve = new THREE.CatmullRomCurve3(bollardLine.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const bollardPts = [];
   for (let i = 0; i <= 18; i++) {
     const pt = bollardCurve.getPoint(i / 18);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.68, 0.14), rackWoodMat);
-    post.position.y = 0.32;
-    const pg = new THREE.Group();
-    pg.add(post);
-    pg.rotation.y = (rnd() - 0.5) * 0.18;
-    addAnchored(pg, pt.x, pt.z, 0.0);
+    bollardPts.push([pt.x, pt.z, (rnd() - 0.5) * 0.18]);
   }
-
-  // Chestnut ganivelle fence + low green mesh section along the SE back-beach dune edge (caton_vue_de_roseliere.jpg)
-  const ganivelleMat = new THREE.MeshStandardMaterial({ color: '#7e6e58', roughness: 0.96 });
-  const greenFenceMat = new THREE.MeshStandardMaterial({ color: '#2b583d', roughness: 0.85, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
   const fencePts = [[4886, -1422], [4890, -1404], [4894, -1384], [4898, -1362]];
+  const ganivelleSpots = [];
   for (let s = 0; s < fencePts.length - 1; s++) {
     const [x0, z0] = fencePts[s], [x1, z1] = fencePts[s + 1];
     const segL = Math.hypot(x1 - x0, z1 - z0);
@@ -868,80 +453,75 @@ export function createCatonScenery(parentGroup, {
     const yaw = -Math.atan2(z1 - z0, x1 - x0);
     for (let k = 0; k < steps; k++) {
       const t = (k + 0.5) / steps;
-      const fx = x0 + (x1 - x0) * t, fz = z0 + (z1 - z0) * t;
-      const g = new THREE.Group();
-      if (s === 0 && k < 3) {
-        // Low green mesh fence section right near the northern start (caton_vue_de_roseliere.jpg)
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.05), greenFenceMat);
-        mesh.position.y = 0.54;
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.15, 5), ironFootMat);
-        p.position.set(-1.1, 0.56, 0);
-        g.add(mesh, p);
-      } else {
-        // Vertical chestnut ganivelle pales + 2 wire rails
-        const mainPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.25, 5), darkWoodMat);
-        mainPost.position.set(-1.05, 0.60, 0);
-        g.add(mainPost);
-        for (let p = 0; p < 9; p++) {
-          const pale = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.12 + (p % 2) * 0.05, 0.025), ganivelleMat);
-          pale.position.set(-0.96 + p * 0.24, 0.56, 0);
-          g.add(pale);
-        }
-        for (const wy of [0.34, 0.84]) {
-          const wire = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.022, 0.03), ironFootMat);
-          wire.position.y = wy;
-          g.add(wire);
-        }
+      ganivelleSpots.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, yaw]);
+    }
+  }
+
+  let disposedCaton = false;
+  const catonDecorMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.84,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  Promise.all([
+    loadDecorModels().catch(() => ({})),
+    loadPack(FOLIAGE_PACK_URL).catch(() => null),
+  ]).then(([geos, folPack]) => {
+    if (disposedCaton) return;
+    const spawnDecor = (geo, x, z, yaw = 0, yOff = 0) => {
+      if (!geo) return;
+      const m = new THREE.Mesh(geo, catonDecorMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const wrap = new THREE.Group();
+      wrap.add(m);
+      wrap.rotation.y = yaw;
+      addAnchored(wrap, x, z, yOff);
+    };
+    for (const [rx, rz, ry] of [[4865.0, -1479.0, 0.62], [4867.9, -1476.6, 0.58]]) {
+      spawnDecor(geos.rack_velos, rx, rz, ry);
+    }
+    for (const [bx, bz, by] of [[4873.5, -1469.5, 0.45], [4880.5, -1418.0, 0.2]]) {
+      spawnDecor(geos.poubelle, bx, bz, by);
+    }
+    for (const [px, pz, py] of bollardPts) {
+      spawnDecor(geos.borne_bois, px, pz, py);
+    }
+    for (const [fx, fz, fy] of ganivelleSpots) {
+      spawnDecor(geos.ganivelle_module, fx, fz, fy);
+    }
+    const snagNode = folPack?.getObjectByName?.('DeadSnag_A');
+    if (snagNode) {
+      snagNode.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(snagNode.matrixWorld).invert();
+      const rel = new THREE.Matrix4();
+      const sg = new THREE.Group();
+      snagNode.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        for (let a = o; a && a !== snagNode; a = a.parent) if (/LOD[1-9]/i.test(a.name || '')) return;
+        rel.multiplyMatrices(inv, o.matrixWorld);
+        const g = o.geometry.clone();
+        g.applyMatrix4(rel);
+        if (g.attributes?.color) g.deleteAttribute('color');
+        const mat = (Array.isArray(o.material) ? o.material[0] : o.material)?.clone?.() || snagNode.material;
+        if (mat) mat.vertexColors = false;
+        const m = new THREE.Mesh(g, mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        sg.add(m);
+      });
+      if (sg.children.length) {
+        const bb = new THREE.Box3().setFromObject(sg);
+        for (const ch of sg.children) ch.position.y -= bb.min.y;
+        addAnchored(sg, 4896, -1344, -0.05);
       }
-      g.rotation.y = yaw;
-      addAnchored(g, fx, fz, 0.0);
     }
-  }
+    updateLayout(curDryCaton);
+  });
 
-  // Alios / garluche dark ironstone rock outcrops at the SE waterline (caton_vue_de_roseliere.jpg, caton_vue_roseliere.jpg)
-  const aliosMat = new THREE.MeshStandardMaterial({ color: '#3b342c', roughness: 0.96 });
-  for (const [ax, az, count] of [[4869, -1366, 7], [4876, -1352, 6], [4864, -1376, 5]]) {
-    const cluster = new THREE.Group();
-    for (let i = 0; i < count; i++) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + rnd() * 0.55, 0), aliosMat);
-      rock.scale.set(1.3 + rnd() * 0.6, 0.26 + rnd() * 0.18, 1.0 + rnd() * 0.7);
-      rock.position.set((rnd() - 0.5) * 4.5, 0.06, (rnd() - 0.5) * 3.8);
-      rock.rotation.y = rnd() * Math.PI * 2;
-      cluster.add(rock);
-    }
-    addAnchored(cluster, ax, az, -0.02);
-  }
-
-  // Weathered standing dead snag on the SE back-beach (caton_roseliere_sud_est.jpg, left side of frame)
-  const snagMat = new THREE.MeshStandardMaterial({ color: '#8d877a', roughness: 0.96 });
-  const deadSnag = new THREE.Group();
-  const snagTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 3.6, 6), snagMat);
-  snagTrunk.position.y = 1.78;
-  snagTrunk.rotation.z = 0.06;
-  const stub1 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, 0.7, 5), snagMat);
-  stub1.position.set(0.22, 2.7, 0.05);
-  stub1.rotation.z = -0.85;
-  const stub2 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.55, 5), snagMat);
-  stub2.position.set(-0.18, 3.1, -0.04);
-  stub2.rotation.z = 0.72;
-  deadSnag.add(snagTrunk, stub1, stub2);
-  addAnchored(deadSnag, 4896, -1344, -0.05);
-
-  // Scattered driftwood logs & fallen pine branches on the pale sand (caton1.jpg, caton_kiosque.jpg, MVIMG_20261124_110723.jpg)
-  const driftwoodSpots = [
-    [4874, -1462, 1.9, 0.4], [4871, -1456, 1.4, -0.7], [4868, -1464, 1.6, 1.2],
-    [4864, -1472, 2.1, 0.2], [4862, -1482, 1.7, -0.5], [4876, -1447, 1.3, 0.9],
-    [4874, -1388, 1.8, -0.3], [4882, -1366, 1.5, 0.8],
-  ];
-  for (const [dx, dz, len, ry] of driftwoodSpots) {
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.085, len, 6), snagMat);
-    log.rotation.z = Math.PI * 0.5;
-    log.rotation.y = ry;
-    log.position.y = 0.05;
-    const lg = new THREE.Group();
-    lg.add(log);
-    addAnchored(lg, dx, dz, 0.0);
-  }
+  // Bois flottés de plage gérés en HQ via src/lakeShorePropsHQ.js (bois_flotte_plage_hq.glb)
 
   // =========================================================================
   // 4. CALM OFFSHORE BOATS (well clear of the natural beach crescent)
@@ -952,35 +532,23 @@ export function createCatonScenery(parentGroup, {
     { x: 4545, z: -1310, yaw: -0.90, lenScale: 1.00, widScale: 0.96, phase: 1.7, hasMast: true },
     { x: 4655, z: -1410, yaw: 2.20, lenScale: 0.88, widScale: 0.90, phase: 6.4, type: 1 },
   ]);
+  const catonHullShadowMeshes = [];
+  catonBoatFleet.group.children.forEach((m, idx) => {
+    if (!m.isMesh) return;
+    const slot = idx % 6;
+    if (slot === 0 || slot === 1) catonHullShadowMeshes.push(m);
+    else m.castShadow = false;
+  });
+  let catonBoatShadowOn = true;
   let curDryCaton = false;
 
   // =========================================================================
   // 5. DYNAMIC HEIGHT SYNC + GENTLE WATER BOBBING
   // =========================================================================
   const dummy = new THREE.Object3D();
-  const syncTreePair = (pair, radScale) => {
-    for (let i = 0; i < pair.list.length; i++) {
-      const p = pair.list[i];
-      const baseY = evalTerrainY(p.sd, p.rawD, p.relM) - 0.35;
-      dummy.position.set(p.x, baseY, p.z);
-      dummy.rotation.set(p.tiltX, p.yaw, p.tiltZ);
-      const sxz = Math.max(1.2, p.r * radScale);
-      dummy.scale.set(sxz, p.h, sxz);
-      dummy.updateMatrix();
-      pair.tInst.setMatrixAt(i, dummy.matrix);
-      pair.cInst.setMatrixAt(i, dummy.matrix);
-    }
-    pair.tInst.instanceMatrix.needsUpdate = true;
-    pair.cInst.instanceMatrix.needsUpdate = true;
-    pair.tInst.computeBoundingSphere();
-    pair.cInst.computeBoundingSphere();
-  };
 
   const updateLayout = (isDry = false) => {
-    syncTreePair(pineGroupA, 1.08);
-    syncTreePair(pineGroupB, 1.02);
-    syncTreePair(oakGroup, 1.12);
-    syncTreePair(shrubGroup, 0.96);
+    treeLod.sync(p => evalTerrainY(p.sd, p.rawD, p.relM));
 
     const wy = getWaterY();
     for (let i = 0; i < reedData.length; i++) {
@@ -1035,6 +603,14 @@ export function createCatonScenery(parentGroup, {
 
   const update = (elapsed, camPos = null) => {
     const wy = getWaterY();
+    if (camPos) {
+      const d = Math.hypot(camPos.x - 4640, camPos.z + 1380);
+      const wantSh = camPos.y <= 240 && (catonBoatShadowOn ? d <= 280 : d <= 240);
+      if (wantSh !== catonBoatShadowOn) {
+        catonBoatShadowOn = wantSh;
+        for (const m of catonHullShadowMeshes) m.castShadow = wantSh;
+      }
+    }
     catonBoatFleet.update(elapsed, wy, curDryCaton, camPos);
     for (const c of floatingCrafts) {
       if (!c.mesh.visible) continue;
@@ -1046,9 +622,32 @@ export function createCatonScenery(parentGroup, {
 
   const setVisible = v => { root.visible = v; };
   const merger = createStaticMerger(root, { exclude: [cabin, ...floatingCrafts.map(c => c.mesh)] });
+  const dispose = () => {
+    disposedCaton = true;
+    merger.dispose();
+    treeLod.dispose();
+    catonBoatFleet.dispose?.();
+    const mats = new Set();
+    const geos = new Set();
+    root.traverse(o => {
+      if (o.geometry && !o.geometry.userData?.shared) geos.add(o.geometry);
+      if (o.material) {
+        const list = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of list) if (m) mats.add(m);
+      }
+    });
+    for (const g of geos) g.dispose();
+    for (const m of mats) {
+      for (const k of ['map', 'alphaMap', 'normalMap', 'roughnessMap', 'bumpMap']) {
+        if (m[k] && !m[k].userData?.shared) m[k].dispose();
+      }
+      if (!m.userData?.shared) m.dispose();
+    }
+    root.removeFromParent();
+  };
 
   return {
-    root, updateLayout, update, setVisible, merger,
+    root, updateLayout, update, setVisible, merger, dispose,
     counts: { pinesA: pinesA.length, pinesB: pinesB.length, oaks: oaks.length, shrubs: coastalShrubs.length, reeds: reedData.length },
   };
 }

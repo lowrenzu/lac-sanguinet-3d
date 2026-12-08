@@ -1,0 +1,5 @@
+Cible : Bergerie de l'Espace Gemme (bergerie_espace_gemme)
+Zone  : bourg (X=4220.0, Z=-35.0)
+Cotes : 15.2 x 6.45 x 10.41 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 bergerie bois/colombages au bord du plan d'eau

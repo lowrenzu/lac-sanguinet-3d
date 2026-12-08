@@ -1,0 +1,5 @@
+Cible : Demeure La Ville du Lac (style arcachonnais) (villa_ville_du_lac)
+Zone  : bourg (X=4160.0, Z=-120.0)
+Cotes : 12.2 x 10.17 x 11.29 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade 3/4 mettant en valeur les lambrequins et boiseries arcachonnaises

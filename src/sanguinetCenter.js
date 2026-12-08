@@ -7,6 +7,16 @@
 //    - Îlot bétonné du carrefour D652, panneau directionnel Bordeaux / Arcachon / Mairie, murets & haies du bourg
 import * as THREE from 'three';
 import { createStaticMerger } from './staticMerge.js';
+import { mountRealParkedCars } from './carFleetAssets.js';
+import { applyPoliigonPbr, getSharedCanalTileTextures, getSharedPlasterTextures, getSharedBrickTextures, getSharedLampGlowTexture, getSharedHedgeTexture } from './pbrTextures.js';
+import {
+  enhanceGameWallMaterial,
+  enhanceGameRoofMaterial,
+  enhanceGameGlassMaterial,
+  enhanceGameHedgeMaterial,
+  getSharedShutterTextures,
+  getSharedDoorTextures,
+} from './gameBuildingShaders.js';
 import { getBarkTexture, getLeafTexture } from './ezTreeTextures.js';
 import { loadSanguinetDecor } from './sanguinetDecors.js';
 import { isSanguinetCenterBuilding } from './buildingFilters.js';
@@ -73,184 +83,6 @@ function makeStoneAshlarBumpTex() {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(3, 2);
   tex.anisotropy = 8;
-  return tex;
-}
-
-function makePlasterBumpTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = 'rgb(128,128,128)';
-  ctx.fillRect(0, 0, 256, 256);
-  let s = 517;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  // Soft trowel undulations + fine lime-plaster mineral grain
-  for (let i = 0; i < 160; i++) {
-    const v = Math.round(110 + rnd() * 36);
-    ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
-    ctx.beginPath();
-    ctx.arc(rnd() * 256, rnd() * 256, 8 + rnd() * 18, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 4200; i++) {
-    const v = Math.round(86 + rnd() * 84);
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(rnd() * 256, rnd() * 256, 1.5 + rnd() * 2.2, 1.5 + rnd() * 2.2);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 4);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeCanalTileTex(warmth = 0) {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = warmth ? '#a65031' : '#b7744c';
-  ctx.fillRect(0, 0, 256, 256);
-  const cols = 10, rows = 8;
-  const cw = 256 / cols, rh = 256 / rows;
-  let s = warmth ? 47 : 91;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const t = (rnd() - 0.5) * 30;
-      const cr = Math.round((warmth ? 172 : 192) + t);
-      const cg = Math.round((warmth ? 88 : 124) + t * 0.7);
-      const cb = Math.round((warmth ? 55 : 82) + t * 0.5);
-      const x = c * cw, y = r * rh;
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.0, `rgb(${cr - 30},${cg - 22},${cb - 16})`);
-      g.addColorStop(0.5, `rgb(${cr + 16},${cg + 12},${cb + 10})`);
-      g.addColorStop(1.0, `rgb(${cr - 34},${cg - 24},${cb - 18})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-      ctx.fillStyle = 'rgba(28,16,12,0.24)';
-      ctx.fillRect(x, y + rh - 2.5, cw, 2.5);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2.5);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeCanalTileBumpTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  const cols = 10, rows = 8;
-  const cw = 256 / cols, rh = 256 / rows;
-  let s = 47;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const jitter = Math.round((rnd() - 0.5) * 16);
-      const x = c * cw, y = r * rh;
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.0, 'rgb(38,38,38)');
-      g.addColorStop(0.26, `rgb(${168 + jitter},${168 + jitter},${168 + jitter})`);
-      g.addColorStop(0.50, `rgb(${238 + Math.min(14, jitter)},${238 + Math.min(14, jitter)},${238 + Math.min(14, jitter)})`);
-      g.addColorStop(0.74, `rgb(${168 + jitter},${168 + jitter},${168 + jitter})`);
-      g.addColorStop(1.0, 'rgb(34,34,34)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-      ctx.fillStyle = 'rgb(28,28,28)';
-      ctx.fillRect(x, y + rh - 3, cw, 3);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(x, y, cw, 2);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2.5);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeBrickTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#c8baa2';
-  ctx.fillRect(0, 0, 256, 256);
-  const rows = 16, cols = 6;
-  const bh = 256 / rows, bw = 256 / cols;
-  let s = 61;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    const off = (r % 2) * (bw * 0.5);
-    for (let c = -1; c <= cols; c++) {
-      const t = (rnd() - 0.5) * 32;
-      ctx.fillStyle = `rgb(${Math.round(165 + t)},${Math.round(92 + t * 0.6)},${Math.round(60 + t * 0.4)})`;
-      ctx.fillRect(c * bw + off + 1.5, r * bh + 1.5, bw - 3, bh - 3);
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.5, 2);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeBrickBumpTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = 'rgb(46,46,46)';
-  ctx.fillRect(0, 0, 256, 256);
-  const rows = 16, cols = 6;
-  const bh = 256 / rows, bw = 256 / cols;
-  let s = 61;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    const off = (r % 2) * (bw * 0.5);
-    for (let c = -1; c <= cols; c++) {
-      const v = Math.round(195 + (rnd() - 0.5) * 38);
-      const x = c * bw + off + 1.5, y = r * bh + 1.5, w = bw - 3, h = bh - 3;
-      ctx.fillStyle = `rgb(${v},${v},${v})`;
-      ctx.fillRect(x, y, w, h);
-      for (let p = 0; p < 6; p++) {
-        ctx.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.12)';
-        ctx.fillRect(x + 1 + rnd() * (w - 3), y + 1 + rnd() * (h - 3), 2, 1.5);
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.5, 2);
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function makeLampGlowTex() {
-  const cv = document.createElement('canvas');
-  cv.width = 128;
-  cv.height = 128;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 128, 128);
-  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
-  g.addColorStop(0.0, 'rgba(255, 248, 224, 0.92)');
-  g.addColorStop(0.22, 'rgba(255, 220, 148, 0.58)');
-  g.addColorStop(0.55, 'rgba(255, 186, 92, 0.18)');
-  g.addColorStop(1.0, 'rgba(255, 160, 64, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -791,8 +623,10 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
     if (isSanguinetCenterBuilding(b)) byKey.set(`${b[0]},${b[1]}`, b);
   }
   if (!byKey.size) {
-    return { root, updateLayout: () => {}, setVisible: v => { root.visible = Boolean(v); }, dispose: () => {} };
+    return { root, updateLayout: () => {}, setVisible: v => { root.visible = Boolean(v); }, dispose: () => {}, colliders: [] };
   }
+
+  const colliders = [];
 
   const textures = [];
   const materials = [];
@@ -802,37 +636,53 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
   const regG = g => { geometries.push(g); return g; };
 
   const texStoneBump = regT(makeStoneAshlarBumpTex());
-  const texPlasterBump = regT(makePlasterBumpTex());
-  const texCanalBump = regT(makeCanalTileBumpTex());
-  const texBrickBump = regT(makeBrickBumpTex());
+  const texPlasterBump = getSharedPlasterTextures({ repeat: [4, 4], maxAniso: 8 }).bumpMap;
+  const canalAged = getSharedCanalTileTextures({ variant: 'aged', repeat: [3, 2.5], maxAniso: 8 });
+  const canalWarm = getSharedCanalTileTextures({ variant: 'warm', repeat: [3, 2.5], maxAniso: 8 });
+  const brickShared = getSharedBrickTextures({ repeat: [1.5, 2], maxAniso: 8 });
+  const texBrickBump = brickShared.bumpMap;
 
-  const matStone = regM(new THREE.MeshStandardMaterial({ map: regT(makeStoneAshlarTex()), bumpMap: texStoneBump, bumpScale: 0.055, roughness: 0.88 }));
-  const matStoneTrim = regM(new THREE.MeshStandardMaterial({ color: '#e5dac1', bumpMap: texStoneBump, bumpScale: 0.028, roughness: 0.84 }));
-  const matPlaster = regM(new THREE.MeshStandardMaterial({ color: '#ebe3d3', bumpMap: texPlasterBump, bumpScale: 0.032, roughness: 0.86 }));
-  const matRoofChurch = regM(new THREE.MeshStandardMaterial({ map: regT(makeCanalTileTex(0)), bumpMap: texCanalBump, bumpScale: 0.075, roughness: 0.80 }));
-  const matRoofTown = regM(new THREE.MeshStandardMaterial({ map: regT(makeCanalTileTex(1)), bumpMap: texCanalBump, bumpScale: 0.075, roughness: 0.78 }));
-  const matBrick = regM(new THREE.MeshStandardMaterial({ map: regT(makeBrickTex()), bumpMap: texBrickBump, bumpScale: 0.052, roughness: 0.88 }));
+  const centerShutterTex = getSharedShutterTextures(8);
+  const centerDoorTex = getSharedDoorTextures(8);
+  const centerNightUniform = { value: 0.15 };
+
+  const matStone = enhanceGameWallMaterial(regM(new THREE.MeshStandardMaterial({ map: regT(makeStoneAshlarTex()), bumpMap: texStoneBump, bumpScale: 0.085, roughness: 0.88 })), { grain: 0.15, mottle: 0.18, streaks: 0.18, underAo: 0.36, bump: 0.24, key: 'ctr-stone' });
+  const matStoneTrim = regM(new THREE.MeshStandardMaterial({ color: '#e0d4ba', roughness: 0.84 }));
+  const matPlaster = regM(new THREE.MeshStandardMaterial({ color: '#e6ded0', roughness: 0.86 }));
+  const matRoofChurch = enhanceGameRoofMaterial(regM(new THREE.MeshStandardMaterial({ map: canalAged.map, bumpMap: canalAged.bumpMap, bumpScale: 0.13, roughness: 0.80 })), { key: 'ctr-roof-c' });
+  const matRoofTown = enhanceGameRoofMaterial(regM(new THREE.MeshStandardMaterial({ map: canalWarm.map, bumpMap: canalWarm.bumpMap, bumpScale: 0.13, roughness: 0.78 })), { key: 'ctr-roof-t' });
+  const matBrick = enhanceGameWallMaterial(regM(new THREE.MeshStandardMaterial({ map: brickShared.map, bumpMap: texBrickBump, bumpScale: 0.065, roughness: 0.88 })), { grain: 0.12, mottle: 0.16, streaks: 0.14, underAo: 0.32, bump: 0.18, key: 'ctr-brick' });
   const matStained = regM(new THREE.MeshStandardMaterial({ map: regT(makeStainedGlassTex()), roughness: 0.32 }));
-  const matOakDoor = regM(new THREE.MeshStandardMaterial({ color: '#5c3c24', roughness: 0.84 }));
+  const matOakDoor = regM(new THREE.MeshStandardMaterial({ map: centerDoorTex.map, bumpMap: centerDoorTex.bumpMap, bumpScale: 0.055, roughness: 0.70, metalness: 0.08 }));
   const matLouvre = regM(new THREE.MeshStandardMaterial({ color: '#3b2d22', roughness: 0.90 }));
-  const matGlass = regM(new THREE.MeshStandardMaterial({ color: '#1d3448', roughness: 0.16, metalness: 0.35 }));
-  const matShutterBlue = regM(new THREE.MeshStandardMaterial({ color: '#456178', roughness: 0.72 }));
-  const matShutterRed = regM(new THREE.MeshStandardMaterial({ color: '#7d2822', roughness: 0.72 }));
+  const matGlass = enhanceGameGlassMaterial(regM(new THREE.MeshStandardMaterial({
+    color: '#1b3145', roughness: 0.07, metalness: 0.18, envMapIntensity: 2.15,
+  })), { variant: 'residential', nightUniform: centerNightUniform, key: 'ctr-glass' }).mat;
+  const matShutterBlue = regM(new THREE.MeshStandardMaterial({ color: '#456888', map: centerShutterTex.map, bumpMap: centerShutterTex.bumpMap, bumpScale: 0.055, roughness: 0.64 }));
+  const matShutterRed = regM(new THREE.MeshStandardMaterial({ color: '#7d2822', map: centerShutterTex.map, bumpMap: centerShutterTex.bumpMap, bumpScale: 0.055, roughness: 0.64 }));
   const matPaving = regM(new THREE.MeshStandardMaterial({ color: '#c4bfb3', roughness: 0.92 }));
   const matConcrete = regM(new THREE.MeshStandardMaterial({ color: '#b5b8bc', roughness: 0.88 }));
+  applyPoliigonPbr(matStoneTrim, 'stone', { repeat: [2, 2], normalScale: 0.55, tint: '#e0d4bc', roughness: 0.86, trackArr: textures });
+  enhanceGameWallMaterial(matStoneTrim, { grain: 0.15, mottle: 0.18, streaks: 0.16, underAo: 0.34, bump: 0.24, key: 'ctr-trim' });
+  applyPoliigonPbr(matPlaster, 'stucco', { repeat: [3, 2], normalScale: 0.55, tint: '#e9e0d0', roughness: 0.88, trackArr: textures });
+  enhanceGameWallMaterial(matPlaster, { grain: 0.16, mottle: 0.22, streaks: 0.24, underAo: 0.42, bump: 0.26, key: 'ctr-plaster' });
+  applyPoliigonPbr(matConcrete, 'concrete_floor', { repeat: [3, 3], normalScale: 0.55, tint: '#c2c4c7', roughness: 0.88, trackArr: textures });
+  enhanceGameWallMaterial(matConcrete, { grain: 0.14, mottle: 0.16, streaks: 0.10, underAo: 0.26, bump: 0.22, key: 'ctr-conc' });
   const matSteel = regM(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.35, metalness: 0.65 }));
   const matDarkIron = regM(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.65 }));
   const matGold = regM(new THREE.MeshStandardMaterial({ color: '#d4a137', roughness: 0.32, metalness: 0.72 }));
-  const matHedge = regM(new THREE.MeshStandardMaterial({ color: '#335c2a', roughness: 0.92 }));
+  const matHedge = enhanceGameHedgeMaterial(regM(new THREE.MeshStandardMaterial({ map: getSharedHedgeTexture({ repeat: [2, 1], maxAniso: 8 }), color: '#92b47c', roughness: 0.92 })), { key: 'ctr-hedge' });
   const matWood = regM(new THREE.MeshStandardMaterial({ color: '#7a583b', roughness: 0.85 }));
-  const matArchedBay = regM(new THREE.MeshStandardMaterial({ map: regT(makeArchedBayTex()), roughness: 0.32 }));
+  const matArchedBay = regM(new THREE.MeshStandardMaterial({
+    map: regT(makeArchedBayTex()), roughness: 0.10, metalness: 0.18, envMapIntensity: 1.65,
+  }));
   const matClock = regM(new THREE.MeshStandardMaterial({ map: regT(makeClockFaceTex()), roughness: 0.50 }));
   const matSignMairie = regM(new THREE.MeshStandardMaterial({ map: regT(makeSignTex('MAIRIE DE SANGUINET', 'HÔTEL DE VILLE')), roughness: 0.55 }));
   const matSignMusee = regM(new THREE.MeshStandardMaterial({ map: regT(makeSignTex('MUSÉE DU LAC', 'ARCHÉOLOGIE SUBAQUATIQUE', '#0f304d')), roughness: 0.55 }));
   const matSignD652 = regM(new THREE.MeshStandardMaterial({ map: regT(makeD652SignTex()), roughness: 0.48 }));
-  const matFlagFR1 = regM(new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.7, side: THREE.DoubleSide }));
-  const matFlagFR2 = regM(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.7, side: THREE.DoubleSide }));
-  const matFlagFR3 = regM(new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.7, side: THREE.DoubleSide }));
+  const matFlagFR1 = regM(new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.7 }));
+  const matFlagFR2 = regM(new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.7 }));
+  const matFlagFR3 = regM(new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.7 }));
 
   const addBox = (parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(regG(new THREE.BoxGeometry(w, h, d)), mat);
@@ -846,6 +696,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
   };
 
   const anchoredGroups = [];
+  let centerRealCars = null;
 
   // Helper : mur + bandeau à partir d'un polygone [A, B]
   const addPolyWall = (parent, ax, az, bx, bz, mat, skirtY, eaveH, thickness = 0.28) => {
@@ -1604,7 +1455,8 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       roughness: 0.94,
     }));
     const matCurb = regM(new THREE.MeshStandardMaterial({ color: '#c8c6be', roughness: 0.88 }));
-    const matSlate = regM(new THREE.MeshStandardMaterial({ color: '#39404a', roughness: 0.72, metalness: 0.12 }));
+    const matSlate = regM(new THREE.MeshStandardMaterial({ color: '#454e59', roughness: 0.72, metalness: 0.10 }));
+    applyPoliigonPbr(matSlate, 'slate', { repeat: [4, 2], normalScale: 0.65, tint: '#636e7d', roughness: 0.74, trackArr: textures });
     const matMemorial = regM(new THREE.MeshStandardMaterial({ color: '#d5d2c8', roughness: 0.84 }));
     const matPineTrunk = regM(new THREE.MeshStandardMaterial({
       map: getBarkTexture('pine', 'color', { x: 2, y: 0.45 }),
@@ -1657,7 +1509,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       metalness: 0.05,
     }));
     const matLampHalo = regM(new THREE.MeshBasicMaterial({
-      map: regT(makeLampGlowTex()),
+      map: getSharedLampGlowTexture(),
       color: '#ffd58a',
       transparent: true,
       opacity: 0.38,
@@ -1693,6 +1545,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       }
     };
 
+    const unitCardGeo = regG(new THREE.PlaneGeometry(1, 1));
     const addFoliageCluster = (mat, cx, cy, cz, rx, ry, rz, nCards, cardSize, seed) => {
       let s = seed;
       const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -1704,7 +1557,8 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
         const py = cy + Math.sin(v) * ry * rad;
         const pz = cz + Math.sin(u) * Math.cos(v) * rz * rad;
         const sz = cardSize * (0.78 + rnd() * 0.48);
-        const card = new THREE.Mesh(regG(new THREE.PlaneGeometry(sz, sz)), mat);
+        const card = new THREE.Mesh(unitCardGeo, mat);
+        card.scale.set(sz, sz, 1);
         card.position.set(px, py, pz);
         card.rotation.set((rnd() - 0.5) * 1.15, rnd() * Math.PI * 2, (rnd() - 0.5) * 1.15);
         card.castShadow = true;
@@ -1754,24 +1608,6 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       const mesh = new THREE.Mesh(geo, matLawn);
       mesh.receiveShadow = true;
       pg.add(mesh);
-
-      // Touffes d'herbe 3D naturelles à l'intérieur strict de chaque îlot (jamais sur les allées !)
-      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-      for (const [x, z] of isl) {
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-      }
-      const areaApprox = (maxX - minX) * (maxZ - minZ);
-      const count = Math.min(48, Math.max(12, Math.round(areaApprox / 26)));
-      let placed = 0, tries = 0;
-      while (placed < count && tries < count * 5) {
-        tries++;
-        const tx = minX + gRnd() * (maxX - minX);
-        const tz = minZ + gRnd() * (maxZ - minZ);
-        if (!ptInPoly(tx, tz, isl)) continue;
-        addGrassTuft(tx, tz, 0.65 + gRnd() * 0.45, 0.28 + gRnd() * 0.20, gRnd() * Math.PI);
-        placed++;
-      }
     }
 
     // Bordure béton chanfreinée calée au bord exact de la chaussée du giratoire (retrait 3.7 m de l'axe OSM main)
@@ -1837,29 +1673,47 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       }
     }
 
-    // 4D. Kiosque / pavillon octogonal crème à toit pyramidal ardoise ([4931.8, -295.5], remplace 49318,-2955)
+    // 4D. Kiosque / pavillon octogonal crème à toit pyramidal ardoise PBR ([4931.8, -295.5], remplace 49318,-2955)
     {
       const kx = 4931.8, kz = -295.5, ky = gyAt(kx, kz);
-      const kBase = new THREE.Mesh(regG(new THREE.CylinderGeometry(2.85, 2.95, 0.36, 8)), matStoneTrim);
-      kBase.position.set(kx, ky + 0.14, kz);
+      const scaleUv = (geo, su, sv) => {
+        const uv = geo.attributes.uv;
+        if (uv) {
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+          uv.needsUpdate = true;
+        }
+        return geo;
+      };
+      const kBase = new THREE.Mesh(regG(scaleUv(new THREE.CylinderGeometry(2.86, 2.98, 0.40, 8), 4, 1)), matStoneTrim);
+      kBase.position.set(kx, ky + 0.16, kz);
       kBase.receiveShadow = true;
-      const kBody = new THREE.Mesh(regG(new THREE.CylinderGeometry(2.55, 2.60, 2.75, 8)), matPlaster);
+      const kBody = new THREE.Mesh(regG(scaleUv(new THREE.CylinderGeometry(2.55, 2.60, 2.75, 8), 5, 2)), matPlaster);
       kBody.position.set(kx, ky + 1.65, kz);
       kBody.castShadow = true;
       kBody.receiveShadow = true;
-      const kCornice = new THREE.Mesh(regG(new THREE.CylinderGeometry(2.82, 2.70, 0.20, 8)), matStoneTrim);
-      kCornice.position.set(kx, ky + 3.08, kz);
-      const kRoof = new THREE.Mesh(regG(new THREE.ConeGeometry(3.15, 2.25, 8)), matSlate);
-      kRoof.position.set(kx, ky + 4.28, kz);
+      const kCorniceLow = new THREE.Mesh(regG(scaleUv(new THREE.CylinderGeometry(2.74, 2.62, 0.14, 8), 4, 1)), matStoneTrim);
+      kCorniceLow.position.set(kx, ky + 3.00, kz);
+      const kCornice = new THREE.Mesh(regG(scaleUv(new THREE.CylinderGeometry(2.88, 2.74, 0.16, 8), 4, 1)), matStoneTrim);
+      kCornice.position.set(kx, ky + 3.14, kz);
+      const kRoof = new THREE.Mesh(regG(scaleUv(new THREE.ConeGeometry(3.18, 2.28, 8), 5, 2)), matSlate);
+      kRoof.position.set(kx, ky + 4.32, kz);
       kRoof.castShadow = true;
+      kRoof.receiveShadow = true;
       const kFinial = new THREE.Mesh(regG(new THREE.CylinderGeometry(0.03, 0.07, 0.55, 8)), matDarkIron);
-      kFinial.position.set(kx, ky + 5.62, kz);
-      pg.add(kBase, kBody, kCornice, kRoof, kFinial);
+      kFinial.position.set(kx, ky + 5.66, kz);
+      pg.add(kBase, kBody, kCorniceLow, kCornice, kRoof, kFinial);
+      // 8 pilastres d'angle en pierre blonde aux arêtes de l'octogone
+      for (let c = 0; c < 8; c++) {
+        const ang = (c * Math.PI) * 0.25 + Math.PI * 0.125;
+        addBox(pg, 0.24, 2.76, 0.24, matStoneTrim, kx + Math.sin(ang) * 2.54, ky + 1.66, kz + Math.cos(ang) * 2.54, 0, ang, 0);
+      }
       for (let f = 0; f < 4; f++) {
         const ang = (f * Math.PI) * 0.5 + Math.PI * 0.25;
-        const ox = kx + Math.sin(ang) * 2.48;
-        const oz = kz + Math.cos(ang) * 2.48;
-        addBox(pg, 1.05, 2.05, 0.14, f === 0 ? matOakDoor : matArchedBay, ox, ky + 1.38, oz, 0, ang, 0);
+        const nx = Math.sin(ang), nz = Math.cos(ang);
+        const ox = kx + nx * 2.44;
+        const oz = kz + nz * 2.44;
+        addBox(pg, 1.24, 2.22, 0.14, matStoneTrim, ox, ky + 1.40, oz, 0, ang, 0);
+        addBox(pg, 1.04, 2.02, 0.12, f === 0 ? matOakDoor : matArchedBay, ox + nx * 0.06, ky + 1.38, oz + nz * 0.06, 0, ang, 0);
       }
     }
 
@@ -2000,6 +1854,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       bin.position.set(bx, gyAt(bx, bz) + 0.48, bz);
       bin.castShadow = true;
       pg.add(bin);
+      colliders.push({ x: bx, z: bz, r: 0.26, kind: 'pole' });
     }
 
     for (const [lx, lz] of [[4886.0, -290.5], [4906.5, -264.5], [4923.5, -298.5], [4955.5, -263.5]]) {
@@ -2013,6 +1868,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       bulb.position.set(lx, ly + 4.56, lz);
       pg.add(pole, saucer, bulb);
       addLampHalo(lx, ly + 4.56, lz, 1.15);
+      colliders.push({ x: lx, z: lz, r: 0.22, kind: 'pole' });
     }
 
     // Grand mât signature crème & ocre à 3 globes blancs étagés (pelouse SE · [4938.5, -242.5])
@@ -2024,6 +1880,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
       topM.position.set(gx, gy + 4.65, gz);
       topM.castShadow = true;
       pg.add(baseM, topM);
+      colliders.push({ x: gx, z: gz, r: 0.26, kind: 'pole' });
       for (const [dy, dx, dz] of [[5.2, -0.34, 0.10], [5.85, 0.34, -0.10], [6.45, -0.18, -0.26]]) {
         const gBall = new THREE.Mesh(regG(new THREE.SphereGeometry(0.22, 10, 8)), matGlobe);
         gBall.position.set(gx + dx, gy + dy, gz + dz);
@@ -2086,12 +1943,14 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
           head.position.set(hxL, hyL, hzL);
           pg.add(pole, arm, head);
           addLampHalo(hxL, hyL, hzL, 1.25);
+          colliders.push({ x: lx, z: lz, r: 0.22, kind: 'pole' });
 
           // Bac à fleurs bois + verdure au pied d'un candélabre sur deux
           if (lampIdx % 2 === 0) {
             const px = lx + tx * 1.4, pz = lz + tz * 1.4, py = gyAt(px, pz);
             addBox(pg, 0.78, 0.52, 0.78, matWood, px, py + 0.28, pz, 0, ry, 0);
             addFoliageCluster(matOakLeaf, px, py + 0.75, pz, 0.55, 0.35, 0.55, 5, 0.55, 7100 + lampIdx);
+            colliders.push({ x: px, z: pz, r: 0.48, kind: 'furniture' });
           }
           lampIdx++;
         }
@@ -2106,6 +1965,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
         const b = new THREE.Mesh(regG(new THREE.CylinderGeometry(0.055, 0.065, 0.92, 6)), matDarkIron);
         b.position.set(bx, gyAt(bx, bz) + 0.46, bz);
         pg.add(b);
+        colliders.push({ x: bx, z: bz, r: 0.16, kind: 'pole' });
       }
 
       // Terrasses de commerces & parasols (Place du Marché / face à l'Église Saint-Sauveur)
@@ -2121,6 +1981,7 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
         pTop.position.set(tx, ty + 2.30, tz);
         pTop.castShadow = true;
         pg.add(pPole, pTop);
+        colliders.push({ x: tx, z: tz, r: 0.58, kind: 'furniture' });
       }
 
       // Bancs sur le parvis de l'Église & Place du Marché
@@ -2143,54 +2004,40 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
         addFoliageCluster(matOakLeaf, ox, oy + 5.2 * sc, oz, 3.8 * sc, 2.5 * sc, 3.6 * sc, 28, 2.9 * sc, sd);
       }
 
-      // Voitures garées détaillées (carrosserie, capot, pavillon, 4 roues, optiques & ombre de contact)
-      const carMats = [matCarSilver, matCarSlate, matCarBlue, matCarSilver, matCarSlate, matCarBlue];
-      const matTireParked = regM(new THREE.MeshStandardMaterial({ color: '#14171c', roughness: 0.92 }));
-      const matHeadParked = regM(new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffdf9c', emissiveIntensity: 0.35, roughness: 0.2 }));
-      const matTailParked = regM(new THREE.MeshStandardMaterial({ color: '#c81d25', emissive: '#e11d2a', emissiveIntensity: 0.35, roughness: 0.25 }));
-      const matShadowParked = regM(new THREE.MeshBasicMaterial({ color: '#05080f', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      const parkedWheelGeo = regG(new THREE.CylinderGeometry(0.30, 0.30, 0.20, 8));
-      parkedWheelGeo.rotateZ(Math.PI / 2);
+      // Vraies voitures garées (pack LOD1 réel instancié, exclu du merge statique)
       const parked = [
-        [5096.0, -445.5, 0.42], [5098.8, -446.8, 0.42], [5101.6, -448.1, 0.42],
-        [5068.5, -453.5, -0.78], [5070.8, -455.8, -0.78], [5073.2, -458.0, -0.78],
+        [5096.0, -445.5, 0.42, '#cbd5e1'], [5098.8, -446.8, 0.42, '#334155'], [5101.6, -448.1, 0.42, '#1e40af'],
+        [5068.5, -453.5, -0.78, '#cbd5e1'], [5070.8, -455.8, -0.78, '#334155'], [5073.2, -458.0, -0.78, '#1e40af'],
       ];
-      parked.forEach(([cx, cz, ry], idx) => {
-        const cy = gyAt(cx, cz);
-        const cg = new THREE.Group();
-        cg.position.set(cx, cy, cz);
-        cg.rotation.y = ry;
-        const sh = new THREE.Mesh(regG(new THREE.PlaneGeometry(2.1, 4.35).rotateX(-Math.PI / 2)), matShadowParked);
-        sh.position.y = 0.04;
-        cg.add(sh);
-        addBox(cg, 1.78, 0.62, 4.10, carMats[idx], 0, 0.58, 0);
-        addBox(cg, 1.66, 0.18, 1.32, carMats[idx], 0, 0.88, 1.12);
-        addBox(cg, 1.50, 0.52, 1.98, matGlass, 0, 1.12, -0.18);
-        addBox(cg, 1.44, 0.08, 1.50, carMats[idx], 0, 1.40, -0.22);
-        for (const [wx, wz] of [[-0.86, 1.24], [0.86, 1.24], [-0.86, -1.24], [0.86, -1.24]]) {
-          const w = new THREE.Mesh(parkedWheelGeo, matTireParked);
-          w.position.set(wx, 0.30, wz);
-          cg.add(w);
-        }
-        for (const sx of [-0.62, 0.62]) {
-          addBox(cg, 0.32, 0.14, 0.06, matHeadParked, sx, 0.62, 2.06);
-          addBox(cg, 0.32, 0.14, 0.06, matTailParked, sx, 0.64, -2.06);
-        }
-        pg.add(cg);
-      });
+      centerRealCars = mountRealParkedCars(
+        pg,
+        () => parked.map(([cx, cz, ry, color]) => ({ x: cx, y: gyAt(cx, cz), z: cz, yaw: ry, color })),
+        { name: 'CenterParkedRealCars', allowVan: false, allowSport: true, castShadow: true }
+      );
     }
   }
 
+  let disposed = false;
   const swappable = ['eglise-saint-sauveur', 'mairie-musee-sanguinet', 'pharmacie-sanguinet']
     .map(n => root.getObjectByName(n)).filter(Boolean);
-  const merger = createStaticMerger(root, { exclude: swappable });
+  const excludeList = centerRealCars ? [...swappable, centerRealCars.group] : swappable;
+  const merger = createStaticMerger(root, { exclude: excludeList });
   const swapMergers = swappable.map(g => createStaticMerger(g));
+
+  // Re-fusionne quand monument_aux_morts arrive en asynchrone
+  const monSlot = root.getObjectByName('carrefour-d652-et-murets');
+  if (monSlot) {
+    loadSanguinetDecor('monument_aux_morts').then(() => {
+      if (!disposed) merger.run();
+    }).catch(() => {});
+  }
 
   const updateLayout = () => {
     for (const item of anchoredGroups) {
       const ys = item.pts.map(([px, pz]) => sampleGroundYAt(px, pz));
       item.g.position.y = Math.min(...ys) + 0.04;
     }
+    centerRealCars?.refresh();
     merger.run();
     swapMergers.forEach(m => m.run());
   };
@@ -2199,12 +2046,15 @@ export function createSanguinetCenter(parentGroup, { buildingsData = [], sampleG
   const setVisible = v => { root.visible = Boolean(v); };
 
   const dispose = () => {
+    disposed = true;
+    centerRealCars?.dispose();
     merger.dispose();
     swapMergers.forEach(m => m.dispose());
-    for (const g of geometries) g.dispose();
-    for (const m of materials) m.dispose();
-    for (const t of textures) t.dispose();
+    for (const m of materials) if (m) m.userData.disposed = true;
+    for (const g of geometries) if (g && !g.userData?.shared) g.dispose();
+    for (const m of materials) if (m && !m.userData?.shared) m.dispose();
+    for (const t of textures) if (t && !t.userData?.shared) t.dispose();
   };
 
-  return { root, updateLayout, setVisible, dispose };
+  return { root, updateLayout, setVisible, dispose, colliders };
 }

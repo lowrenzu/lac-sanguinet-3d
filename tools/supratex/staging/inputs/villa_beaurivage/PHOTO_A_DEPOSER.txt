@@ -1,0 +1,5 @@
+Cible : Villa Beaurivage et véranda (villa_beaurivage)
+Zone  : beaurivage (X=5045.0, Z=-708.0)
+Cotes : 17.5 x 8.2 x 13.5 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade 3/4 côté lac/parking montrant toit tuiles, véranda verte et volets

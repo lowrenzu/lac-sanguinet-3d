@@ -2,492 +2,876 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07111d" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#05080d" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest-jeu.webmanifest" />
-  <title>Sanguinet Drive 3D · GTA Edition</title>
-  <link rel="preload" as="image" href="./images/gta_sanguinet_lake.webp" fetchpriority="high" />
-  <link rel="preload" as="image" href="./images/gta_sanguinet_title.webp" />
-  <link rel="preload" as="image" href="./images/gta_sanguinet_menu.webp" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071019'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <title>Sanguinet Drive 3D</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #07111d; font-family: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif; color: #f8fafc; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
-    body > canvas {
-      display: block; width: 100vw; height: 100vh; touch-action: none;
-      filter: contrast(1.03) saturate(1.07) brightness(1.01);
-      transition: filter 0.35s ease;
+    :root {
+      --sign-white: #F4F4F1;
+      --sign-red: #C8102E;
+      --enamel-blue: #1F3F8C;
+      --asphalt: #15181C;
+      --pine: #12261B;
+      --dusk-gold: #F2B33D;
+      --hud-bg: rgba(21, 24, 28, .78);
     }
-    /* Vignettage & halo chaud GTA 6 Vice City (0 ms GPU) */
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: dark; }
+    html, body {
+      width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+      background: var(--asphalt);
+      color: var(--sign-white);
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+      font-weight: 300;
+      font-synthesis-weight: none;
+      -webkit-font-smoothing: antialiased;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+    button, input, a, strong, b, small, span, h1 { font-weight: 300; }
+
+    body > canvas {
+      display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none;
+    }
+    /* Vignettage neutre très léger pour ancrer le HUD */
     body::after {
       content: ''; position: fixed; inset: 0; z-index: 8; pointer-events: none;
-      background:
-        radial-gradient(ellipse at 18% 12%, rgba(255, 168, 86, 0.16), transparent 46%),
-        radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(6, 10, 22, 0.42) 100%);
+      background: radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(0, 0, 0, .35) 100%);
     }
 
-    @keyframes kenBurns { from { transform: scale(1.0); } to { transform: scale(1.07); } }
-    @keyframes pulseBtn { 0%, 100% { transform: scale(1); box-shadow: 0 0 24px rgba(236, 72, 153, 0.55); } 50% { transform: scale(1.035); box-shadow: 0 0 38px rgba(251, 146, 60, 0.85); } }
+    :focus-visible {
+      outline: 2px solid var(--sign-white);
+      outline-offset: 2px;
+    }
 
+    /* Composant réutilisable : panneau français d'entrée d'agglomération */
+    .entry-sign {
+      display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px;
+      padding: 14px 24px 13px;
+      background: var(--sign-white);
+      color: var(--asphalt);
+      border-radius: 6px;
+      box-shadow: inset 0 0 0 6px var(--sign-red), 0 0 0 2px var(--sign-white), 0 18px 44px rgba(0, 0, 0, .42);
+    }
+    .entry-name {
+      font-family: "Archivo Variable", "IBM Plex Sans Variable", sans-serif;
+      font-stretch: 72%;
+      font-weight: 300;
+      line-height: 0.94;
+      letter-spacing: 0.02em;
+      color: var(--asphalt);
+      text-transform: uppercase;
+    }
+    .entry-sub {
+      font-size: 12px;
+      line-height: 1.2;
+      color: var(--asphalt);
+      opacity: 0.78;
+    }
+
+    /* 1. Écran de chargement (100 % CSS) */
     #load-game {
-      position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-      padding-bottom: 52px; gap: 12px; background: #070d18; overflow: hidden;
-      transition: opacity 0.55s ease;
-    }
-    #load-game::before {
-      content: ''; position: absolute; inset: 0; z-index: -2;
-      background: url('./images/gta_sanguinet_lake.webp') center/cover no-repeat;
-      animation: kenBurns 14s ease-in-out infinite alternate;
-    }
-    #load-game::after {
-      content: ''; position: absolute; inset: 0; z-index: -1;
-      background: linear-gradient(180deg, rgba(7,13,24,0.18) 0%, rgba(7,13,24,0.35) 55%, rgba(7,13,24,0.92) 100%);
+      position: fixed; inset: 0; z-index: 60;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; padding: 24px;
+      background: linear-gradient(180deg, var(--pine) 0%, var(--asphalt) 100%);
+      transition: opacity 0.45s ease;
     }
     #load-game.done { opacity: 0; pointer-events: none; }
-    #load-game h1 {
-      font-size: clamp(24px, 3.4vw, 40px); font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase;
-      background: linear-gradient(135deg, #fff7ed 15%, #fb923c 55%, #f472b6 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      filter: drop-shadow(0 4px 16px rgba(0,0,0,0.65));
+    #load-game .entry-name { font-size: clamp(40px, 8vw, 96px); }
+    #load-game .entry-sub { font-size: 13px; }
+    #lg-txt {
+      font-size: 13px;
+      color: var(--sign-white);
+      opacity: 0.88;
+      text-align: center;
     }
-    #load-game p { font-size: 13.5px; color: rgba(241, 245, 249, 0.94); text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
-    .lg-bar { width: min(340px, 78vw); height: 7px; border-radius: 999px; background: rgba(255,255,255,0.18); overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
-    .lg-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #f97316, #ec4899, #38bdf8); transform-origin: left; transform: scaleX(0.15); transition: transform 0.25s ease; }
+    .lg-bar {
+      position: relative;
+      width: min(360px, 78vw); height: 2px;
+      background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .20) 0 14px, transparent 14px 24px);
+      overflow: hidden;
+    }
+    .lg-fill {
+      width: 100%; height: 100%;
+      background: var(--dusk-gold);
+      transform-origin: left; transform: scaleX(0.15);
+      transition: transform 0.25s ease;
+    }
 
-    /* Écran Titre "GTA 6 · Sanguinet Edition" (Appuyer pour commencer) */
+    /* 2. Écran titre en direct sur la 3D */
     #gta-splash {
-      position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-      padding-bottom: 42px; cursor: pointer; background: #070d18; overflow: hidden;
-      opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+      position: fixed; inset: 0; z-index: 55;
+      display: flex; align-items: flex-end; justify-content: flex-start;
+      padding: clamp(24px, 5vw, 56px);
+      cursor: pointer; background: transparent;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.45s ease;
     }
     #gta-splash.show { opacity: 1; pointer-events: auto; }
-    #gta-splash::before {
-      content: ''; position: absolute; inset: 0; z-index: -2;
-      background: url('./images/gta_sanguinet_title.webp') center/cover no-repeat;
-      animation: kenBurns 18s ease-in-out infinite alternate;
-    }
     #gta-splash::after {
-      content: ''; position: absolute; inset: 0; z-index: -1;
-      background: linear-gradient(180deg, rgba(6,10,20,0.05) 0%, rgba(6,10,20,0.12) 68%, rgba(6,10,20,0.72) 100%);
+      content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, .55) 100%);
     }
-    .splash-cta {
-      padding: 13px 34px; border-radius: 999px; font-size: 15px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
-      color: #fff; background: linear-gradient(135deg, rgba(15,23,42,0.88), rgba(190,24,93,0.86));
-      border: 2px solid #f472b6; backdrop-filter: blur(10px);
-      animation: pulseBtn 2.1s ease-in-out infinite; cursor: pointer;
+    .splash-stack {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
+      max-width: min(560px, calc(100vw - 48px));
     }
-    .splash-hint { margin-top: 8px; font-size: 11.5px; color: rgba(248, 250, 252, 0.85); text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+    #gta-splash .entry-sign {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease;
+    }
+    #gta-splash.show .entry-sign {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #gta-splash .entry-name { font-size: clamp(32px, 6vw, 72px); }
+    .splash-actions {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    }
+    body#sanguinet-jeu #gta-splash#gta-splash .splash-cta {
+      height: 36px; padding: 0 18px;
+      border-radius: 3px !important;
+      background: var(--hud-bg) !important;
+      border: 1px solid rgba(255, 255, 255, .22) !important;
+      border-bottom: 2px solid var(--dusk-gold) !important;
+      box-shadow: none !important;
+      color: var(--sign-white);
+      font-family: inherit; font-size: 13px;
+      backdrop-filter: blur(10px);
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    body#sanguinet-jeu #gta-splash#gta-splash .splash-cta:hover { background: var(--asphalt) !important; border-color: var(--dusk-gold) !important; }
+    .splash-hint { font-size: 12.5px; color: var(--sign-white); opacity: 0.88; }
 
-    /* Menu principal interactif "Grand Theft Auto VI · Sanguinet Edition" */
+    /* 3. Menu principal : mât de panneaux directionnels sur la 3D */
     #gta-menu {
-      position: fixed; inset: 0; z-index: 52; display: flex; align-items: center; justify-content: flex-start;
-      padding: 0 clamp(24px, 5vw, 72px); background: #070d18; overflow: hidden;
-      opacity: 0; pointer-events: none; transition: opacity 0.45s ease;
+      position: fixed; inset: 0; z-index: 52;
+      display: flex; align-items: center; justify-content: flex-start;
+      padding: clamp(20px, 5vw, 64px);
+      background: transparent;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.4s ease;
     }
     #gta-menu.show { opacity: 1; pointer-events: auto; }
-    #gta-menu::before {
-      content: ''; position: absolute; inset: 0; z-index: -2;
-      background: url('./images/gta_sanguinet_menu.webp') center/cover no-repeat;
-      animation: kenBurns 20s ease-in-out infinite alternate;
-    }
     #gta-menu::after {
-      content: ''; position: absolute; inset: 0; z-index: -1;
-      background: linear-gradient(90deg, rgba(7,12,24,0.88) 0%, rgba(7,12,24,0.58) 38%, rgba(7,12,24,0.12) 72%, rgba(7,12,24,0.25) 100%);
+      content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+      background: linear-gradient(90deg, rgba(10, 12, 14, .72) 0%, rgba(10, 12, 14, .35) 40%, transparent 70%);
     }
     .gta-menu-panel {
-      display: flex; flex-direction: column; gap: 10px; width: min(330px, 86vw);
-      margin-top: 90px;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 18px;
+      width: min(360px, 88vw);
     }
-    .gta-menu-kicker {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: #f472b6;
-      text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-bottom: 2px;
-    }
-    .gta-menu-btn {
-      display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
-      padding: 13px 18px; border-radius: 10px; font-size: 15px; font-weight: 800; letter-spacing: 0.02em;
-      color: #f8fafc; background: rgba(10, 16, 30, 0.78); border: 1px solid rgba(255,255,255,0.16);
-      backdrop-filter: blur(12px); cursor: pointer; text-decoration: none;
-      transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-    }
-    .gta-menu-btn:hover, .gta-menu-btn.primary {
-      background: linear-gradient(90deg, rgba(219, 39, 119, 0.92), rgba(234, 88, 12, 0.85));
-      border-color: #fbcfe8; color: #fff; transform: translateX(6px);
-      box-shadow: 0 8px 28px rgba(219, 39, 119, 0.45);
-    }
-    .gta-menu-btn.primary:hover { transform: translateX(10px) scale(1.01); }
-    .gta-menu-foot { margin-top: 6px; font-size: 11px; color: rgba(226, 232, 240, 0.8); text-shadow: 0 1px 6px rgba(0,0,0,0.85); }
+    #gta-menu .entry-sign { padding: 9px 15px 8px; box-shadow: inset 0 0 0 4px var(--sign-red), 0 0 0 1.5px var(--sign-white), 0 12px 28px rgba(0, 0, 0, .4); }
+    #gta-menu .entry-name { font-size: 28px; }
+    #gta-menu .entry-sub { font-size: 11px; }
 
-    #hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+    .menu-post {
+      display: flex; flex-direction: column; gap: 6px; width: 100%;
+    }
+    .menu-sign {
+      position: relative;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      width: 100%;
+      padding: 11px 32px 11px 16px;
+      background: var(--sign-white);
+      color: var(--asphalt);
+      border: 0; border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+      text-align: left; text-decoration: none; font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .menu-sign-title {
+      font-family: "Archivo Variable", "IBM Plex Sans Variable", sans-serif;
+      font-stretch: 72%;
+      font-size: 22px;
+      line-height: 1.05;
+      color: var(--asphalt);
+    }
+    .menu-sign-sub {
+      font-size: 12px;
+      line-height: 1.25;
+      color: var(--asphalt);
+      opacity: 0.72;
+    }
+    .menu-sign:hover,
+    .menu-sign:focus-visible,
+    .menu-sign.primary {
+      transform: translateX(8px);
+      box-shadow: inset 3px 0 0 var(--dusk-gold);
+    }
+    .menu-sign:focus-visible {
+      box-shadow: inset 4px 0 0 var(--dusk-gold), inset 0 0 0 2px var(--asphalt);
+    }
+    .gta-menu-foot {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--sign-white);
+      opacity: 0.84;
+    }
+
+    /* 4. HUD en conduite (spécificité 3 IDs pour primer sur d'éventuelles feuilles externes) */
+    #hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; transition: opacity 0.28s ease; }
+    body#sanguinet-jeu:has(#gta-splash.show, #gta-menu.show, #load-game:not(.done)) #hud {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
     .hud-top {
       position: absolute; top: 12px; left: 14px; right: 14px; z-index: 26;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
-    .hud-pill {
-      pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
-      padding: 5px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
-      background: rgba(8, 14, 26, 0.78); border: 1px solid rgba(251, 146, 60, 0.45);
-      color: #ffedd5; text-decoration: none; backdrop-filter: blur(12px);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.38); cursor: pointer; transition: all 0.15s ease;
+    .hud-tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    body#sanguinet-jeu #hud#hud .hud-pill {
+      pointer-events: auto;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+      height: 32px; min-width: 32px; padding: 0 11px !important;
+      border-radius: 3px !important;
+      font-family: inherit; font-size: 12px;
+      background: var(--hud-bg) !important;
+      border: 1px solid rgba(255, 255, 255, .12) !important;
+      box-shadow: none !important;
+      color: var(--sign-white) !important;
+      text-decoration: none;
+      backdrop-filter: blur(10px) !important;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .hud-pill:hover { background: rgba(234, 88, 12, 0.88); color: #fff; border-color: #fdba74; transform: translateY(-1px); }
-    .hud-pill.sec { border-color: rgba(148, 210, 240, 0.26); color: #e2f1fc; }
-    .hud-pill.sec:hover, .hud-pill.sec.active { background: rgba(249, 115, 22, 0.30); border-color: #fb923c; color: #fff; }
-    .hud-tools { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    body#sanguinet-jeu #hud#hud .hud-pill:hover { border-color: rgba(255, 255, 255, .36) !important; background: var(--asphalt) !important; }
+    body#sanguinet-jeu #hud#hud .hud-pill.active { box-shadow: inset 0 -2px 0 var(--dusk-gold) !important; border-color: rgba(242, 179, 61, .45) !important; }
+    .hud-pill svg { width: 15px; height: 15px; display: block; }
+    .hud-pill:not(.active) .snd-waves { opacity: 0.25; }
 
-    /* Sélecteur de voitures replié par défaut (s'ouvre au clic sur 🚗 Voiture, ne bouche jamais la vue !) */
-    .garage-dock {
+    /* Plaque de rue émaillée bleue */
+    .hud-place {
+      position: absolute; top: 56px; left: 14px;
+      padding: 8px 15px;
+      border-radius: 6px;
+      background: var(--enamel-blue);
+      box-shadow: inset 0 0 0 2px rgba(244, 244, 241, .75), 0 10px 26px rgba(0, 0, 0, .35);
+      max-width: min(360px, calc(100vw - 28px));
+    }
+    .hud-place strong {
+      display: block;
+      font-family: "Archivo Variable", "IBM Plex Sans Variable", sans-serif;
+      font-stretch: 72%;
+      font-size: 18px;
+      line-height: 1.15;
+      color: var(--sign-white);
+    }
+
+    /* Tableau de chronométrage */
+    body#sanguinet-jeu #hud#hud .race-hud {
+      position: absolute; top: 56px; left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      display: flex; align-items: center; gap: 14px;
+      padding: 10px 16px;
+      border-radius: 6px !important;
+      background: var(--hud-bg) !important;
+      border: 1px solid rgba(255, 255, 255, .12) !important;
+      border-left: 3px solid var(--dusk-gold) !important;
+      box-shadow: none !important;
+      backdrop-filter: blur(10px) !important;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    body#sanguinet-jeu #hud#hud .race-hud.mission { border-left-color: var(--sign-red) !important; }
+    body#sanguinet-jeu #hud#hud .race-hud.active { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .race-compass {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--asphalt);
+      border: 1px solid rgba(244, 244, 241, .28);
+    }
+    .race-compass svg { width: 20px; height: 20px; transition: transform 0.08s linear; }
+    .race-meta small { display: block; font-size: 11px; color: var(--dusk-gold); }
+    .race-meta strong { display: block; font-size: 14px; color: var(--sign-white); margin-top: 1px; }
+    .race-meta span { font-family: "Geist Mono Variable", monospace; font-size: 11px; color: var(--sign-white); opacity: 0.78; }
+    .race-clock { text-align: right; border-left: 1px solid rgba(255, 255, 255, .14); padding-left: 14px; }
+    .race-clock b {
+      display: block;
+      font-family: "Geist Mono Variable", monospace;
+      font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums;
+      color: var(--sign-white);
+    }
+    .race-clock small {
+      display: block; font-family: "Geist Mono Variable", monospace;
+      font-size: 10.5px; color: var(--sign-white); opacity: 0.72; margin-top: 3px; font-variant-numeric: tabular-nums;
+    }
+    .race-last-row {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+      margin-top: 2px; font-family: "Geist Mono Variable", monospace;
+      font-size: 10px; font-variant-numeric: tabular-nums; color: var(--sign-white); opacity: 0.85;
+    }
+    .race-delta { padding: 1px 5px; border-radius: 3px; font-size: 9.5px; }
+    .race-delta.fast { border: 1px solid var(--dusk-gold); color: var(--dusk-gold); }
+    .race-delta.slow { border: 1px solid var(--sign-red); color: var(--sign-white); background: var(--sign-red); }
+
+    /* Tiroir Garage */
+    body#sanguinet-jeu #hud#hud .garage-dock {
       position: absolute; top: 56px; right: 14px; z-index: 35; pointer-events: auto;
       display: none; flex-direction: column; gap: 8px;
-      padding: 11px 13px; border-radius: 16px;
-      background: rgba(8, 14, 26, 0.88); border: 1px solid rgba(251, 146, 60, 0.45);
-      backdrop-filter: blur(14px); box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+      padding: 11px 13px; border-radius: 6px !important;
+      background: var(--hud-bg) !important;
+      border: 1px solid rgba(255, 255, 255, .14) !important;
+      box-shadow: none !important;
+      backdrop-filter: blur(12px) !important;
     }
-    .garage-dock.open { display: flex; }
-    .garage-title { font-size: 10px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #fb923c; }
+    body#sanguinet-jeu #hud#hud .garage-dock.open { display: flex; }
+    .garage-title { font-size: 12px; color: var(--sign-white); opacity: 0.88; }
     .garage-cars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; max-width: 312px; }
     .car-btn {
-      padding: 5px 7px; border-radius: 9px; font-size: 10.5px; font-weight: 700; cursor: pointer;
+      height: 30px; padding: 0 8px; border-radius: 3px;
+      font-family: inherit; font-size: 11px; cursor: pointer;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
-      background: rgba(255,255,255,0.06); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.12);
-      transition: all 0.15s ease;
+      background: rgba(255, 255, 255, .06); color: var(--sign-white);
+      border: 1px solid rgba(255, 255, 255, .12);
+      transition: border-color 0.15s ease, background 0.15s ease;
     }
-    .car-btn:hover { background: rgba(251, 146, 60, 0.22); border-color: rgba(251, 146, 60, 0.6); }
+    .car-btn:hover { border-color: rgba(255, 255, 255, .36); background: rgba(255, 255, 255, .12); }
     .car-btn.active {
-      background: linear-gradient(135deg, rgba(249,115,22,0.85), rgba(236,72,153,0.78));
-      border-color: #fed7aa; color: #fff; box-shadow: 0 4px 14px rgba(249,115,22,0.42);
+      border-color: var(--dusk-gold);
+      box-shadow: inset 0 -2px 0 var(--dusk-gold);
+      background: var(--asphalt);
     }
     .garage-paints { display: flex; align-items: center; gap: 7px; }
-    .garage-paints span { font-size: 10.5px; color: rgba(203, 213, 225, 0.8); margin-right: 2px; }
+    .garage-paints span { font-size: 11px; color: var(--sign-white); opacity: 0.78; margin-right: 2px; }
     .swatch {
-      width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, .42);
       cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .swatch:hover { transform: scale(1.18); }
-    .swatch.active { border-color: #ffffff; transform: scale(1.22); box-shadow: 0 0 10px rgba(255,255,255,0.65); }
+    .swatch:hover { transform: scale(1.15); }
+    .swatch.active { border-color: var(--dusk-gold); transform: scale(1.2); box-shadow: 0 0 0 2px var(--asphalt); }
 
-    .hud-place {
-      position: absolute; top: 62px; left: 16px;
-      padding: 10px 16px; border-radius: 14px;
-      background: rgba(8, 14, 26, 0.72); border: 1px solid rgba(255,255,255,0.12);
-      backdrop-filter: blur(10px);
-    }
-    .hud-place small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #fb923c; }
-    .hud-place strong { display: block; font-size: 17px; font-weight: 800; margin-top: 2px; }
-    .hud-gta-stats {
-      display: flex; align-items: center; gap: 10px; margin-top: 7px; padding-top: 6px;
-      border-top: 1px solid rgba(255,255,255,0.12); font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums;
-    }
-    .gta-cash { color: #4ade80; text-shadow: 0 0 10px rgba(74, 222, 128, 0.35); }
-    .gta-treasures { color: #fde047; }
-    .gta-missions-done { color: #f472b6; }
-    .gta-wanted {
-      margin-top: 5px; font-size: 13px; letter-spacing: 0.14em; color: rgba(255,255,255,0.22);
-      transition: color 0.2s ease, text-shadow 0.2s ease;
-    }
-    .gta-wanted.active {
-      color: #facc15; text-shadow: 0 0 12px rgba(239, 68, 68, 0.9), 0 0 4px #facc15;
-      animation: pulseBtn 0.85s ease-in-out infinite;
-    }
-
-    /* Badge Drift Combo GTA au-dessus du compteur */
-    .drift-badge {
-      position: absolute; right: 18px; bottom: 132px;
-      padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 900; letter-spacing: 0.04em;
-      background: linear-gradient(135deg, rgba(234, 88, 12, 0.92), rgba(219, 39, 119, 0.88));
-      border: 1px solid #fed7aa; color: #fff; box-shadow: 0 8px 24px rgba(234, 88, 12, 0.48);
-      opacity: 0; transform: translateY(8px) scale(0.92); transition: opacity 0.18s ease, transform 0.18s ease;
-    }
-    .drift-badge.show { opacity: 1; transform: translateY(0) scale(1); }
-
-    /* HUD Défi Chrono / Mission Express GTA */
-    .race-hud {
-      position: absolute; top: 62px; left: 50%; transform: translateX(-50%) translateY(-8px);
-      display: flex; align-items: center; gap: 16px;
-      padding: 10px 18px; border-radius: 16px;
-      background: rgba(8, 14, 26, 0.86); border: 1px solid rgba(250, 204, 21, 0.62);
-      backdrop-filter: blur(14px); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
-      opacity: 0; pointer-events: none; transition: opacity 0.22s ease, transform 0.22s ease;
-    }
-    .race-hud.mission { border-color: rgba(244, 114, 182, 0.72); }
-    .race-hud.mission .race-meta small { color: #f472b6; }
-    .race-hud.mission .race-compass { border-color: rgba(244, 114, 182, 0.82); background: radial-gradient(circle, rgba(236, 72, 153, 0.22), rgba(8, 14, 26, 0.9)); }
-    .race-hud.active { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .race-meta small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #fde047; }
-    .race-meta strong { display: block; font-size: 15px; font-weight: 800; color: #fff; margin-top: 2px; }
-    .race-meta span { font-size: 11px; color: #7dd3fc; font-weight: 600; }
-    .race-compass {
-      width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
-      display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle, rgba(250, 204, 21, 0.18), rgba(8, 14, 26, 0.9));
-      border: 2px solid rgba(250, 204, 21, 0.72);
-      box-shadow: 0 0 14px rgba(250, 204, 21, 0.28);
-    }
-    .race-compass svg { width: 24px; height: 24px; transition: transform 0.08s linear; }
-    .race-clock { text-align: right; border-left: 1px solid rgba(255,255,255,0.14); padding-left: 14px; }
-    .race-clock b {
-      display: block; font-size: 24px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
-      background: linear-gradient(135deg, #fef08a, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .race-clock small { display: block; font-size: 10px; color: rgba(203, 213, 225, 0.8); margin-top: 3px; font-variant-numeric: tabular-nums; }
-    .race-last-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 2px; font-size: 10px; font-variant-numeric: tabular-nums; color: #cbd5e1; }
-    .race-delta { padding: 1px 5px; border-radius: 999px; font-weight: 800; font-size: 9.5px; }
-    .race-delta.fast { background: rgba(34, 197, 94, 0.25); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.55); }
-    .race-delta.slow { background: rgba(239, 68, 68, 0.25); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.55); }
-
-    /* Mini-radar GTA en bas à gauche */
-    .gta-radar {
-      position: absolute; left: 18px; bottom: 54px; width: 148px; height: 148px;
-      border-radius: 16px; overflow: hidden;
-      background: rgba(8, 15, 28, 0.82);
-      border: 2px solid rgba(251, 146, 60, 0.55);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+    /* Mini-radar rond */
+    body#sanguinet-jeu #hud#hud .gta-radar {
+      position: absolute; left: 16px; bottom: 52px; width: 150px; height: 150px;
+      border-radius: 50% !important; overflow: hidden; padding: 0 !important;
+      background: var(--asphalt) !important;
+      border: 2px solid rgba(244, 244, 241, .60) !important;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .45) !important;
     }
     .gta-radar canvas { width: 100%; height: 100%; display: block; }
     .gta-radar-n {
       position: absolute; top: 5px; left: 50%; transform: translateX(-50%);
-      font-size: 9.5px; font-weight: 900; color: #fed7aa;
-      background: rgba(8, 14, 26, 0.78); padding: 1px 5px; border-radius: 4px;
+      font-family: "Geist Mono Variable", monospace;
+      font-size: 10px; line-height: 1;
+      color: var(--sign-white);
+      background: var(--hud-bg);
+      padding: 2px 5px; border-radius: 3px;
     }
 
-    .hud-speed {
-      position: absolute; right: 18px; bottom: 18px;
-      padding: 12px 18px; border-radius: 16px; text-align: right;
-      background: rgba(8, 14, 26, 0.84); border: 1px solid rgba(251, 146, 60, 0.46);
-      backdrop-filter: blur(12px); min-width: 158px;
+    /* Compteur façon borne kilométrique */
+    body#sanguinet-jeu #hud#hud .hud-speed {
+      position: absolute; right: 16px; bottom: 16px;
+      min-width: 146px; padding: 0 !important; border: 0 !important;
+      border-radius: 22px 22px 6px 6px !important;
+      overflow: hidden;
+      background: var(--sign-white) !important;
+      color: var(--asphalt) !important;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .42) !important;
+      text-align: center;
     }
-    .speed-row { display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
+    .speed-cap {
+      display: flex; align-items: center; justify-content: center;
+      height: 26px; padding: 0 12px;
+      background: var(--sign-red);
+      color: var(--sign-white);
+    }
     .gear-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 24px; height: 24px; border-radius: 7px; font-size: 12px; font-weight: 900;
-      background: rgba(251, 146, 60, 0.22); border: 1px solid rgba(251, 146, 60, 0.65);
-      color: #fed7aa; margin-right: 4px; align-self: center;
+      font-family: "Geist Mono Variable", monospace;
+      font-style: normal; font-size: 13px; letter-spacing: 0.04em;
+      color: var(--sign-white);
     }
-    .hud-speed b {
-      font-size: 38px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
-      background: linear-gradient(135deg, #fff7ed, #fb923c); -webkit-background-clip: text; background-clip: text; color: transparent;
+    .speed-body { padding: 8px 14px 10px; }
+    .speed-row { display: flex; align-items: baseline; justify-content: center; gap: 5px; }
+    body#sanguinet-jeu #hud#hud .hud-speed b {
+      font-family: "Geist Mono Variable", monospace;
+      font-size: 44px; line-height: 0.95; font-variant-numeric: tabular-nums;
+      color: var(--asphalt) !important;
     }
-    .hud-speed span { font-size: 12px; color: rgba(226, 241, 252, 0.82); }
-    .hud-speed small { display: block; font-size: 11px; color: rgba(253, 186, 116, 0.88); margin-top: 4px; font-weight: 600; }
-    .turbo-track { margin-top: 6px; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
-    .turbo-fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: linear-gradient(90deg, #38bdf8, #fb923c, #ef4444); }
+    body#sanguinet-jeu #hud#hud .hud-speed span { font-size: 11.5px; color: var(--asphalt); opacity: 0.72; }
+    body#sanguinet-jeu #hud#hud .hud-speed small {
+      display: block; font-size: 11px; color: var(--asphalt); opacity: 0.78;
+      margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .turbo-track { margin-top: 7px; height: 4px; border-radius: 2px; background: rgba(21, 24, 28, .14); overflow: hidden; }
+    .turbo-fill { height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--dusk-gold); }
 
-    .hud-help {
-      position: absolute; left: 18px; bottom: 18px;
-      padding: 7px 12px; border-radius: 10px; font-size: 11px; color: rgba(226, 241, 252, 0.88);
-      background: rgba(8, 14, 26, 0.76); border: 1px solid rgba(255,255,255,0.12);
-      backdrop-filter: blur(8px);
+    body#sanguinet-jeu #hud#hud .hud-help {
+      position: absolute; left: 16px; bottom: 14px;
+      padding: 7px 11px; border-radius: 6px !important;
+      font-size: 11.5px; color: rgba(244, 244, 241, .76);
+      background: var(--hud-bg) !important;
+      border: 1px solid rgba(255, 255, 255, .10) !important;
+      box-shadow: none !important;
+      backdrop-filter: blur(8px) !important;
     }
+    .hud-help .k { color: var(--sign-white); }
+
     #toast {
-      position: fixed; left: 50%; top: 146px; transform: translateX(-50%) translateY(-10px);
-      padding: 9px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
-      background: rgba(10, 18, 32, 0.92); border: 1px solid rgba(251, 146, 60, 0.75);
-      color: #ffedd5; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
-      z-index: 40; box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+      position: fixed; left: 50%; top: 158px;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 16px; border-radius: 3px;
+      font-size: 13px;
+      background: var(--hud-bg);
+      border: 1px solid var(--dusk-gold);
+      color: var(--sign-white);
+      backdrop-filter: blur(10px);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 40;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
     .mobile-only { display: none; }
     .touch-controls { display: none; }
+
     @media (max-width: 1500px) {
-      .garage-dock, .hud-place, .race-hud { top: 88px; }
+      body#sanguinet-jeu #hud#hud .garage-dock, .hud-place, body#sanguinet-jeu #hud#hud .race-hud { top: 82px; }
     }
-    /* ===== Optimisation Téléphone (portrait & paysage, tactile) ===== */
+
+    /* Téléphone & tactile */
     @media (max-width: 860px), (pointer: coarse) {
       .mobile-only { display: inline-flex; }
-      .hud-help, .gta-radar { display: none; }
+      body#sanguinet-jeu #hud#hud .hud-help, body#sanguinet-jeu #hud#hud .gta-radar { display: none; }
 
       .hud-top {
         top: max(8px, env(safe-area-inset-top));
-        left: max(8px, env(safe-area-inset-left));
-        right: max(8px, env(safe-area-inset-right));
-        flex-wrap: nowrap; overflow-x: auto; gap: 6px;
+        left: max(6px, env(safe-area-inset-left));
+        right: max(6px, env(safe-area-inset-right));
+        flex-wrap: nowrap; overflow-x: auto; gap: 4px;
         scrollbar-width: none; -webkit-overflow-scrolling: touch;
         padding-bottom: 2px;
       }
       .hud-top::-webkit-scrollbar { display: none; }
-      .hud-tools { flex-wrap: nowrap; gap: 5px; }
-      .hud-pill { padding: 6px 10px; font-size: 11px; flex-shrink: 0; }
+      .hud-tools { flex-wrap: nowrap; gap: 4px; }
+      body#sanguinet-jeu #hud#hud .hud-pill { height: 32px; min-width: 30px; padding: 0 7px !important; font-size: 11px; flex-shrink: 0; }
 
-      /* Lieu + Cash compact en haut à gauche */
       .hud-place {
-        top: calc(max(8px, env(safe-area-inset-top)) + 38px);
+        top: calc(max(8px, env(safe-area-inset-top)) + 40px);
         left: max(8px, env(safe-area-inset-left));
-        padding: 6px 10px; border-radius: 12px; max-width: 56vw;
+        padding: 6px 11px; max-width: 56vw;
       }
-      .hud-place small { display: none; }
-      .hud-place strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0; }
-      .hud-gta-stats { gap: 7px; margin-top: 4px; padding-top: 4px; font-size: 11px; }
-      .gta-wanted { margin-top: 2px; font-size: 11px; letter-spacing: 0.1em; }
+      .hud-place strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-      /* Compteur de vitesse remonté en haut à droite pour dégager 100 % des pédales en bas */
-      .hud-speed {
-        top: calc(max(8px, env(safe-area-inset-top)) + 38px);
+      body#sanguinet-jeu #hud#hud .hud-speed {
+        top: calc(max(8px, env(safe-area-inset-top)) + 40px);
         right: max(8px, env(safe-area-inset-right));
-        bottom: auto;
-        padding: 6px 11px; border-radius: 12px; min-width: 98px;
+        bottom: auto; min-width: 98px;
+        border-radius: 16px 16px 6px 6px !important;
       }
-      .hud-speed b { font-size: 24px; }
-      .hud-speed small { display: none; }
-      .gear-badge { width: 20px; height: 20px; font-size: 10.5px; }
-      .drift-badge { top: calc(max(8px, env(safe-area-inset-top)) + 98px); bottom: auto; right: max(8px, env(safe-area-inset-right)); font-size: 11px; padding: 4px 10px; }
+      .speed-cap { height: 20px; }
+      .gear-badge { font-size: 11px; }
+      .speed-body { padding: 5px 10px 7px; }
+      body#sanguinet-jeu #hud#hud .hud-speed b { font-size: 26px; }
+      body#sanguinet-jeu #hud#hud .hud-speed small { display: none; }
 
-      /* Tiroir Garage replié par défaut sur téléphone (s'ouvre via le bouton 🚗 Garage) */
-      .garage-dock {
+      body#sanguinet-jeu #hud#hud .garage-dock {
         display: none;
-        top: calc(max(8px, env(safe-area-inset-top)) + 42px);
+        top: calc(max(8px, env(safe-area-inset-top)) + 44px);
         right: max(8px, env(safe-area-inset-right));
         left: max(8px, env(safe-area-inset-left));
         max-width: 340px; margin-left: auto; z-index: 35;
       }
-      .garage-dock.open { display: flex; }
+      body#sanguinet-jeu #hud#hud .garage-dock.open { display: flex; }
       .garage-cars { max-width: 100%; }
-      .car-btn { padding: 7px 8px; font-size: 11px; }
+      .car-btn { height: 38px; padding: 0 9px; font-size: 11.5px; }
 
-      /* HUD Course / Mission compact sous le bandeau */
-      .race-hud {
+      body#sanguinet-jeu #hud#hud .race-hud {
         top: calc(max(8px, env(safe-area-inset-top)) + 104px);
         padding: 6px 11px; gap: 10px; max-width: calc(100vw - 16px);
       }
       .race-compass { width: 30px; height: 30px; }
       .race-meta strong { font-size: 12.5px; }
       .race-clock b { font-size: 18px; }
-      #toast { top: calc(max(8px, env(safe-area-inset-top)) + 102px); font-size: 11.5px; padding: 7px 13px; max-width: 92vw; text-align: center; }
+      #toast {
+        top: calc(max(8px, env(safe-area-inset-top)) + 178px);
+        font-size: 12px; padding: 7px 13px; max-width: 92vw; text-align: center;
+      }
 
-      /* Menu GTA adapté aux petits écrans & mode paysage */
       #gta-menu { align-items: flex-end; padding: 16px; overflow-y: auto; }
-      .gta-menu-panel { margin-top: 0; width: min(340px, 100%); gap: 7px; padding-bottom: env(safe-area-inset-bottom); }
-      .gta-menu-btn { padding: 11px 14px; font-size: 13.5px; }
+      .gta-menu-panel { width: min(340px, 100%); gap: 12px; padding-bottom: env(safe-area-inset-bottom); }
+      .menu-sign { padding: 10px 28px 10px 14px; min-height: 44px; }
+      .menu-sign-title { font-size: 19px; }
 
-      /* Pavés tactiles GTA (Direction à gauche · Gaz / Drift / Nitro à droite) */
       .touch-controls {
         display: flex; justify-content: space-between; align-items: flex-end;
         position: fixed;
         left: max(12px, env(safe-area-inset-left));
         right: max(12px, env(safe-area-inset-right));
-        bottom: max(12px, env(safe-area-inset-bottom));
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 28px);
         z-index: 30; pointer-events: none; touch-action: none;
       }
       .touch-cluster { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; touch-action: none; }
-      /* Volant / rail analogique progressif au pouce gauche */
       .steer-pad {
-        position: relative; width: 148px; height: 68px; border-radius: 999px;
+        position: relative; width: 148px; height: 64px; border-radius: 999px;
         display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
-        background: rgba(10, 16, 30, 0.72); border: 1.5px solid rgba(251, 146, 60, 0.55);
-        backdrop-filter: blur(8px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
-        color: rgba(255, 237, 213, 0.72); font-size: 16px; font-weight: 900;
+        background: var(--hud-bg);
+        border: 1px solid rgba(255, 255, 255, .18);
+        backdrop-filter: blur(8px);
+        color: rgba(244, 244, 241, .72); font-size: 14px;
         touch-action: none; cursor: pointer;
       }
-      .steer-pad.active { border-color: #ffffff; box-shadow: 0 0 18px rgba(251, 146, 60, 0.55); }
+      .steer-pad.active { border-color: var(--dusk-gold); }
       .steer-knob {
-        position: absolute; left: calc(50% - 24px); top: calc(50% - 24px);
-        width: 48px; height: 48px; border-radius: 50%;
-        background: linear-gradient(145deg, rgba(249, 115, 22, 0.95), rgba(219, 39, 119, 0.9));
-        border: 2px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-        display: flex; align-items: center; justify-content: center;
-        font-size: 18px; color: #fff; pointer-events: none;
+        position: absolute; left: calc(50% - 22px); top: calc(50% - 22px);
+        width: 44px; height: 44px; border-radius: 50%;
+        background: var(--sign-white);
+        border: 2px solid var(--asphalt);
+        pointer-events: none;
         transition: transform 0.03s linear;
       }
       .touch-pedals { display: grid; grid-template-columns: auto auto; gap: 8px; align-items: end; }
       .t-btn {
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        width: 64px; height: 64px; border-radius: 18px;
-        background: rgba(10, 16, 30, 0.68);
-        border: 1.5px solid rgba(251, 146, 60, 0.55);
-        color: #fff; font-size: 22px; font-weight: 900;
+        min-width: 58px; min-height: 58px; width: 62px; height: 62px;
+        border-radius: 3px;
+        background: var(--hud-bg);
+        border: 1px solid rgba(255, 255, 255, .18);
+        color: var(--sign-white); font-family: inherit; font-size: 16px;
         backdrop-filter: blur(8px);
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
         touch-action: none; cursor: pointer;
         transition: transform 0.08s ease, background 0.08s ease;
       }
-      .t-btn span { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.88; margin-top: 2px; }
+      .t-btn span { font-size: 10px; opacity: 0.86; margin-top: 2px; }
       .t-btn.gas {
-        width: 74px; height: 86px;
-        background: linear-gradient(160deg, rgba(249, 115, 22, 0.80), rgba(219, 39, 119, 0.78));
-        border-color: #fed7aa;
+        width: 74px; height: 82px;
+        background: var(--dusk-gold);
+        border-color: var(--dusk-gold);
+        color: var(--asphalt);
       }
-      .t-btn.nitro {
-        width: 58px; height: 54px;
-        border-color: rgba(56, 189, 248, 0.75);
-        background: rgba(14, 116, 144, 0.68);
-      }
-      .t-btn.drift {
-        width: 58px; height: 58px;
-        border-color: rgba(244, 114, 182, 0.75);
-      }
-      .t-btn.rev { width: 74px; height: 44px; font-size: 16px; }
+      .t-btn.gas span { opacity: 0.92; }
+      .t-btn.nitro { width: 58px; height: 54px; border-color: rgba(242, 179, 61, .55); }
+      .t-btn.drift { width: 58px; height: 58px; border-color: rgba(200, 16, 46, .65); }
+      .t-btn.rev { width: 74px; height: 46px; font-size: 14px; }
       .t-btn.pressed {
-        transform: scale(0.92);
-        background: rgba(251, 146, 60, 0.92);
-        border-color: #ffffff;
-        box-shadow: 0 0 18px rgba(251, 146, 60, 0.75);
+        transform: scale(0.94);
+        border-color: var(--sign-white);
+        background: var(--asphalt);
+        color: var(--sign-white);
       }
     }
     @media (max-height: 480px) and (pointer: coarse) {
-      .t-btn { width: 56px; height: 56px; font-size: 19px; }
-      .t-btn.gas { width: 66px; height: 72px; }
-      .gta-menu-btn { padding: 8px 12px; font-size: 12.5px; }
+      .touch-controls { bottom: calc(max(6px, env(safe-area-inset-bottom)) + 24px); }
+      .t-btn { min-width: 52px; min-height: 52px; width: 54px; height: 54px; font-size: 14px; }
+      .t-btn.gas { width: 64px; height: 70px; }
+      .menu-sign { padding: 8px 24px 8px 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+      #gta-splash .entry-sign {
+        transform: none !important;
+        transition: opacity 0.2s ease !important;
+      }
+      .menu-sign:hover,
+      .menu-sign:focus-visible,
+      .menu-sign.primary,
+      .t-btn.pressed {
+        transform: none !important;
+      }
+    }
+
+    /* ═══════════ HABILLAGE « PORTAIL » (30/11) — même style que index.html ═══════════
+       Verre sombre, filets fins, bouton principal blanc, accent bleu lac, graisses ≤ 500,
+       rayons 12 / 10 / 8 px. Aucun effet sur le rendu 3D (herbe, lampadaires…). */
+    :root {
+      --hud-bg: rgba(12, 17, 25, .66);
+      --pt-line: rgba(255, 255, 255, .08);
+      --pt-line-strong: rgba(255, 255, 255, .16);
+      --pt-acc: #7dc4f2;
+      --pt-muted: rgba(226, 233, 242, .62);
+      --dusk-gold: #7dc4f2;
+    }
+    body#sanguinet-jeu .entry-sign,
+    body#sanguinet-jeu #gta-splash .entry-sign,
+    body#sanguinet-jeu #gta-menu .entry-sign {
+      background: linear-gradient(160deg, rgba(16, 22, 32, .74), rgba(10, 14, 21, .74));
+      border: 1px solid var(--pt-line);
+      border-radius: 12px;
+      box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .05);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      padding: 18px 26px 16px;
+    }
+    body#sanguinet-jeu .entry-name {
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
+      font-stretch: 100%; font-weight: 400; text-transform: none; letter-spacing: -0.035em; line-height: 1.02;
+      background: linear-gradient(180deg, #fff 0%, #fff 45%, rgba(214, 226, 240, .72) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    body#sanguinet-jeu .entry-sub { color: var(--pt-muted); opacity: 1; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+    body#sanguinet-jeu #load-game { background: radial-gradient(70% 55% at 50% -10%, rgba(56, 132, 196, .22) 0%, transparent 70%), #05080d; }
+    body#sanguinet-jeu .lg-bar { height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .08); }
+    body#sanguinet-jeu .lg-bar::before, body#sanguinet-jeu .lg-bar::after { display: none; }
+    body#sanguinet-jeu .lg-fill { background: linear-gradient(90deg, #7dc4f2, #d8e9f7); border-radius: 1px; }
+    body#sanguinet-jeu #gta-menu::after { background: linear-gradient(90deg, rgba(5, 8, 13, .82) 0%, rgba(5, 8, 13, .4) 42%, transparent 72%); }
+
+    /* menu : cartes au lieu des panneaux fléchés */
+    body#sanguinet-jeu .menu-post { gap: 8px; }
+    body#sanguinet-jeu .menu-sign {
+      clip-path: none; border-radius: 10px; padding: 13px 16px;
+      background: linear-gradient(160deg, rgba(16, 22, 32, .72), rgba(12, 17, 25, .72));
+      border: 1px solid var(--pt-line); color: #f5f7fa;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      transition: translate .45s cubic-bezier(.22, 1, .36, 1), border-color .3s, background .3s;
+    }
+    body#sanguinet-jeu .menu-sign-title { font-family: inherit; font-stretch: 100%; font-weight: 400; font-size: 17px; letter-spacing: -0.015em; color: #f5f7fa; }
+    body#sanguinet-jeu .menu-sign-sub { color: var(--pt-muted); opacity: 1; }
+    body#sanguinet-jeu .menu-sign:hover, body#sanguinet-jeu .menu-sign:focus-visible {
+      transform: none; translate: 4px 0; box-shadow: none;
+      border-color: color-mix(in srgb, var(--pt-acc) 45%, transparent);
+      background: linear-gradient(160deg, color-mix(in srgb, var(--pt-acc) 12%, rgba(18, 25, 36, .78)), rgba(14, 19, 28, .78));
+    }
+    body#sanguinet-jeu .menu-sign.primary {
+      transform: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 18px 40px -20px rgba(0, 0, 0, .8);
+      background: linear-gradient(135deg, rgba(125, 196, 242, .28), rgba(14, 24, 38, .88));
+      border-color: rgba(125, 196, 242, .56);
+    }
+    body#sanguinet-jeu .menu-sign.primary:hover {
+      background: linear-gradient(135deg, rgba(125, 196, 242, .40), rgba(18, 32, 50, .92));
+      border-color: rgba(159, 210, 245, .82);
+    }
+    body#sanguinet-jeu .menu-sign.primary :is(.menu-sign-title, .menu-sign-sub) { color: #f5f9ff; }
+    body#sanguinet-jeu .menu-sign.primary .menu-sign-sub { opacity: 0.72; }
+    body#sanguinet-jeu .gta-menu-foot { color: var(--pt-muted); opacity: 1; }
+
+    /* boutons : verre lumineux lagune (zéro bloc blanc dur) */
+    body#sanguinet-jeu #gta-splash#gta-splash .splash-cta {
+      border-radius: 8px !important;
+      background: linear-gradient(135deg, rgba(125, 196, 242, .34), rgba(14, 24, 38, .88)) !important;
+      color: #f5f9ff !important;
+      border: 1px solid rgba(125, 196, 242, .58) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .20), 0 14px 32px -14px rgba(125, 196, 242, .65) !important;
+      font-weight: 400 !important; height: 40px; padding: 0 20px !important;
+    }
+    body#sanguinet-jeu #gta-splash#gta-splash .splash-cta:hover {
+      background: linear-gradient(135deg, rgba(125, 196, 242, .46), rgba(18, 32, 50, .92)) !important;
+      border-color: rgba(159, 210, 245, .85) !important;
+      color: #ffffff !important;
+    }
+    body#sanguinet-jeu .splash-hint { color: var(--pt-muted); opacity: 1; }
+    body#sanguinet-jeu #hud#hud .hud-pill {
+      border-radius: 8px !important; background: var(--hud-bg) !important;
+      border: 1px solid var(--pt-line-strong) !important; color: rgba(236, 242, 249, .86) !important;
+      backdrop-filter: blur(14px) !important; -webkit-backdrop-filter: blur(14px) !important;
+      transition: background 0.24s cubic-bezier(.22,1,.36,1), border-color 0.24s, color 0.24s, transform 0.22s !important;
+    }
+    body#sanguinet-jeu #hud#hud .hud-pill:hover { background: color-mix(in srgb, var(--pt-acc) 16%, rgba(16, 24, 36, .74)) !important; border-color: color-mix(in srgb, var(--pt-acc) 50%, transparent) !important; color: #fff !important; transform: translateY(-1px); }
+    body#sanguinet-jeu #hud#hud .hud-pill.active {
+      background: linear-gradient(180deg, rgba(125, 196, 242, .26), rgba(125, 196, 242, .12)), rgba(14, 22, 34, .86) !important;
+      color: #f5f9ff !important;
+      border-color: rgba(125, 196, 242, .56) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 8px 20px -10px rgba(125, 196, 242, .6) !important;
+    }
+
+    /* panneaux du HUD : même verre que le menu de la carte */
+    body#sanguinet-jeu .hud-place,
+    body#sanguinet-jeu #hud#hud :is(.race-hud, .garage-dock, .hud-help),
+    body#sanguinet-jeu #toast {
+      background: var(--hud-bg) !important; border: 1px solid var(--pt-line) !important;
+      border-radius: 12px !important; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .8) !important;
+      backdrop-filter: blur(14px) !important; -webkit-backdrop-filter: blur(14px) !important;
+    }
+    body#sanguinet-jeu .hud-place strong { font-family: inherit; font-stretch: 100%; font-weight: 400; letter-spacing: -0.01em; }
+    body#sanguinet-jeu #hud#hud .race-hud.mission { border-left-color: var(--pt-line) !important; }
+    body#sanguinet-jeu .race-delta.slow { background: rgba(248, 113, 113, .16); border-color: rgba(248, 113, 113, .5); color: #fecaca; }
+    body#sanguinet-jeu .car-btn { border-radius: 8px; border: 1px solid var(--pt-line); }
+    body#sanguinet-jeu .car-btn.active {
+      background: linear-gradient(180deg, rgba(125, 196, 242, .26), rgba(125, 196, 242, .12));
+      color: #f5f9ff;
+      border-color: rgba(125, 196, 242, .56);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+    }
+    body#sanguinet-jeu #hud#hud .gta-radar { border: 1px solid var(--pt-line-strong) !important; background: #05080d !important; }
+    body#sanguinet-jeu #hud#hud .gta-radar { border-radius: 12px !important; }
+    body#sanguinet-jeu .gta-radar-n { border-radius: 4px; }
+
+    /* compteur : verre sombre, chiffres clairs */
+    body#sanguinet-jeu #hud#hud .hud-speed {
+      border-radius: 12px !important; background: var(--hud-bg) !important; color: #f5f7fa !important;
+      border: 1px solid var(--pt-line) !important; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .8) !important;
+      backdrop-filter: blur(14px) !important; -webkit-backdrop-filter: blur(14px) !important;
+    }
+    body#sanguinet-jeu .speed-cap { background: transparent; border-bottom: 1px solid var(--pt-line); height: 28px; }
+    body#sanguinet-jeu #hud#hud .hud-speed b { color: #fff !important; font-weight: 400; }
+    body#sanguinet-jeu #hud#hud .hud-speed :is(span, small) { color: var(--pt-muted) !important; opacity: 1; }
+    body#sanguinet-jeu .turbo-track { background: rgba(255, 255, 255, .08); }
+    body#sanguinet-jeu .turbo-fill { background: linear-gradient(90deg, #7dc4f2, #d8e9f7); }
+
+    /* commandes tactiles : verre sombre lagune harmonisé Portail V2 (zéro carré blanc dur) */
+    body#sanguinet-jeu .steer-pad {
+      border-radius: 12px;
+      background: linear-gradient(170deg, rgba(16, 22, 32, .78), rgba(10, 14, 21, .80));
+      border: 1px solid var(--pt-line-strong);
+      box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .82), inset 0 1px 0 rgba(255, 255, 255, .07);
+      backdrop-filter: saturate(160%) blur(16px); -webkit-backdrop-filter: saturate(160%) blur(16px);
+      color: rgba(226, 238, 250, .74);
+    }
+    body#sanguinet-jeu .steer-pad.active {
+      border-color: rgba(125, 196, 242, .62);
+      box-shadow: 0 18px 40px -20px rgba(125, 196, 242, .42), inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+    body#sanguinet-jeu .steer-knob {
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(125, 196, 242, .32), rgba(16, 26, 40, .92));
+      border: 1px solid rgba(159, 210, 245, .64);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 8px 18px -6px rgba(0, 0, 0, .78), 0 0 14px -4px rgba(125, 196, 242, .45);
+    }
+    body#sanguinet-jeu .t-btn {
+      border-radius: 10px;
+      background: linear-gradient(170deg, rgba(16, 22, 32, .78), rgba(10, 14, 21, .82));
+      border: 1px solid var(--pt-line-strong);
+      box-shadow: 0 16px 36px -20px rgba(0, 0, 0, .82), inset 0 1px 0 rgba(255, 255, 255, .07);
+      backdrop-filter: saturate(160%) blur(16px); -webkit-backdrop-filter: saturate(160%) blur(16px);
+      color: #f5f7fa;
+    }
+    body#sanguinet-jeu .t-btn span { font-size: 11px; letter-spacing: .02em; opacity: .92; margin-top: 0; }
+    body#sanguinet-jeu .t-btn.gas {
+      background: linear-gradient(180deg, rgba(125, 196, 242, .34), rgba(14, 24, 38, .90));
+      border-color: rgba(125, 196, 242, .62);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 30px -14px rgba(125, 196, 242, .52);
+      color: #f5f9ff;
+    }
+    body#sanguinet-jeu .t-btn.nitro {
+      border-color: rgba(234, 182, 106, .52);
+      background: linear-gradient(180deg, rgba(234, 182, 106, .18), rgba(12, 17, 25, .84));
+      color: #fde68a;
+    }
+    body#sanguinet-jeu .t-btn.drift {
+      border-color: rgba(248, 113, 113, .48);
+      background: linear-gradient(180deg, rgba(248, 113, 113, .16), rgba(12, 17, 25, .84));
+      color: #fecaca;
+    }
+    body#sanguinet-jeu .t-btn.pressed {
+      transform: scale(0.94);
+      border-color: rgba(159, 210, 245, .82);
+      background: linear-gradient(180deg, rgba(125, 196, 242, .42), rgba(18, 30, 48, .94));
+      color: #ffffff;
+    }
+    body#sanguinet-jeu #src {
+      position: fixed;
+      right: 178px;
+      bottom: 14px;
+      z-index: 25;
+      pointer-events: none;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: var(--hud-bg);
+      border: 1px solid var(--pt-line);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
+      font-weight: 300;
+      font-size: 10.5px;
+      letter-spacing: .02em;
+      color: var(--pt-muted);
+      white-space: nowrap;
+    }
+    @media (max-width: 900px) {
+      body#sanguinet-jeu #src {
+        right: auto;
+        left: 50%;
+        bottom: 4px;
+        transform: translateX(-50%);
+        padding: 3px 9px;
+        font-size: 9.5px;
+      }
     }
   </style>
 </head>
-<body>
+<body id="sanguinet-jeu">
   <div id="load-game">
-    <h1>GTA VI · SANGUINET EDITION</h1>
-    <p id="lg-txt">Chargement du lac et du centre-ville de Sanguinet…</p>
+    <div class="entry-sign">
+      <span class="entry-name">SANGUINET</span>
+      <span class="entry-sub">Landes · lac de Cazaux-Sanguinet</span>
+    </div>
+    <p id="lg-txt" role="status" aria-live="polite">Chargement du lac et du centre-ville de Sanguinet…</p>
     <div class="lg-bar"><div class="lg-fill" id="lg-fill"></div></div>
   </div>
 
-  <div id="gta-splash" role="button" tabindex="0" aria-label="Appuyer pour commencer">
-    <button class="splash-cta" id="btn-splash-start" type="button">▶ Appuyer pour commencer</button>
-    <div class="splash-hint">Touchez l'écran, cliquez ou appuyez sur Entrée</div>
+  <div id="gta-splash" role="button" tabindex="0" aria-label="Appuyer pour démarrer">
+    <div class="splash-stack">
+      <div class="entry-sign">
+        <span class="entry-name">SANGUINET</span>
+        <span class="entry-sub">Landes · lac de Cazaux-Sanguinet</span>
+      </div>
+      <div class="splash-actions">
+        <button class="splash-cta" id="btn-splash-start" type="button">Démarrer</button>
+        <div class="splash-hint">Appuyez sur Entrée ou touchez l'écran pour démarrer</div>
+      </div>
+    </div>
   </div>
 
-  <div id="gta-menu" aria-label="Menu GTA Sanguinet">
+  <div id="gta-menu" aria-label="Menu Sanguinet Drive 3D">
     <div class="gta-menu-panel">
-      <div class="gta-menu-kicker">Centre-Ville · Les Landes</div>
-      <button class="gta-menu-btn primary" id="menu-play" type="button">▶ Conduire en Centre-Ville</button>
-      <button class="gta-menu-btn" id="menu-mission" type="button">🍕 Mission Express</button>
-      <button class="gta-menu-btn" id="menu-race" type="button">🏁 Chrono Tour de la Mairie</button>
-      <a class="gta-menu-btn" href="./index.html">← Carte 3D du Lac</a>
-      <div class="gta-menu-foot">ZQSD / Flèches · Maj Turbo · Espace Drift · Échap Menu</div>
+      <div class="entry-sign">
+        <span class="entry-name">SANGUINET</span>
+        <span class="entry-sub">Landes · lac de Cazaux-Sanguinet</span>
+      </div>
+      <div class="menu-post">
+        <button class="menu-sign primary" id="menu-play" type="button">
+          <span class="menu-sign-title">Conduite libre</span>
+          <span class="menu-sign-sub">Le bourg, sans chrono</span>
+        </button>
+        <button class="menu-sign" id="menu-race" type="button">
+          <span class="menu-sign-title">Chrono · Tour de la Mairie</span>
+          <span class="menu-sign-sub" id="menu-race-best">Pas encore de record</span>
+        </button>
+        <a class="menu-sign" href="./index.html">
+          <span class="menu-sign-title">Carte 3D du lac</span>
+          <span class="menu-sign-sub">Retour à la carte</span>
+        </a>
+      </div>
+      <div class="gta-menu-foot">ZQSD ou flèches pour conduire, Maj turbo, Espace frein à main, Échap menu</div>
     </div>
   </div>
 
   <div id="hud">
     <div class="hud-top">
       <div class="hud-tools" style="justify-content:flex-start">
-        <a class="hud-pill" href="./index.html">← Lac 3D</a>
-        <button class="hud-pill sec" id="btn-menu" type="button">☰ Menu</button>
+        <a class="hud-pill" href="./index.html">Carte du lac</a>
+        <button class="hud-pill" id="btn-menu" type="button">Menu</button>
       </div>
       <div class="hud-tools">
-        <button class="hud-pill sec" id="btn-mission" type="button">🍕 Mission</button>
-        <button class="hud-pill sec" id="btn-race" type="button">🏁 Chrono</button>
-        <button class="hud-pill sec" id="btn-garage-toggle" type="button">🚗 Voiture</button>
-        <button class="hud-pill sec" id="btn-time" type="button">🌇 Vice City</button>
-        <button class="hud-pill sec active" id="btn-sound" type="button" title="Son ON/OFF">🔊</button>
+        <button class="hud-pill" id="btn-race" type="button">Chrono</button>
+        <button class="hud-pill" id="btn-garage-toggle" type="button">Voiture</button>
+        <button class="hud-pill" id="btn-time" type="button">Plein Jour</button>
+        <button class="hud-pill active" id="btn-sound" type="button" aria-label="Son" title="Son ON/OFF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+            <path class="snd-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>
+          </svg>
+        </button>
       </div>
     </div>
 
     <div class="hud-place">
-      <small>Centre-Ville de Sanguinet</small>
-      <strong id="place-name">☕ Café du Lac · Place de la Mairie</strong>
-      <div class="hud-gta-stats">
-        <span class="gta-cash" id="gta-cash">0 €</span>
-        <span class="gta-treasures" id="gta-treasures" title="Trésors à ramasser en Centre-Ville">🏄 0/10</span>
-        <span class="gta-missions-done" id="gta-missions-done" title="Missions terminées">📦 0</span>
-      </div>
-      <div class="gta-wanted" id="wanted-stars" title="Indice de recherche">☆☆☆☆☆</div>
+      <strong id="place-name">Café du Lac · Place de la Mairie</strong>
     </div>
 
     <div class="race-hud" id="race-hud">
       <div class="race-compass" title="Direction du prochain checkpoint">
         <svg id="race-compass-arrow" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2L20 20L12 15.5L4 20L12 2Z" fill="#facc15" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M12 2L20 20L12 15.5L4 20L12 2Z" fill="#F2B33D" stroke="#F4F4F1" stroke-width="1.2" stroke-linejoin="round"/>
         </svg>
       </div>
       <div class="race-meta">
-        <small id="race-step">🏁 TOUR DE LA MAIRIE · TOUR 1 · 1/6</small>
-        <strong id="race-target">💊 Carrefour Pharmacie</strong>
+        <small id="race-step">Tour de la Mairie · Tour 1 · 1/6</small>
+        <strong id="race-target">Carrefour Pharmacie</strong>
         <span id="race-dist">0 m</span>
       </div>
       <div class="race-clock">
@@ -501,27 +885,27 @@
     </div>
 
     <div class="garage-dock" id="garage-dock">
-      <div class="garage-title">Garage · 10 voitures (G ou 1–9)</div>
+      <div class="garage-title">Garage</div>
       <div class="garage-cars">
-        <button class="car-btn active" data-car="0" type="button">🏄 Cabrio 40</button>
-        <button class="car-btn" data-car="1" type="button">🏎️ Golf R</button>
-        <button class="car-btn" data-car="2" type="button">🔴 Testarossa</button>
-        <button class="car-btn" data-car="3" type="button">🐎 308 GTS</button>
-        <button class="car-btn" data-car="4" type="button">💎 Vanquish</button>
-        <button class="car-btn" data-car="5" type="button">🚘 Roadster</button>
-        <button class="car-btn" data-car="6" type="button">⭐ C-Class</button>
-        <button class="car-btn" data-car="7" type="button">💙 Golf R32</button>
-        <button class="car-btn" data-car="8" type="button">🚐 Crafter</button>
-        <button class="car-btn" data-car="9" type="button">⛳ Golf Cart</button>
+        <button class="car-btn active" data-car="0" type="button">Cabrio 40</button>
+        <button class="car-btn" data-car="1" type="button">Golf R</button>
+        <button class="car-btn" data-car="2" type="button">Testarossa</button>
+        <button class="car-btn" data-car="3" type="button">308 GTS</button>
+        <button class="car-btn" data-car="4" type="button">Vanquish</button>
+        <button class="car-btn" data-car="5" type="button">Roadster</button>
+        <button class="car-btn" data-car="6" type="button">Classe C</button>
+        <button class="car-btn" data-car="7" type="button">Golf R32</button>
+        <button class="car-btn" data-car="8" type="button">Crafter</button>
+        <button class="car-btn" data-car="9" type="button">Golf Cart</button>
       </div>
       <div class="garage-paints">
         <span>Peinture</span>
-        <button class="swatch active" data-paint="" title="Origine" style="background:linear-gradient(135deg,#1d4ed8,#93c5fd)"></button>
-        <button class="swatch" data-paint="#dc2626" title="Rouge Sport" style="background:#dc2626"></button>
-        <button class="swatch" data-paint="#facc15" title="Jaune Miami" style="background:#facc15"></button>
-        <button class="swatch" data-paint="#06b6d4" title="Cyan Vice" style="background:#06b6d4"></button>
-        <button class="swatch" data-paint="#18181b" title="Noir Carbone" style="background:#18181b"></button>
-        <button class="swatch" data-paint="#f8fafc" title="Blanc Nacré" style="background:#f8fafc"></button>
+        <button class="swatch active" data-paint="" title="Origine" aria-label="Peinture d'origine" style="background:linear-gradient(135deg,#1d4ed8,#93c5fd)"></button>
+        <button class="swatch" data-paint="#dc2626" title="Rouge Sport" aria-label="Rouge Sport" style="background:#dc2626"></button>
+        <button class="swatch" data-paint="#facc15" title="Jaune" aria-label="Jaune" style="background:#facc15"></button>
+        <button class="swatch" data-paint="#06b6d4" title="Cyan" aria-label="Cyan" style="background:#06b6d4"></button>
+        <button class="swatch" data-paint="#18181b" title="Noir Carbone" aria-label="Noir Carbone" style="background:#18181b"></button>
+        <button class="swatch" data-paint="#f8fafc" title="Blanc Nacré" aria-label="Blanc Nacré" style="background:#f8fafc"></button>
       </div>
     </div>
 
@@ -531,36 +915,39 @@
     </div>
 
     <div class="hud-help">
-      <b>ZQSD / Flèches</b> : conduire · <b>Maj</b> : turbo · <b>Espace</b> : drift · <b>G</b> : voiture · <b>R</b> : Café du Lac
+      <span class="k">ZQSD / Flèches</span> : conduire · <span class="k">Maj</span> : turbo · <span class="k">Espace</span> : drift · <span class="k">G</span> : voiture · <span class="k">R</span> : Café du Lac
     </div>
 
-    <div class="drift-badge" id="drift-badge">🔥 DRIFT +0 €</div>
-
     <div class="hud-speed">
-      <div class="speed-row">
+      <div class="speed-cap">
         <i class="gear-badge" id="gear-el">N</i>
-        <b id="spd">0</b><span>km/h</span>
       </div>
-      <small id="car-name">Sanguinet Cabrio 40 (HD)</small>
-      <div class="turbo-track"><div class="turbo-fill" id="turbo-fill"></div></div>
+      <div class="speed-body">
+        <div class="speed-row">
+          <b id="spd">0</b><span>km/h</span>
+        </div>
+        <small id="car-name">Sanguinet Cabrio 40 (HD)</small>
+        <div class="turbo-track"><div class="turbo-fill" id="turbo-fill"></div></div>
+      </div>
     </div>
 
     <div class="touch-controls" id="touch-controls" aria-label="Commandes tactiles de conduite">
       <div class="touch-cluster">
         <div class="steer-pad" id="steer-pad" role="slider" aria-label="Volant analogique gauche droite">
-          <span>◀</span>
-          <div class="steer-knob" id="steer-knob">🛞</div>
-          <span>▶</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+          <div class="steer-knob" id="steer-knob"></div>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
         </div>
       </div>
       <div class="touch-cluster touch-pedals">
-        <button class="t-btn nitro" data-touch="boost" type="button" aria-label="Turbo Nitro">🔥<span>Nitro</span></button>
-        <button class="t-btn gas" data-touch="up" type="button" aria-label="Accélérer">▲<span>Gaz</span></button>
-        <button class="t-btn drift" data-touch="brake" type="button" aria-label="Frein à main et Drift">🛑<span>Drift</span></button>
-        <button class="t-btn rev" data-touch="down" type="button" aria-label="Marche arrière">▼<span>Recul</span></button>
+        <button class="t-btn nitro" data-touch="boost" type="button" aria-label="Turbo"><span>Turbo</span></button>
+        <button class="t-btn gas" data-touch="up" type="button" aria-label="Accélérer"><span>Gaz</span></button>
+        <button class="t-btn drift" data-touch="brake" type="button" aria-label="Frein à main"><span>Frein</span></button>
+        <button class="t-btn rev" data-touch="down" type="button" aria-label="Marche arrière"><span>Recul</span></button>
       </div>
     </div>
   </div>
+  <div id="src">IGN LiDAR HD &amp; BD ORTHO · OpenStreetMap · Sanguinet 3D</div>
   <div id="toast"></div>
 
   <script type="module" src="/src/jeuSanguinet.js"></script>

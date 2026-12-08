@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Le lac de Cazaux-Sanguinet en 3D à partir de la vraie bathymétrie : profondeurs, relief, vallée engloutie de la Gourgue et sites archéologiques immergés." />
+  <meta name="theme-color" content="#071019" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <!-- Aperçu de partage (messageries, réseaux sociaux). og:image est relatif : à remplacer par l'adresse complète
+       du site une fois publié (ex. https://mon-site/og-image.jpg), les réseaux exigent une adresse absolue. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:site_name" content="Lac de Cazaux-Sanguinet 3D" />
+  <meta property="og:title" content="Lac de Cazaux-Sanguinet en 3D : bathymétrie réelle et sites immergés" />
+  <meta property="og:description" content="Plongez dans le lac : profondeurs mesurées, vallée engloutie de la Gourgue, village gallo-romain de Losa, pirogues et ports en 3D." />
+  <meta property="og:image" content="./og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Le lac de Cazaux-Sanguinet vu du dessus, coloré selon sa profondeur" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23071019%27/%3E%3Cpath d=%27M7 19c3-6 8-9 12-8s6 5 6 8-4 6-9 6-10-2-9-6z%27 fill=%27%2338bdf8%27/%3E%3Cpath d=%27M13 18c2-2 4-3 6-2%27 stroke=%27%23062b5f%27 stroke-width=%271.6%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E" />
+  <title>Atelier, Code & Données libres — Sanguinet 3D</title>
+  <style>
+    :root {
+      /* Alphas sized for WCAG 1.4.3 over the brightest map background (sand #ede0b2), see design.md § Surfaces verre */
+      --glass-bg: rgba(10, 17, 27, 0.70);
+      --glass-bg-strong: rgba(10, 17, 27, 0.80);
+      --glass-bg-hover: rgba(15, 25, 39, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.11);
+      --glass-highlight: rgba(255, 255, 255, 0.07);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.18);
+      --accent-border: rgba(125, 211, 252, 0.36);
+      --text: #eef5fc;
+      --muted: rgba(203, 219, 236, 0.85);
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #071019;
+      color: var(--text);
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    canvas { display: block; width: 100%; height: 100%; }
+    body.measure-mode canvas { cursor: crosshair; }
+
+    /* Loading overlay */
+    #load {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at 50% 45%, #0e2236 0%, #071019 100%);
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      color: #cfe6fa;
+    }
+    #load.done { pointer-events: none; }
+    .spinner {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.2);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* POI markers */
+    #pois {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    /* Repères de lieux (.poi) : style dans src/poiLabel.js (icône, tige, point au sol) */
+
+    /* Discreet floating archaeology info card */
+    #archeo-card {
+      position: fixed;
+      top: 60px;
+      right: 14px;
+      z-index: 32;
+      width: 280px;
+      padding: 11px 13px;
+      border-radius: 16px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid rgba(251, 191, 36, 0.34);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    #archeo-card.open {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    #archeo-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    #archeo-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #fef3c7;
+      line-height: 1.25;
+    }
+    #archeo-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    #archeo-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    #archeo-meta {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #fbbf24;
+      margin-bottom: 6px;
+    }
+    #archeo-desc {
+      font-size: 11.2px;
+      line-height: 1.45;
+      color: rgba(232, 240, 249, 0.88);
+    }
+
+    #archeo-evidence, #tour-evidence {
+      list-style: none;
+      margin: 9px 0 0;
+      padding: 8px 0 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      gap: 6px;
+      max-height: 42vh;
+      overflow-y: auto;
+    }
+    #archeo-evidence .ev, #tour-evidence .ev {
+      font-size: 10.6px;
+      line-height: 1.4;
+      color: rgba(232, 240, 249, 0.82);
+    }
+    #archeo-evidence .ev-tag, #tour-evidence .ev-tag {
+      display: inline-block;
+      margin-right: 6px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 16px;
+      vertical-align: 1px;
+    }
+    #archeo-evidence .ev-A .ev-tag, #tour-evidence .ev-A .ev-tag { background: rgba(134, 239, 172, 0.14); color: #bbf7d0; border: 1px solid rgba(134, 239, 172, 0.28); }
+    #archeo-evidence .ev-R .ev-tag { background: rgba(251, 191, 36, 0.12); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.28); }
+    #archeo-evidence .ev-H .ev-tag, #tour-evidence .ev-H .ev-tag { background: transparent; color: #cbd5e1; border: 1px dashed rgba(203, 213, 225, 0.4); }
+
+    /* Discreet modern control panel */
+    #ui {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 20;
+      width: 244px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(155%);
+      -webkit-backdrop-filter: blur(22px) saturate(155%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-highlight);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: width 0.2s ease, border-radius 0.2s ease, background 0.2s ease;
+    }
+    #ui.collapsed {
+      width: auto;
+      border-radius: 999px;
+      background: var(--glass-bg);
+    }
+    #ui.collapsed #ui-body { display: none; }
+
+    #ui-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    #ui.collapsed #ui-head {
+      padding: 7px 10px 7px 12px;
+      border-bottom: none;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    #toggle-ui {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    #toggle-ui:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--text);
+    }
+
+    #ui-body {
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      /* Leaves room for the bottom HUD (legend) so the panel never covers it */
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      --scrollbar-thumb: #94adc7;
+      --scrollbar-track: transparent;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+    @supports not (scrollbar-color: auto) {
+      #ui-body { scrollbar-width: auto; }
+      #ui-body::-webkit-scrollbar { width: 4px; height: 4px; }
+      #ui-body::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+      #ui-body::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    }
+
+    .block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .micro-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    /* Segmented pill track */
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.26);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .pill {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 4px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .pill:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .pill.active {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.26), rgba(14, 165, 233, 0.16));
+      color: #f0f9ff;
+      border-color: var(--accent-border);
+      box-shadow: 0 2px 8px rgba(14, 165, 233, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    /* Sleek sliders */
+    .sliders {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .srow {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .shead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: rgba(232, 240, 249, 0.88);
+    }
+    .sval {
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #7dd3fc;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #e0f2fe;
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      cursor: pointer;
+    }
+    /* Keyboard focus (WCAG 2.4.7): sliders, hidden-checkbox chips, 3D view */
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+    .chip:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    canvas:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
+    }
+    .sonar-title .unit { text-transform: none; }
+
+    /* Minimum target size 24×24 (WCAG 2.5.8) */
+    #ngf-ref-btn { min-height: 24px; margin: -6px 0; }
+
+    /* Opening sequence (design.md § Animation d'ouverture): UI stays hidden during the flight, then
+       fades in staggered. The fades use the Web Animations API (main.js), which the
+       prefers-reduced-motion rule below does not touch: the sequence is a deliberate exception. */
+    body.intro #ui, body.intro #top-tools, body.intro #bottom-bar,
+    body.intro #sonar-box, body.intro #pois { visibility: hidden; }
+    #intro-title {
+      position: fixed;
+      left: 50%;
+      top: 12.5%;
+      width: min(92vw, 680px);
+      z-index: 40;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;               /* driven by the Web Animations API in main.js (see startIntro) */
+      color: #f0f6fc;
+      text-shadow: 0 4px 28px rgba(0, 0, 0, 0.65);
+    }
+    .it-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(10, 17, 27, 0.56);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: rgba(186, 230, 253, 0.86);
+      margin-bottom: 10px;
+    }
+    .it-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+    }
+    .it-name { font-size: clamp(23px, 3.3vw, 38px); letter-spacing: -0.015em; }
+    .it-sub {
+      margin-top: 6px;
+      font-size: 12.5px;
+      letter-spacing: 0.04em;
+      color: rgba(203, 219, 236, 0.78);
+    }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    html.reduced-motion *, html.reduced-motion *::before, html.reduced-motion *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+    .shead label { cursor: inherit; }
+
+    .ngf-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 14px;
+    }
+    .ngf-wrap input[type="range"] { position: relative; z-index: 2; background: rgba(255, 255, 255, 0.14); }
+    #ngf-ref-mark {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      width: 2px;
+      border-radius: 2px;
+      background: #34d399;
+      box-shadow: 0 0 7px rgba(52, 211, 153, 0.95);
+      pointer-events: none;
+      z-index: 1;
+      transform: translateX(-50%);
+    }
+    .ngf-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 1px;
+    }
+    #ngf-ref-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: rgba(110, 231, 183, 0.88);
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    #ngf-ref-btn:hover { color: #a7f3d0; text-decoration: underline; }
+    .ngf-ref-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 5px rgba(52, 211, 153, 0.9);
+    }
+    #ngf-delta {
+      font-size: 9.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    /* Slim divider */
+    .sep {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    /* Layer chips: 3-col top row + 2-col 3D object row */
+    .chips {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .chips-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      margin-top: -4px;
+    }
+    #archeo-modes .pill.active[data-restit="strict"],
+    #archeo-modes .pill.active[data-restit="domaine"] {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+    .chip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 5px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .chip input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+    .chip-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+    .chip:has(input:checked) {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: #f0f9ff;
+    }
+    .chip:has(input:checked) .chip-dot {
+      background: var(--accent);
+      box-shadow: 0 0 7px rgba(56, 189, 248, 0.9);
+    }
+
+    /* Quick camera presets */
+    .views {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    .vbtn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(232, 240, 249, 0.85);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 6px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .vbtn:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent-border);
+      color: #fff;
+    }
+
+    /* Top-right floating tools */
+    #top-tools {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #compass {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    #compass:hover {
+      background: var(--glass-bg-hover);
+      border-color: var(--accent-border);
+    }
+    #compass-needle {
+      width: 18px;
+      height: 18px;
+      transition: transform 0.05s linear;
+    }
+    #btn-cut, #btn-tour, #btn-cinema {
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    #btn-cut:hover, #btn-tour:hover, #btn-cinema:hover {
+      background: var(--glass-bg-hover);
+      border-color: var(--accent-border);
+    }
+    #btn-cinema.active {
+      background: rgba(251, 146, 60, 0.28);
+      border-color: rgba(253, 186, 116, 0.78);
+      color: #fff7ed;
+      box-shadow: 0 0 18px rgba(251, 146, 60, 0.32);
+    }
+    body.cinema-mode > canvas {
+      filter: contrast(1.08) saturate(1.24) brightness(1.02);
+      transition: filter 0.45s ease;
+    }
+    body.cinema-mode:not(.lake-only)::after {
+      content: '';
+      position: fixed; inset: 0; z-index: 4; pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(8, 12, 24, 0.42) 100%),
+        radial-gradient(circle at 72% 18%, rgba(255, 186, 110, 0.16), transparent 52%);
+    }
+    #btn-cut.active {
+      background: rgba(14, 165, 233, 0.28);
+      border-color: rgba(125, 211, 252, 0.55);
+      color: #f0f9ff;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.28);
+    }
+
+    /* Profile cross-section drawer */
+    #profile-box {
+      position: fixed;
+      left: 50%;
+      bottom: 64px;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 25;
+      width: min(560px, calc(100vw - 28px));
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 10px 14px 12px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #profile-box.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    #profile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    #profile-info {
+      font-size: 11.5px;
+      color: #dce9f5;
+    }
+    #profile-close {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+    }
+    #profile-close:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
+    #profile-svg { width: 100%; height: 118px; display: block; }
+
+    /* Bottom discreet HUD */
+    #bottom-bar {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      z-index: 15;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+    #hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    #legend, #read, #src {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 11px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+    }
+    #legend {
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 158px;
+    }
+    #legend-bar {
+      height: 6px;
+      border-radius: 999px;
+      /* Gradient set from DEPTH_STOPS in src/main.js (design.md § Profondeur) */
+      background: rgba(255, 255, 255, 0.14);
+    }
+    #legend-ticks {
+      position: relative;
+      height: 12px;
+      font-size: 9.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    #legend-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+    #legend-ticks span:first-child { transform: none; }
+    #legend-ticks span:last-child { transform: translateX(-100%); }
+    #read {
+      padding: 7px 11px;
+      font-size: 11.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: #e6f2fc;
+      white-space: nowrap;
+    }
+    #src {
+      pointer-events: auto;
+      padding: 6px 10px;
+      font-size: 10px;
+      color: var(--muted);
+      text-align: right;
+      line-height: 1.35;
+    }
+    .src-short { display: none; }
+
+    /* Floating live depth badge next to pointer */
+    #probe-tip {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 18;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px 5px 8px;
+      border-radius: 10px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(14px) saturate(145%);
+      -webkit-backdrop-filter: blur(14px) saturate(145%);
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      will-change: transform, opacity;
+      white-space: nowrap;
+    }
+    #probe-tip.show { opacity: 1; }
+    #probe-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+      flex-shrink: 0;
+    }
+    #probe-val {
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      color: #f0f9ff;
+    }
+    #probe-tag {
+      font-size: 10px;
+      font-weight: 500;
+      color: rgba(186, 230, 253, 0.68);
+      padding-left: 4px;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Live real-scale echosounder (bottom-right) */
+    #sonar-box {
+      position: fixed;
+      right: 14px;
+      bottom: 44px;
+      z-index: 16;
+      width: 276px;
+      padding: 8px 10px 7px;
+      border-radius: 16px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(125, 211, 252, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      pointer-events: none;
+    }
+    #sonar-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .sonar-title {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    #sonar-depth {
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #7dd3fc;
+    }
+    #sonar-svg {
+      width: 100%;
+      height: 86px;
+      display: block;
+    }
+
+    @media (max-width: 640px) {
+      #ui { width: 224px; }
+      #sonar-box { display: none; }
+      /* Attribution stays visible (licences IGN / OSM), in a compact form */
+      #src { padding: 4px 8px; font-size: 9.5px; white-space: nowrap; }
+      .src-long { display: none; }
+      .src-short { display: inline; }
+    }
+
+    /* ===== Lisibilité & cibles tactiles (audit 23/11/2026) =====
+       Texte de base 12–13 px, commandes ≥ 32 px (44 px sur téléphone). */
+    #ui { width: 272px; }
+    .brand-title { font-size: 13.5px; }
+    #toggle-ui { width: 32px; height: 32px; font-size: 16px; }
+    .micro-label { font-size: 11px; }
+    .pill { font-size: 12px; min-height: 32px; padding: 6px 4px; }
+    .chip { font-size: 12px; min-height: 32px; padding: 6px; }
+    .chips, .chips-2 { gap: 6px; }
+    .shead { font-size: 12.5px; }
+    .sval { font-size: 12px; }
+    #ngf-ref-btn, #ngf-delta { font-size: 11px; }
+    #ngf-ref-btn { min-height: 28px; margin: -4px 0; }
+
+    /* Curseurs : piste fine inchangée, zone de prise de 24 px */
+    input[type="range"] { height: 24px; background: transparent; }
+    .ngf-wrap input[type="range"] { background: transparent; }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.14);
+    }
+    input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -6px; }
+    input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; }
+    .ngf-wrap { height: 24px; }
+    #ngf-ref-mark { top: 6px; bottom: 6px; }
+
+    #archeo-card { width: 320px; }
+    #archeo-title { font-size: 13.5px; }
+    #archeo-close { width: 32px; height: 32px; font-size: 12px; }
+    #archeo-meta { font-size: 11.5px; }
+    #archeo-desc { font-size: 12.5px; line-height: 1.5; }
+    #archeo-evidence .ev { font-size: 11.5px; }
+    #archeo-evidence .ev-tag { font-size: 10.5px; line-height: 18px; }
+    #legend-ticks { font-size: 10.5px; height: 13px; }
+    #read { font-size: 12.5px; }
+    #src { font-size: 10.5px; }
+    .sonar-title { font-size: 11px; }
+
+    /* Libellés de carte placés par `translate` (main.js), sans recalcul de mise en page */
+    .poi { left: 0; top: 0; will-change: translate; }
+
+    /* Sections repliables du panneau (l'essentiel reste visible : rendu, niveau, vues) */
+    .sec { border-radius: 10px; }
+    .sec > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 32px;
+      margin: 0 -6px;
+      padding: 0 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .sec > summary::-webkit-details-marker { display: none; }
+    .sec > summary:hover { background: rgba(255, 255, 255, 0.05); }
+    .sec > summary:hover .micro-label { color: var(--text); }
+    .sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .sec-chev {
+      width: 7px;
+      height: 7px;
+      margin-right: 4px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform 0.18s ease;
+    }
+    .sec[open] .sec-chev { transform: rotate(-135deg) translateY(-1px); }
+    .sec-body { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 4px; }
+    .sec + .sec { margin-top: -4px; }
+    @media (max-width: 640px) { .sec > summary { min-height: 44px; } }
+
+    /* Les modes de restitution n'apparaissent que si « Archéo 3D » est activé */
+    #ui-body:not(:has(#archeo:checked)) .block:has(#archeo-modes) { display: none; }
+
+    /* Chargement par parties : console cinématique en bas de #load et section « Données » du panneau */
+    #load-box {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      text-align: left;
+    }
+    #load-status-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #load-msg {
+      font-size: 12.5px;
+      color: var(--text);
+      letter-spacing: 0.005em;
+    }
+    #load-pct {
+      font-size: 12.5px;
+      color: #7dd3fc;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #load-master-bar {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.10);
+      overflow: hidden;
+    }
+    #load-master-fill {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #58c7cb 58%, #fde68a 100%);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+      transform-origin: left center;
+      transform: scaleX(0.02);
+    }
+    #load-zones {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .load-zchip {
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .load-zchip:hover { color: var(--text); border-color: var(--accent-border); }
+    .load-zchip.active {
+      background: rgba(253, 230, 138, 0.16);
+      color: #fef3c7;
+      border-color: rgba(253, 230, 138, 0.55);
+    }
+    #load-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    #load-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    #load-spin { width: 16px; height: 16px; flex-shrink: 0; }
+    #load-spin[hidden] { display: none; }
+    #load-enter {
+      min-height: 38px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+      margin-left: auto;
+      transition: background 0.2s ease, box-shadow 0.25s ease, transform 0.16s ease, opacity 0.2s ease;
+    }
+    #load-enter.ready {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.16));
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+    #load-enter:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.34);
+      transform: translateY(-1px);
+    }
+    #load-enter:disabled { opacity: 0.42; cursor: default; }
+    #load-enter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #load-details {
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding-top: 8px;
+    }
+    #load-details > summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 2px 0;
+      user-select: none;
+    }
+    #load-details > summary::-webkit-details-marker { display: none; }
+    #load-details > summary:hover { color: var(--text); }
+    #load-pack-summary {
+      font-size: 11px;
+      color: rgba(125, 211, 252, 0.85);
+      font-variant-numeric: tabular-nums;
+    }
+    #load-details-body {
+      margin-top: 10px;
+      max-height: min(36vh, 270px);
+      overflow-y: auto;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #load-note { font-size: 11px; line-height: 1.45; color: var(--muted); }
+    #load-note[hidden] { display: none; }
+
+    .parts { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .lp {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "head pct" "desc pct" "track track";
+      gap: 2px 10px;
+      align-items: center;
+    }
+    .lp-head { grid-area: head; display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+    .lp-head input { accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+    .lp-head input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .lp-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+    .lp-size { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .lp-desc { grid-area: desc; padding-left: 23px; font-size: 11px; color: var(--muted); line-height: 1.35; }
+    .lp-pct { grid-area: pct; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; white-space: nowrap; }
+    .lp[data-status="loading"] .lp-pct { color: var(--accent); }
+    .lp[data-status="done"] .lp-pct { color: #34d399; }
+    .lp[data-status="error"] .lp-pct { color: var(--text); }
+    .lp-track { grid-area: track; height: 3px; margin-top: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .lp-bar {
+      display: block;
+      height: 100%;
+      background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.2s ease;
+    }
+    .lp[data-status="done"] .lp-bar { background: #34d399; }
+    .sec-state { margin-left: auto; margin-right: 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--accent); }
+    @media (max-width: 640px) {
+      .lp-head { min-height: 44px; }
+      .lp-head input { width: 20px; height: 20px; }
+      .lp-desc { padding-left: 28px; margin-top: -6px; }
+      #load-enter { min-height: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .lp-bar { transition: none; } }
+
+    /* Visite guidée (src/tour.js) : carte en bas, le reste de l'interface s'efface ; les sources `#src` restent visibles */
+    body.tour-on #ui, body.tour-on #top-tools, body.tour-on #pois, body.tour-on #bottom-bar,
+    body.tour-on #sonar-box, body.tour-on #hud-left { visibility: hidden; }
+    body.tour-on #src { visibility: visible; }           /* licences IGN / OSM / i-Boating : toujours visibles (design.md) */
+    #tour-card {
+      position: fixed;
+      left: 50%;
+      bottom: 44px;
+      transform: translateX(-50%);
+      z-index: 26;
+      width: min(540px, calc(100vw - 24px));
+      max-height: 58vh;
+      overflow-y: auto;
+      padding: 14px 18px 14px;
+      border-radius: 16px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    #tour-card[hidden] { display: none; }
+    #tour-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #tour-count { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); font-variant-numeric: tabular-nums; }
+    #tour-close {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--glass-border); background: transparent; color: var(--text);
+      font: inherit; font-size: 13px; cursor: pointer;
+    }
+    #tour-close:hover { background: var(--glass-bg-hover); border-color: var(--accent-border); }
+    #tour-title { font-size: 16px; font-weight: 600; color: var(--text); }
+    #tour-text { font-size: 13px; line-height: 1.55; color: var(--text); user-select: text; }
+    #tour-evidence[hidden] { display: none; }
+    #tour-dots { display: flex; gap: 6px; }
+    #tour-dots > span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); transition: background 0.2s ease, transform 0.2s ease; }
+    #tour-dots > span[data-state="done"] { background: rgba(125, 211, 252, 0.55); }
+    #tour-dots > span[data-state="now"] { background: var(--accent); transform: scale(1.35); }
+    #tour-nav { display: flex; gap: 8px; justify-content: flex-end; }
+    #tour-nav button {
+      min-height: 40px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600;
+      color: var(--text); cursor: pointer; border: 1px solid var(--glass-border); background: transparent;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    #tour-nav button:hover:not(:disabled) { background: var(--glass-bg-hover); border-color: var(--accent-border); }
+    #tour-nav #tour-next { border-color: var(--accent-border); background: var(--accent-soft); }
+    #tour-nav #tour-next:hover { background: rgba(56, 189, 248, 0.28); }
+    #tour-nav button:disabled { opacity: 0.4; cursor: default; }
+    #tour-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (max-width: 640px) {
+      #tour-card { bottom: calc(46px + env(safe-area-inset-bottom)); padding: 12px 14px; }
+      #tour-nav button { min-height: 44px; flex: 1; }
+      #tour-close { width: 40px; height: 40px; }
+    }
+    @media (prefers-reduced-motion: reduce) { #tour-dots > span { transition: none; } }
+
+    /* ===== Téléphone : le panneau devient un tiroir en bas, la fiche archéo prend sa place ===== */
+    @media (max-width: 640px) {
+      #toggle-ui { width: 40px; height: 40px; }
+      /* Barre d'outils (maquettes, coupe) : passe à la ligne sous la pastille du panneau replié au lieu de se
+         glisser dessous (les boutons Maquettes étaient inaccessibles) */
+      #top-tools { left: 14px; flex-wrap: wrap; justify-content: flex-end; }
+      body:has(#ui.collapsed) #top-tools { top: 66px; }
+      #ui:not(.collapsed) {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        z-index: 30;
+        border-radius: 20px 20px 0 0;
+        border-bottom: none;
+        background: var(--glass-bg-strong);
+      }
+      #ui:not(.collapsed) #ui-head { padding: 8px 14px; }
+      #ui:not(.collapsed) #ui-body {
+        max-height: 50vh;
+        padding: 12px 14px calc(16px + env(safe-area-inset-bottom));
+        gap: 12px;
+      }
+      .pill, .chip { min-height: 44px; font-size: 13px; }
+      .shead { font-size: 13px; }
+      input[type="range"] { height: 36px; }
+      input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+      input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; }
+      .ngf-wrap { height: 36px; }
+      #ngf-ref-mark { top: 12px; bottom: 12px; }
+      #ngf-ref-btn { min-height: 36px; }
+
+      /* Le HUD du bas et les étiquettes ne passent plus sous le tiroir */
+      body:has(#ui:not(.collapsed)) #bottom-bar,
+      body:has(#archeo-card.open) #bottom-bar { visibility: hidden; }
+
+      #archeo-card {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        z-index: 31;
+        max-height: 62vh;
+        overflow-y: auto;
+        border-radius: 20px 20px 0 0;
+        border-bottom: none;
+        padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+      }
+      #archeo-close { width: 40px; height: 40px; }
+      #archeo-evidence { max-height: none; overflow: visible; }
+      /* La fiche remplace le tiroir le temps de sa lecture */
+      body:has(#archeo-card.open) #ui:not(.collapsed) { visibility: hidden; }
+    }
+  </style>
+</head>
+<body class="intro" data-fixed-edition="studio">
+  <h1 class="sr-only">Lac de Cazaux-Sanguinet en 3D — bathymétrie et sites archéologiques</h1>
+  <div id="intro-title" aria-hidden="true">
+    <div class="it-kicker"><span class="it-dot"></span>Modèle bathymétrique 3D</div>
+    <div class="it-name">Lac de Cazaux-Sanguinet</div>
+    <div class="it-sub">Vallée engloutie de la Gourgue · Bathymétrie &amp; archéologie en 3D</div>
+  </div>
+  <div id="load">
+    <div id="load-box" role="group" aria-label="Chargement du lac">
+      <div id="load-status-row">
+        <div id="load-msg" aria-live="polite">Relevés bathymétriques & vallée de la Gourgue…</div>
+        <span id="load-pct" aria-hidden="true">0 %</span>
+      </div>
+      <div id="load-master-bar" aria-hidden="true"><span id="load-master-fill"></span></div>
+      <div id="load-zones" role="group" aria-label="Choisir une zone ou le lac entier"></div>
+      <div id="load-actions">
+        <div class="spinner" id="load-spin" aria-hidden="true"></div>
+        <span id="load-meta" aria-live="off"></span>
+        <button id="load-enter" type="button" disabled>Explorer le lac</button>
+      </div>
+      <details id="load-details">
+        <summary>
+          <span>Personnaliser les couches HD</span>
+          <span id="load-pack-summary"></span>
+        </summary>
+        <div id="load-details-body">
+          <ul id="load-parts" class="parts"></ul>
+          <p id="load-note">Les parties cochées continuent de charger en arrière-plan : vous les retrouverez dans « Données » du panneau.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div id="pois"></div>
+  <div id="probe-tip" aria-hidden="true">
+    <span id="probe-dot"></span>
+    <span id="probe-val">0,0 m</span>
+    <span id="probe-tag">relevée</span>
+  </div>
+
+  <div id="top-tools">
+    <div class="profile-wrap">
+      <button id="btn-profile" type="button" title="Changer le profil d'utilisation du lac">
+        <span class="prof-dot" aria-hidden="true"></span>
+        <span id="btn-profile-label">Découverte</span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="profile-menu" role="menu" aria-label="Choisir un mode d'utilisation" hidden></div>
+    </div>
+    <button id="btn-ps" type="button" title="Console technique & téléchargements (PowerShell)" aria-label="Afficher ou masquer la console technique PowerShell" aria-pressed="true">
+      <span class="ps-btn-ico" aria-hidden="true">&gt;_</span>
+      <span>PS</span>
+    </button>
+    <button id="compass" type="button" title="Réorienter plein Nord" aria-label="Réorienter plein Nord">
+      <svg id="compass-needle" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <polygon points="12,3 15.5,12 12,10.5 8.5,12" fill="#f87171"/>
+        <polygon points="12,21 15.5,12 12,13.5 8.5,12" fill="rgba(226,232,240,0.45)"/>
+        <circle cx="12" cy="12" r="1.4" fill="#f8fafc"/>
+      </svg>
+    </button>
+  </div>
+
+  <aside id="ui" class="collapsed" aria-label="Panneau de contrôle du lac">
+    <div id="ui-head">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Lac de Cazaux-Sanguinet</span>
+      </div>
+      <button id="toggle-ui" type="button" title="Réglages du lac" aria-label="Ouvrir ou fermer les réglages" aria-expanded="false">⚙ Réglages</button>
+    </div>
+
+    <div id="ui-body">
+      <div class="block">
+        <span class="micro-label">Rendu</span>
+        <div id="water-styles" class="seg" role="group" aria-label="Mode de rendu">
+          <button type="button" class="pill" data-style="bathy">Bathymétrie</button>
+          <button type="button" class="pill" data-style="natural">Naturel</button>
+          <button type="button" class="pill active" data-style="hybrid">Hybride</button>
+        </div>
+      </div>
+
+      <div class="sliders">
+        <div class="srow">
+          <div class="shead"><label for="ngf">Niveau du lac</label><span id="ngfv" class="sval">20,70 m NGF</span></div>
+          <div class="ngf-wrap">
+            <span id="ngf-ref-mark" title="Niveau réel du lac"></span>
+            <input id="ngf" type="range" min="7.00" max="21.60" step="0.05" value="20.70" />
+          </div>
+          <div class="ngf-meta">
+            <button id="ngf-ref-btn" type="button" title="Revenir au niveau réel du lac">
+              <span class="ngf-ref-dot"></span>
+              <span id="ngf-ref-txt">Réel · 20,70 m</span>
+            </button>
+            <span id="ngf-delta">réel</span>
+          </div>
+          <div id="ngf-eras" class="era-row" role="group" aria-label="Niveaux historiques du lac">
+            <button type="button" class="era-btn active" data-ngf="real" title="Niveau actuel du lac (20,70 m NGF)">Actuel</button>
+            <button type="button" class="era-btn" data-ngf="16.50" data-era="losa" title="Époque gallo-romaine (Iᵉʳ–IIIᵉ s.) · −4,2 m : Losa hors d'eau">Losa −4 m</button>
+            <button type="button" class="era-btn" data-ngf="13.40" data-era="estey" title="Âge du Fer (IIᵉ–Iᵉʳ s. av. J.-C.) · −7,3 m : l'Estey du Large hors d'eau">Fer −7 m</button>
+            <button type="button" class="era-btn" data-ngf="7.40" data-era="matocq" title="Âge du Bronze (1800–450 av. J.-C.) · −13,3 m : vallée de la Gourgue et Matocq émergés">Bronze −13 m</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="block">
+        <span class="micro-label">Vues</span>
+        <div class="views">
+          <button id="home" type="button" class="vbtn">Ensemble</button>
+          <button id="bay" type="button" class="vbtn">Sanguinet</button>
+          <button id="deep" type="button" class="vbtn">Fosse 21 m</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <span class="micro-label">Outils</span>
+        <div class="ui-tools-row">
+          <button id="btn-tour" type="button" class="vbtn" title="Visite guidée du lac">Visite</button>
+          <button id="btn-cut" type="button" class="vbtn" title="Tracer une coupe bathymétrique">Coupe</button>
+          <button id="btn-cinema" type="button" class="vbtn" title="Ambiance lumineuse Golden Hour">Lumière</button>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <details class="sec" data-sec="lumiere">
+        <summary><span class="micro-label">Lumière</span><span class="sec-chev" aria-hidden="true"></span></summary>
+        <div class="sec-body">
+          <div class="block">
+            <span class="micro-label">Soleil</span>
+            <div id="light-presets" class="seg" role="group" aria-label="Éclairage solaire">
+              <button type="button" class="pill" data-light="morning">Matin</button>
+              <button type="button" class="pill" data-light="noon">Midi</button>
+              <button type="button" class="pill" data-light="sunset">Soir</button>
+            </div>
+          </div>
+          <div class="sliders">
+            <div class="srow">
+              <div class="shead"><label for="hour">Heure</label><span id="hourv" class="sval">17 h 00</span></div>
+              <input id="hour" type="range" min="6.5" max="20.5" step="0.1" value="17" />
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="sec" data-sec="affichage">
+        <summary><span class="micro-label">Affichage</span><span class="sec-chev" aria-hidden="true"></span></summary>
+        <div class="sec-body">
+          <div class="sliders">
+            <div class="srow">
+              <div class="shead"><label for="exag">Relief vertical</label><span id="exv" class="sval">×1</span></div>
+              <input id="exag" type="range" min="1" max="30" step="1" value="1" />
+            </div>
+            <div class="srow">
+              <div class="shead"><label for="op">Clarté de l'eau</label><span id="opv" class="sval">100 %</span></div>
+              <input id="op" type="range" min="0" max="100" step="1" value="100" />
+            </div>
+            <div class="srow">
+              <div class="shead"><label for="pwater">Photo IGN (fond)</label><span id="pwv" class="sval">0 %</span></div>
+              <input id="pwater" type="range" min="0" max="100" step="1" value="0" />
+            </div>
+            <div class="srow">
+              <div class="shead"><label for="pland">Photo IGN (terre)</label><span id="plv" class="sval">0 %</span></div>
+              <input id="pland" type="range" min="0" max="100" step="1" value="0" />
+            </div>
+          </div>
+          <div class="block">
+            <span class="micro-label">Zone affichée</span>
+            <div class="chips">
+              <label class="chip">
+                <input id="z-all" type="checkbox" checked autocomplete="off" />
+                <span class="chip-dot"></span>
+                <span>Tout</span>
+              </label>
+              <label class="chip">
+                <input id="z-bay" type="checkbox" autocomplete="off" />
+                <span class="chip-dot"></span>
+                <span>Baie</span>
+              </label>
+              <label class="chip">
+                <input id="z-val" type="checkbox" autocomplete="off" />
+                <span class="chip-dot"></span>
+                <span>Vallée</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="sec" data-sec="couches">
+        <summary><span class="micro-label">Couches</span><span class="sec-chev" aria-hidden="true"></span></summary>
+        <div class="sec-body">
+          <div class="chips">
+            <label class="chip">
+              <input id="iso" type="checkbox" checked />
+              <span class="chip-dot"></span>
+              <span>Isobathes</span>
+            </label>
+            <label class="chip">
+              <input id="bldg" type="checkbox" />
+              <span class="chip-dot"></span>
+              <span>Bâtiments</span>
+            </label>
+            <label class="chip">
+              <input id="showpoi" type="checkbox" checked />
+              <span class="chip-dot"></span>
+              <span>Repères</span>
+            </label>
+          </div>
+          <div class="chips-2">
+            <label class="chip">
+              <input id="lakeonly" type="checkbox" autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Lac seul</span>
+            </label>
+            <label class="chip" id="dry-chip" title="Vider complètement le lac pour voir la vallée asséchée">
+              <input id="drylake" type="checkbox" autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Sans eau</span>
+            </label>
+            <label class="chip">
+              <input id="wire" type="checkbox" autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Filaire</span>
+            </label>
+            <label class="chip">
+              <input id="archeo" type="checkbox" autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Archéo 3D</span>
+            </label>
+            <label class="chip">
+              <input id="decor" type="checkbox" checked autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Décors 3D</span>
+            </label>
+            <label class="chip">
+              <input id="roads" type="checkbox" checked autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Routes & Pistes</span>
+            </label>
+            <label class="chip">
+              <input id="adminborders" type="checkbox" autocomplete="off" />
+              <span class="chip-dot"></span>
+              <span>Limites 40/33</span>
+            </label>
+            <a class="chip" href="./data/lac_sanguinet.kmz" download="lac_sanguinet.kmz" title="Télécharger le fichier KMZ (isobathes, archéologie, ports, pistes) pour l'importer dans Google Earth Web" style="text-decoration:none;">
+              <span class="chip-dot" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8;"></span>
+              <span>Google Earth (.kmz)</span>
+            </a>
+          </div>
+          <div class="block">
+            <span class="micro-label">Restitution archéo</span>
+            <div id="archeo-modes" class="seg">
+              <button class="pill active" data-restit="vestiges" title="100% fondations et vestiges relevés sur plans réels">Vestiges</button>
+              <button class="pill" data-restit="strict" title="Élévations hypothétiques uniquement sur les emprises attestées">Strict</button>
+              <button class="pill" data-restit="domaine" title="Évocation complète du domaine / village vivant">Domaine</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="sec" data-sec="donnees">
+        <summary><span class="micro-label">Données</span><span id="data-state" class="sec-state" aria-live="polite"></span><span class="sec-chev" aria-hidden="true"></span></summary>
+        <div class="sec-body">
+          <ul id="data-parts" class="parts"></ul>
+        </div>
+      </details>
+
+      <div class="quick-actions">
+        <button id="btn-share" type="button" class="qbtn" title="Copier le lien direct vers cette vue">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Partager</span>
+        </button>
+        <button id="btn-shot" type="button" class="qbtn" title="Télécharger une capture PNG haute définition sans l'interface">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span>Capture PNG</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="app-toast" role="status" aria-live="polite"></div>
+
+  <aside id="tour-card" role="region" aria-label="Visite guidée" hidden>
+    <div id="tour-head">
+      <span id="tour-count"></span>
+      <button id="tour-close" type="button" title="Quitter la visite (Échap)" aria-label="Quitter la visite">✕</button>
+    </div>
+    <h2 id="tour-title"></h2>
+    <p id="tour-text" aria-live="polite"></p>
+    <ul id="tour-evidence"></ul>
+    <div id="tour-dots" aria-hidden="true"></div>
+    <div id="tour-nav">
+      <button id="tour-prev" type="button">Précédent</button>
+      <button id="tour-next" type="button">Suivant</button>
+    </div>
+  </aside>
+
+  <aside id="archeo-card" aria-live="polite">
+    <div id="archeo-head">
+      <div id="archeo-title">Site archéologique</div>
+      <button id="archeo-close" type="button" title="Fermer">✕</button>
+    </div>
+    <div id="archeo-meta"></div>
+    <div id="archeo-desc"></div>
+      <ul id="archeo-evidence"></ul>
+  </aside>
+
+  <section id="profile-box" aria-label="Coupe bathymétrique">
+    <div id="profile-head">
+      <div id="profile-info"><b>Coupe bathymétrique</b></div>
+      <div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button id="profile-frame" type="button" class="chip" hidden title="Placer la caméra 3D de profil face au trait de coupe">Cadrer 3D</button>
+        <button id="profile-csv" type="button" class="chip" hidden title="Exporter les points de la coupe au format CSV">CSV</button>
+        <button id="profile-close" type="button" title="Fermer" aria-label="Fermer la coupe">✕</button>
+      </div>
+    </div>
+    <svg id="profile-svg" viewBox="0 0 540 120" preserveAspectRatio="none"></svg>
+  </section>
+
+  <aside id="sonar-box" aria-label="Sondeur bathymétrique en direct">
+    <div id="sonar-head">
+      <span class="sonar-title">Sondeur réel · ±150 <span class="unit">m</span></span>
+      <span id="sonar-depth">0,0 m</span>
+    </div>
+    <svg id="sonar-svg" viewBox="0 0 256 86"></svg>
+  </aside>
+
+  <div id="bottom-bar">
+    <div id="hud-left">
+      <div id="legend">
+        <div id="legend-bar"></div>
+        <div id="legend-ticks">
+          <span>0m</span><span>5m</span><span>10m</span><span>15m</span><span>22m</span>
+        </div>
+      </div>
+      <div id="read">Survolez le lac</div>
+    </div>
+    <div id="src"><span class="src-long">IGN LiDAR HD &amp; BD ORTHO · OpenStreetMap · Sondages i-Boating</span><span class="src-short">© IGN · OpenStreetMap · i-Boating</span></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

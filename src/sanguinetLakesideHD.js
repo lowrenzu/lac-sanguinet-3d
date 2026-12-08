@@ -74,7 +74,7 @@ function buildHippedRoofGeo(w, d, h) {
   return g;
 }
 
-export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8 } = {}) {
+export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8, skipBeaurivage = false } = {}) {
   const root = new THREE.Group();
   root.name = 'SanguinetLakesideHD';
   scene.add(root);
@@ -173,6 +173,7 @@ export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8
   // Helper râtelier de planches de surf / stand-up paddles colorés
   const SURF_COLS = ['#06b6d4', '#f97316', '#facc15', '#ec4899', '#10b981', '#38bdf8'];
   const surfMatPool = SURF_COLS.map(c => track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 0.12 })));
+  const surfBoardGeo = track(new THREE.CapsuleGeometry(0.14, 1.75, 4, 8));
   const addSurfRack = (parent, x, y, z, ry = 0, count = 6) => {
     const g = new THREE.Group();
     g.position.set(x, y, z);
@@ -182,7 +183,7 @@ export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8
     addBox(g, len, 0.08, 0.08, darkBeamMat, 0, 0.92, -0.22, 0, false);
     for (let i = 0; i < count; i++) {
       const bx = -len * 0.5 + 0.45 + i * 0.42;
-      const bMesh = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.14, 1.75, 4, 8)), surfMatPool[i % surfMatPool.length]);
+      const bMesh = new THREE.Mesh(surfBoardGeo, surfMatPool[i % surfMatPool.length]);
       bMesh.scale.set(1.0, 1.0, 0.26);
       bMesh.position.set(bx, 1.08, 0);
       bMesh.rotation.x = -0.14;
@@ -324,7 +325,7 @@ export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8
   // =========================================================================
   // 3. GUINGUETTE DE BEAU-RIVAGE · BAR & GLACES DU PORT (5029.6, -672.1)
   // =========================================================================
-  {
+  if (!skipBeaurivage) {
     const cx = 5029.6, cz = -672.1;
     const gy = sampleGroundYAt(cx, cz);
     const g = new THREE.Group();
@@ -407,8 +408,8 @@ export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8
     { cx: 4780, cz: -1425, count: 6, spanX: 28, spanZ: 14, yaw: 0.65 },
     // Plage du Pavillon
     { cx: 4236, cz: -632, count: 8, spanX: 32, spanZ: 16, yaw: -0.42 },
-    // Plage de Beau-Rivage
-    { cx: 5008, cz: -708, count: 6, spanX: 24, spanZ: 14, yaw: -0.75 },
+    // Plage de Beau-Rivage (désactivée quand port_beaurivage HD est monté)
+    ...(skipBeaurivage ? [] : [{ cx: 5008, cz: -708, count: 6, spanX: 24, spanZ: 14, yaw: -0.75 }]),
     // Plage de l'Estey
     { cx: 2738, cz: -38, count: 6, spanX: 24, spanZ: 14, yaw: 0.95 },
   ];
@@ -495,7 +496,11 @@ export function createSanguinetLakesideHD(scene, { sampleGroundYAt, maxAniso = 8
   function dispose() {
     merger.dispose();
     scene.remove(root);
-    for (const r of disposables) r?.dispose?.();
+    for (const r of disposables) {
+      if (!r || r.userData?.shared) continue;
+      if (r.isMaterial) r.userData.disposed = true;
+      r.dispose?.();
+    }
   }
 
   return {

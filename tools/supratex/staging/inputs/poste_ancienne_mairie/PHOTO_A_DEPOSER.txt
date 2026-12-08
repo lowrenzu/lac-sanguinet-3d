@@ -1,0 +1,5 @@
+Cible : La Poste (ancienne mairie, école et télégraphe) (poste_ancienne_mairie)
+Zone  : bourg (X=4110.0, Z=-112.0)
+Cotes : 12.17 x 9.87 x 10.38 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade 3/4 avec enseigne La Poste et modénatures pierre

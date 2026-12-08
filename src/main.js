@@ -1,64 +1,134 @@
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (design.md § Texte)
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { createAdaptiveQuality } from './quality.js';
+import { auditScenePerformance } from './perfMonitor.js';
+import { initKTX2Loader, getKtx2Stats, loadTextureAdaptive } from './ktx2Loader.js';
+import { createTiltShiftPost } from './tiltShiftPost.js';
 import { createEnvironment, PRESETS } from './environment.js';
 import { createTweenBank, installPageTransitions, initSlidingSegmentedControls } from './transitions.js';
 import { createIGNBuildings, createSoundingCursor, createTransectTool } from './sceneObjects.js';
-import { createArchaeologyLayer } from './archaeology.js';
-import { createCatonScenery } from './catonProps.js';
-import { createBeaurivageScenery } from './beaurivageProps.js';
-import { createSanguinetPortsScenery } from './sanguinetPortsProps.js';
-import { createRoadsAndCycleways } from './roadsLayer.js';
-import { createSanguinetForestAndParks } from './sanguinetForestLayer.js';
-import { createSanguinetGrassLayer } from './sanguinetGrass.js';
-import { createAdminBordersLayer } from './adminBordersLayer.js';
 import { fetchT, baseReady, registerAppliers, setPaused as setLoaderPaused, waitUnpaused, getState, request as requestDataPart } from './dataLoader.js';
 import { initLoadScreen, mountPartsList, mountSummary } from './loadingUi.js';
 import { createPsConsole } from './psConsole.js';
 import { createProfileController } from './lakeProfiles.js';
-import { createTour } from './tour.js';
-import {
-  isReplacedBuilding, isCatonKioskBuilding, isCafeDuLacBuilding, isMuseeDuLacBuilding,
-  isNauticalClubBuilding, isSanguinetCenterBuilding, isOreadesBuilding, isRueGrandsLacsBuilding,
-  isExtraCenterBuilding, isRueEgliseBuilding, isSanguinetVilleBuilding, isSanguinetLakesideBuilding,
-  MUSEE_LAC_POS, LE_SHERLOCK_POS, PHARMACIE_POS,
-  RUE_EGLISE_CENTER, SANGUINET_VILLE_CENTER, SANGUINET_LAKESIDE_CENTER,
-} from './buildingFilters.js';
-import { createAsphaltSurface } from './surfaces.js';
 import { decoratePoi, selectPoiEl, POI_COLORS } from './poiLabel.js';
 import { createSmoothFlight, createClickPing } from './cameraFlight.js';
+import { createCameraRig } from './cameraRig.js';
+import { clampControlTargetBounds, computeTerrainCameraFloorY, computeAdaptiveKeyPanSpeed } from './sceneControlsRig.js';
+import { installDebugShaderErrorLogger } from './shaderUtils.js';
 import { syncLegendPalette, createIdleThrottle, DRY_LEGEND_STOPS, NATURAL_LEGEND_STOPS } from './maquetteUi.js';
+import { MAQUETTES_ACTIVES, zoneCameraView } from './maquettesConfig.js';
+import { APP_SCOPE } from './appScope.js';
+import { readLoadOptions, makeNullLayer } from './loadOptions.js';
+// Cases cochées sur le portail (voir src/loadOptions.js) : seul ce qui est coché est téléchargé et construit
+const OPT = readLoadOptions();
+import { classifyRealHouseFootprint } from './houseClassify.js';
+import { makeCollisionIndex, makeObstacleIndex } from './explorerPhysics.js';
 import {
   buildSurroundGroundGeo, createGroundMaterial,
   createLakebedMaterial, createLakeWaterMaterial,
 } from './lakeTerrainShaders.js';
-import { createSonarAndProfileController } from './sonarProfile.js';
-import { createIntroController, REVEAL } from './introSequence.js';
-import { createShoreFoliage } from './shoreFoliage.js';
-import { createBayWildlife } from './bayWildlife.js';
 import './uiRefresh.css';
 import './modernLakeUi.css';
 import './buttonSystem.css';
-import './uiTest.js';
 import './rangeFill.js';
+
+const REVEAL = [
+  ['ui', 20, 10], ['top-tools', 90, 10], ['zone-map-card', 140, 10],
+  ['pois', 190, 0], ['bottom-bar', 240, 10], ['sonar-box', 290, 10],
+];
 
 // Chargement par parties (src/dataLoader.js, src/loadingUi.js) : la base du lac (≈ 12 Mo) s'affiche d'abord, le reste
 // (profondeurs 5 m, photos haute définition) arrive selon les choix du visiteur.
+const _fixedEdition = document.body.dataset.fixedEdition || null;
+const _isConduireMod = document.documentElement.dataset.mod === 'conduire';
 const _bootParams = new URLSearchParams(location.search);
-const loadScreen = initLoadScreen({ initialProfile: _bootParams.get('mode'), autoEnter: Boolean(_bootParams.get('mode') || _bootParams.has('cam')) });
+const _bootSpace = _fixedEdition || _bootParams.get('v') || _bootParams.get('espace') || _bootParams.get('mode') || (_isConduireMod ? 'fun' : null);
+const _bootDossierToken = _bootParams.get('dossier');
+const _bootAutoPres = _bootParams.get('pres') === '1';
+const _bootPackParam = _bootParams.get('pack');
+const _bootVeh = _bootParams.get('veh');
+const _bootRace = _bootParams.get('race') === '1';
+const _bootAutoEnter = true;
+const loadScreen = initLoadScreen({ initialProfile: _bootSpace, autoEnter: _bootAutoEnter, fixedEdition: _fixedEdition });
+import('./uiTest.js').catch(() => {});
+
+const _bootDomain0 = _bootParams.get('domaine');
+const _needMetiers0 = _fixedEdition === 'metiers' || _bootSpace === 'metiers' || Boolean(_bootDossierToken) || Boolean(_bootDomain0);
+const _needMvs0 = _isConduireMod || Boolean(_bootVeh);
+const _preUiModPromise = _needMetiers0
+  ? Promise.all([import('./hub/metiersTools.js'), import('./hub/hubPanel.js')])
+  : _needMvs0
+    ? import('./hub/multiVehicleSandbox.js')
+    : import('./hub/editionsWorkspace.js');
+const _preIntroPromise = (_fixedEdition === 'studio' || _fixedEdition === 'metiers' || _isConduireMod || Boolean(_bootVeh) || Boolean(_bootDossierToken) || Boolean(_bootPackParam) || _bootParams.has('cam'))
+  ? null
+  : import('./introSequence.js');
+const _wantWebGPU = _bootParams.get('webgpu') !== '0';
+const _tslEnginePromise = _wantWebGPU
+  ? import('./tsl/lakeWebgpuEngine.js').catch(err => {
+    console.warn('[WebGPU] repli WebGL2:', err);
+    return null;
+  })
+  : Promise.resolve(null);
+
+// Charge les modules de décors/outils en parallèle des données binaires sans alourdir la liste de preload HTML initiale
+const sceneryModPromise = Promise.all([
+  import('./buildingFilters.js'),
+  import('./archaeology.js'),
+  import('./catonProps.js'),
+  import('./beaurivageProps.js'),
+  import('./sanguinetPortsProps.js'),
+  import('./surfaces.js'),
+  import('./roadsLayer.js'),
+  import('./sanguinetForestLayer.js'),
+  import('./sanguinetGrass.js'),
+  import('./shoreFoliage.js'),
+  APP_SCOPE.birds
+    ? import('./bayWildlife.js')
+    : Promise.resolve({ createBayWildlife: () => ({ root: new THREE.Group(), update() {}, dispose() {} }) }),
+  import('./adminBordersLayer.js'),
+  import('./city/cityLayers.js'),
+  import('./sonarProfile.js'),
+]);
 // Orthophotos IGN en WebP : décodage hors du fil principal (createImageBitmap). Seule la photo large fait partie
 // de la base ; les autres remplacent des textures vides à leur arrivée (voir « parties facultatives » en bas).
-const loadOrthoBitmap = (name, part = 'base') => fetchT(`/data/${name}.webp`, part)
+// Appareils limités (GPU ≤ 4096 px ou ≤ 4 Go de RAM) : variantes *_4k.webp, 2 à 3× plus légères. Le calage passe
+// par les emprises JSON (x0, z0, W, D), pas par les pixels : la taille de l'image peut changer sans décalage.
+const ORTHO_4K = new Set(['ortho', 'ortho_wide', 'ortho_south', 'ortho_ports', 'ortho_north']);
+const GPU_PROBE = (() => {
+  const lowMem = (navigator.deviceMemory ?? 8) <= 4;
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    const gl = cv.getContext('webgl2') || cv.getContext('webgl');
+    if (!gl) return { orthoLite: true, integrated: false };
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const integrated = /intel|iris|uhd|hd graphics|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe|microsoft basic/.test(name)
+      && !/nvidia|geforce|quadro|rtx|radeon rx|arc a\d/.test(name);
+    return { orthoLite: max <= 4096 || lowMem, integrated };
+  } catch {
+    return { orthoLite: true, integrated: false };
+  }
+})();
+const ORTHO_LITE = GPU_PROBE.orthoLite;
+const IS_INTEGRATED_GPU = GPU_PROBE.integrated;
+const orthoFile = name => (ORTHO_LITE && ORTHO_4K.has(name) ? name + '_4k' : name);
+const loadOrthoBitmap = (name, part = 'base') => fetchT(`/data/${orthoFile(name)}.webp`, part)
   .then(r => r.blob())
   .then(b => createImageBitmap(new Blob([b], { type: 'image/webp' })));
 
-let [meta, rawBuf, sdfBuf, reliefBuf, buildingsData, wideMeta, sangMeta, portsMeta, southMeta, northMeta, gourgueMeta, gourgueBuf, waterLevelData, catonTreesData, beaurivageTreesData, sanguinetPortsTreesData, roadsCyclewaysData, sanguinetForestTreesData, sanguinetParksData, adminBordersData, orthoWideBmp] = await Promise.all([
+let [meta, rawBuf, sdfBuf, reliefBuf, buildingsData, wideMeta, sangMeta, portsMeta, southMeta, northMeta, gourgueMeta, gourgueBuf, waterLevelData, catonTreesData, beaurivageTreesData, sanguinetPortsTreesData, roadsCyclewaysData, sanguinetForestTreesData, sanguinetParksData, adminBordersData, buildingTints, orthoWideBmp] = await Promise.all([
   fetchT('/data/lake.json').then(r => r.json()),
   fetchT('/data/depth_u16.bin').then(r => r.arrayBuffer()),
   fetchT('/data/sdf_i16.bin').then(r => r.arrayBuffer()),
   fetchT('/data/relief_u16.bin').then(r => r.arrayBuffer()),
-  fetchT('/data/buildings.json').then(r => r.json()),
+  OPT.batiments ? fetchT('/data/buildings.json').then(r => r.json()) : Promise.resolve([]),
   fetchT('/data/ortho_wide.json').then(r => r.json()),
   fetchT('/data/ortho_sanguinet.json').then(r => r.json()),
   fetchT('/data/ortho_ports.json').then(r => r.json()),
@@ -67,13 +137,14 @@ let [meta, rawBuf, sdfBuf, reliefBuf, buildingsData, wideMeta, sangMeta, portsMe
   fetchT('/data/zone.json').then(r => r.json()),
   fetchT('/data/zone_depth_u16.bin').then(r => r.arrayBuffer()),
   fetchT('/data/water_level.json').then(r => r.json()).catch(() => ({ ngf: 20.70, refNgf: 20.70 })),
-  fetchT('/data/caton_trees.json').then(r => r.json()).catch(() => []),
-  fetchT('/data/beaurivage_trees.json').then(r => r.json()).catch(() => []),
-  fetchT('/data/sanguinet_ports_trees.json').then(r => r.json()).catch(() => []),
-  fetchT('/data/roads_cycleways.json').then(r => r.json()).catch(() => ({ main: [], local: [], cycle: [] })),
-  fetchT('/data/sanguinet_forest_trees.json').then(r => r.json()).catch(() => []),
-  fetchT('/data/sanguinet_parks.json').then(r => r.json()).catch(() => []),
-  fetchT('/data/admin_borders.json').then(r => r.json()).catch(() => ({ dept: [], commune: [] })),
+  OPT.arbres ? fetchT('/data/caton_trees.json').then(r => r.json()).catch(() => []) : Promise.resolve([]),
+  OPT.arbres ? fetchT('/data/beaurivage_trees.json').then(r => r.json()).catch(() => []) : Promise.resolve([]),
+  OPT.arbres ? fetchT('/data/sanguinet_ports_trees.json').then(r => r.json()).catch(() => []) : Promise.resolve([]),
+  OPT.routes ? fetchT('/data/roads_cycleways.json').then(r => r.json()).catch(() => ({ main: [], local: [], cycle: [] })) : Promise.resolve({ main: [], local: [], cycle: [], foot: [] }),
+  OPT.arbres ? fetchT('/data/sanguinet_forest_trees.json').then(r => r.json()).catch(() => []) : Promise.resolve([]),
+  OPT.decors ? fetchT('/data/sanguinet_parks.json').then(r => r.json()).catch(() => []) : Promise.resolve([]),
+  OPT.decors ? fetchT('/data/admin_borders.json').then(r => r.json()).catch(() => ({ dept: [], commune: [] })) : Promise.resolve({ dept: [], commune: [] }),
+  OPT.batiments ? fetchT('/data/building_tints.json').then(r => r.json()).catch(() => null) : Promise.resolve(null),
   Promise.resolve(null),
 ]).catch(error => {
   loadScreen.showDownloadError();
@@ -96,6 +167,7 @@ let G5 = { raw, sdf, nx, nz, cell, scale: meta.scale };
 const depthAt = (i, j) => raw[j * nx + i] / meta.scale;
 const sdAt = k => sdf[k] / 10;
 const W = (nx - 1) * cell, D = (nz - 1) * cell;
+const lakePanBounds = { minX: xmin - 1200, maxX: xmin + W + 1200, minZ: zmin - 1200, maxZ: zmin + D + 1200 };
 
 const REF_NGF = Number.isFinite(waterLevelData.refNgf) ? waterLevelData.refNgf : 20.70;
 let curNgf = Number.isFinite(waterLevelData.ngf) ? waterLevelData.ngf : REF_NGF;
@@ -132,38 +204,158 @@ const sampleDepthAt = (wx, wz) => {
   return 0;
 };
 
-// ---------- renderer / scene (threejs-renderers)
-// Détection GPU intégré avant création du WebGLRenderer : sur Intel Iris Xe / ANGLE D3D11, désactiver le MSAA 4×
-// matériel tout en gardant une résolution plus nette divise par ~3 la bande passante ROP/fragment.
-const IS_INTEGRATED_GPU = (() => {
+// ---------- renderer / scene (WebGPU + TSL avec repli automatique WebGL2) ----------
+let tslEngine = await _tslEnginePromise;
+let renderer = null;
+let isWebGPUBackend = false;
+if (tslEngine) {
   try {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 1;
-    const gl = cv.getContext('webgl2') || cv.getContext('webgl');
-    if (!gl) return false;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /intel|iris|uhd|hd graphics|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe|microsoft basic/.test(name)
-      && !/nvidia|geforce|quadro|rtx|radeon rx|arc a\d/.test(name);
-  } catch {
-    return false;
+    const res = await tslEngine.createWebgpuRenderer({
+      antialias: !IS_INTEGRATED_GPU,
+      powerPreference: 'high-performance',
+    });
+    renderer = res.renderer;
+    isWebGPUBackend = res.isWebGPU;
+    globalThis.__LAKE_TSL__ = tslEngine;
+  } catch (err) {
+    console.warn('[WebGPU] échec init, repli WebGL2:', err);
+    tslEngine = null;
+    globalThis.__LAKE_TSL__ = null;
+    renderer = null;
   }
-})();
-const renderer = new THREE.WebGLRenderer({ antialias: !IS_INTEGRATED_GPU, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, IS_INTEGRATED_GPU ? 1 : 2));
+} else {
+  globalThis.__LAKE_TSL__ = null;
+}
+if (!renderer) {
+  renderer = new THREE.WebGLRenderer({ antialias: !IS_INTEGRATED_GPU, powerPreference: 'high-performance' });
+  installDebugShaderErrorLogger(renderer, _bootParams.get('debugShaders') === '1');
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, IS_INTEGRATED_GPU ? 1.25 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
-// Sur GPU intégré (Intel Iris Xe), BasicShadowMap (1 tap/px) au lieu de PCFShadowMap (9 taps/px) divise par 9 le coût d'ombres sur terrain + bâtiments
-renderer.shadowMap.type = IS_INTEGRATED_GPU ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = Boolean(tslEngine);
 document.body.appendChild(renderer.domElement);
-const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), IS_INTEGRATED_GPU ? 2 : 4);
+const _backendLabel = isWebGPUBackend ? 'WebGPU · TSL' : (tslEngine ? 'WebGL2 · TSL' : 'WebGL2');
+const _srcEl = document.getElementById('src');
+if (_srcEl && !/WebGPU|WebGL2/.test(_srcEl.textContent || '')) {
+  const _srcLong = _srcEl.querySelector('.src-long');
+  const _srcShort = _srcEl.querySelector('.src-short');
+  if (_srcLong) _srcLong.textContent = `${_srcLong.textContent.trim()} · ${_backendLabel}`;
+  if (_srcShort) _srcShort.textContent = `${_srcShort.textContent.trim()} · ${_backendLabel}`;
+  if (!_srcLong && !_srcShort) _srcEl.textContent = `${_srcEl.textContent.trim()} · ${_backendLabel}`;
+}
+initKTX2Loader(renderer);
+window.__ktx2Stats = getKtx2Stats;
+const IS_MOBILE_VIEW = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+const _postEnabledInit = _bootParams.get('post') !== '0';
+const _tsParam = _bootParams.get('tiltshift');
+const _bloomParam = _bootParams.get('bloom');
+const _gtaoParam = _bootParams.get('gtao');
+let _curTiltUi = !_postEnabledInit || _tsParam === '0'
+  ? 0
+  : (_tsParam && Number.isFinite(Number(_tsParam)) ? THREE.MathUtils.clamp(Number(_tsParam), 0, 1.5) : 1.0);
+let _curBloomUi = !_postEnabledInit || _bloomParam === '0'
+  ? 0
+  : (_bloomParam && Number.isFinite(Number(_bloomParam)) ? THREE.MathUtils.clamp(Number(_bloomParam), 0, 1.5) : 1.0);
+const _canGtaoGpu = !IS_INTEGRATED_GPU && !IS_MOBILE_VIEW && Boolean(renderer.isWebGPURenderer || renderer.capabilities?.isWebGL2);
+let _curGtaoUi = !_postEnabledInit
+  ? false
+  : (_gtaoParam === '0' ? false : (_gtaoParam === '1' ? _canGtaoGpu : _canGtaoGpu));
+
+const tiltShift = tslEngine
+  ? { update() {}, render: (sc, cm) => renderer.render(sc, cm), setEnabled() {}, setIntensity() {}, dispose() {} }
+  : createTiltShiftPost(renderer, {
+    integrated: IS_INTEGRATED_GPU,
+    enabled: _postEnabledInit && _curTiltUi > 0,
+    intensity: _curTiltUi,
+  });
+window.__tiltShift = tiltShift;
+let postComposer = null;
+let postComposerPromise = null;
+let tiltShiftDisposed = Boolean(tslEngine);
+
+const renderMainFrame = () => {
+  const activeCam = camRig.getActiveCamera();
+  if (postComposer?.isReady()) {
+    postComposer.render(scene, activeCam);
+  } else if (!tiltShiftDisposed) {
+    tiltShift.render(scene, activeCam);
+  } else {
+    renderer.render(scene, activeCam);
+  }
+};
+
+let mountPostComposerOnce = () => {};
+const _tsInput = document.getElementById('tiltshift');
+if (_tsInput) {
+  const _tsVal = document.getElementById('tsv');
+  const initPct = Math.round(_curTiltUi * 100);
+  _tsInput.value = String(initPct);
+  if (_tsVal) _tsVal.textContent = `${initPct} %`;
+  _tsInput.oninput = () => {
+    const pct = +_tsInput.value;
+    _curTiltUi = pct / 100;
+    if (_tsVal) _tsVal.textContent = `${pct} %`;
+    if (!tiltShiftDisposed) {
+      tiltShift.setEnabled(pct > 0);
+      tiltShift.setIntensity(_curTiltUi);
+    }
+    if (postComposer) {
+      if (pct > 0) postComposer.setPostEnabled(true);
+      postComposer.setTiltIntensity(_curTiltUi);
+    } else if (pct > 0) {
+      mountPostComposerOnce();
+    }
+    idleGate?.wake?.();
+  };
+}
+const _bloomInput = document.getElementById('bloom');
+if (_bloomInput) {
+  const _bloomVal = document.getElementById('bloomv');
+  const initBloomPct = Math.round(_curBloomUi * 100);
+  _bloomInput.value = String(initBloomPct);
+  if (_bloomVal) _bloomVal.textContent = `${initBloomPct} %`;
+  _bloomInput.oninput = () => {
+    const pct = +_bloomInput.value;
+    _curBloomUi = pct / 100;
+    if (_bloomVal) _bloomVal.textContent = `${pct} %`;
+    if (postComposer) {
+      if (pct > 0) postComposer.setPostEnabled(true);
+      postComposer.setBloomIntensity(_curBloomUi);
+    } else if (pct > 0) {
+      mountPostComposerOnce();
+    }
+    idleGate?.wake?.();
+  };
+}
+const _gtaoInput = document.getElementById('gtao');
+if (_gtaoInput) {
+  _gtaoInput.checked = _curGtaoUi;
+  if (!_canGtaoGpu) {
+    _gtaoInput.disabled = true;
+    if (_gtaoInput.parentElement) {
+      _gtaoInput.parentElement.title = 'GTAO désactivé automatiquement sur GPU intégré ou mobile pour préserver la fluidité';
+    }
+  }
+  _gtaoInput.onchange = () => {
+    _curGtaoUi = Boolean(_gtaoInput.checked) && _canGtaoGpu;
+    if (postComposer) {
+      if (_curGtaoUi) postComposer.setPostEnabled(true);
+      postComposer.setGtaoEnabled(_curGtaoUi);
+    } else if (_curGtaoUi) {
+      mountPostComposerOnce();
+    }
+    idleGate?.wake?.();
+  };
+}
+const maxAniso = Math.min(renderer.getMaxAnisotropy?.() ?? renderer.capabilities?.getMaxAnisotropy?.() ?? 8, 8);
 
 const scene = new THREE.Scene();
+scene.name = 'LacCazauxSanguinetScene';
 // Light aerial perspective only: 0.000033 put a white veil over the map (+18 % luminance, −30 % saturation)
 scene.fog = new THREE.FogExp2('#c6dae9', 0.00001);
 
@@ -172,16 +364,25 @@ const toXZ = (lat, lon) => [
   (lon - meta.lon0) * Math.PI / 180 * R_EARTH * Math.cos(THREE.MathUtils.degToRad(meta.lat0)),
   -(lat - meta.lat0) * Math.PI / 180 * R_EARTH,
 ];
+const toLatLon = (x, z) => ({
+  lat: meta.lat0 - (z * 180) / (Math.PI * R_EARTH),
+  lon: meta.lon0 + (x * 180) / (Math.PI * R_EARTH * Math.cos(THREE.MathUtils.degToRad(meta.lat0))),
+});
 
 const cam = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 4, 260000);
-// Hero view: panoramic over Baie de Sanguinet (Port de Beaurivage bottom-left, Plage de Caton right,
-// Pavillon & Estey left, straight down the drowned Gourgue canyon toward the Atlantic horizon)
-const HOME = { pos: new THREE.Vector3(6480, 1180, -960), target: new THREE.Vector3(3820, 0, -1060) };
+// Vue large de la baie (Port de Beaurivage en bas à gauche, Plage de Caton à droite, canyon de la Gourgue vers l'Atlantique) :
+// point de passage de l'intro pendant la crue, et vue « Baie » d'ensemble.
+const HOME_WIDE = { pos: new THREE.Vector3(6480, 1180, -960), target: new THREE.Vector3(3820, 0, -1060) };
+// Vue d'accueil par défaut (fin de l'intro, bouton Accueil) : au ras du Port de Beaurivage, au coucher du soleil,
+// le ponton et ses bateaux filant vers la baie, la plage à droite (validée par l'utilisateur le 06/12).
+const HOME = { pos: new THREE.Vector3(5041, 41, -668), target: new THREE.Vector3(4960, 0, -860) };
+const HOME_HOUR = 19.6;
 // Portrait screens (phones, tablets upright): look from the east, steeper, so the lake's long
 // east–west axis runs up the screen — bay in the foreground, Atlantic dunes at the top.
 if (innerWidth / Math.max(innerHeight, 1) < 0.9) {
-  HOME.pos.set(7400, 9800, -200);
-  HOME.target.set(-900, 0, -1100);
+  HOME_WIDE.pos.set(7400, 9800, -200);
+  HOME_WIDE.target.set(-900, 0, -1100);
+  HOME.pos.y += 22;   // un peu plus haut en portrait pour garder le ponton et la plage dans le cadre
 }
 // Opening sequence starts from the 3/4 South-West wireframe silhouette (steep Atlantic dunes left, Gourgue canyon right)
 const INTRO_FROM = { pos: new THREE.Vector3(980, 4950, 9650), target: new THREE.Vector3(-250, 0, -200) };
@@ -199,6 +400,7 @@ Object.assign(ctl, {
   enableDamping: true, dampingFactor: 0.072, screenSpacePanning: false, zoomToCursor: true,
   zoomSpeed: 1.25, rotateSpeed: 0.62, panSpeed: 1.0, keyPanSpeed: 25,
   minDistance: 12, maxDistance: 32000, maxPolarAngle: THREE.MathUtils.degToRad(86),
+  minZoom: 0.08, maxZoom: 8,
 });
 // Arrow keys pan the map only when the 3D view has focus (click or Tab), so panel sliders keep their keys.
 renderer.domElement.tabIndex = 0;
@@ -208,8 +410,28 @@ ctl.target.copy(HOME.target);
 ctl.update();
 window.__ctl = ctl;
 
-const yieldFrame = () => new Promise(r => requestAnimationFrame(r));
-loadScreen.setStage('terrain', 'Construction du maillage 3D du lac (16 tuiles LOD)…', 0.38);
+const lensBtns = [...document.querySelectorAll('#cam-lenses .pill')];
+const syncLensBtns = id => {
+  for (const b of lensBtns) b.classList.toggle('active', b.dataset.lens === id);
+  for (const b of document.querySelectorAll('[data-vlens]')) b.classList.toggle('active', b.dataset.vlens === id);
+};
+const camRig = createCameraRig({
+  perspCam: cam,
+  controls: ctl,
+  initialLens: 'wide',
+  onChange: id => {
+    syncLensBtns(id);
+    idleGate?.wake?.();
+  },
+});
+window.__camRig = camRig;
+for (const b of lensBtns) {
+  b.onclick = () => camRig.setLens(b.dataset.lens);
+}
+
+const yieldFrame = () => (_bootAutoEnter ? new Promise(r => setTimeout(r, 0)) : new Promise(r => requestAnimationFrame(r)));
+const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+loadScreen.setStage('terrain', 'Construction du maillage 3D du lac (16 tuiles LOD)…', 0.30);
 await yieldFrame();
 
 // ---------- terrain mesh (one vertex per 10 m data cell, C1-continuous across shoreline with IGN MNT relief)
@@ -260,6 +482,28 @@ for (let k = 0; k < pos.count; k++) {
     yBase0[k] = rt * 0.96 + edgeConst;
     ySlope[k] = rt * 0.04;
   }
+  // Sous la digue de Beaurivage orientée à 41,3° (PA(4940,-786) -> PB(4985.8,-745.8)) et la langue SO immergée,
+  // aligne la maille terrain 10 m sur dikeWaterFix / swSpitFix (<= -0,28..-0,80 m) : zéro triangle en dents de scie à gauche de la digue.
+  const wxK = xmin + i * cell, wzK = zmin + j * cell;
+  if (wxK >= 4830 && wxK <= 5022 && wzK >= -812 && wzK <= -718) {
+    const dxD = wxK - 4940.0, dzD = wzK + 786.0;
+    const tDk = dxD * 0.75156 + dzD * 0.65967;
+    const sDk = dxD * -0.65967 + dzD * 0.75156;
+    const basinS = -5 - 17 * smooth(20, 45, tDk); // bassin du port : en eau jusqu'au ponton
+    const dikeW = smooth(-18.0, -11.0, tDk) * (1.0 - smooth(78.0, 84.0, tDk))
+      * smooth(basinS - 5, basinS, sDk) * (1.0 - smooth(17.0, 26.0, sDk));
+    const eSw = Math.hypot((wxK - 4878.0) / 44.0, (wzK + 756.0) / 30.0);
+    const swW = (1.0 - smooth(0.68, 1.0, eSw)) * (1.0 - smooth(-733.0, -722.0, wzK));
+    const fixW = Math.max(dikeW, swW);
+    if (fixW > 0.01) {
+      const targetDep = Math.max(dikeW * (0.38 + 0.55 * smooth(basinS - 2, -6, sDk)), swW * 0.45);
+      const maxY = -Math.max(0.28, targetDep);
+      if (yBase0[k] > maxY) {
+        yBase0[k] = Math.min(-0.18, yBase0[k] * (1.0 - fixW) + maxY * fixW);
+        ySlope[k] = Math.min(ySlope[k], 0);
+      }
+    }
+  }
 }
 
 // Même pente sur le GPU : l'ouverture exagère le relief au-delà du curseur sans réécrire les sommets (uExagBoost)
@@ -273,16 +517,40 @@ const applyExag = (fast = false) => {
   }
   pos.needsUpdate = true;
   if (!fast) {
-    geo.computeVertexNormals();
+    const nAttr = geo.attributes.normal;
+    if (nAttr) {
+      const nArr = nAttr.array;
+      const inv2c = 1 / (2 * cell), inv1c = 1 / cell;
+      for (let j = 0; j < nz; j++) {
+        const jU = j > 0 ? j - 1 : 0, jD = j < nz - 1 ? j + 1 : nz - 1;
+        const dzScale = (j > 0 && j < nz - 1) ? inv2c : inv1c;
+        const row = j * nx, rowU = jU * nx, rowD = jD * nx;
+        for (let i = 0; i < nx; i++) {
+          const iL = i > 0 ? i - 1 : 0, iR = i < nx - 1 ? i + 1 : nx - 1;
+          const dxScale = (i > 0 && i < nx - 1) ? inv2c : inv1c;
+          const k = row + i, k3 = k * 3;
+          const gx = -(arr[(row + iR) * 3 + 1] - arr[(row + iL) * 3 + 1]) * dxScale;
+          const gz = -(arr[(rowD + i) * 3 + 1] - arr[(rowU + i) * 3 + 1]) * dzScale;
+          const invLen = 1 / Math.hypot(gx, 1, gz);
+          nArr[k3] = gx * invLen;
+          nArr[k3 + 1] = invLen;
+          nArr[k3 + 2] = gz * invLen;
+        }
+      }
+      nAttr.needsUpdate = true;
+    } else {
+      geo.computeVertexNormals();
+    }
     geo.computeBoundingSphere();
   }
 };
 applyExag(false);
-await new Promise(r => requestAnimationFrame(r)); // laisse le filaire de chargement tourner à 60 ips pendant le montage
+await yieldFrame(); // laisse le filaire de chargement tourner pendant le montage
 
 // Audit perf + 16 tuiles LOD 3 km × 3 km : au lieu d'un maillage monolithique de 2,4 M triangles,
 // le terrain est découpé en 4×4 tuiles partageant le même buffer de sommets (`geo.attributes`).
 // Chaque tuile dispose de 3 niveaux de détail (10 m / 20 m / 40 m) + frustum culling individuel.
+const SMALL_SCREEN = matchMedia('(max-width: 640px)').matches;
 const PHONE = matchMedia('(max-width: 640px), (pointer: coarse)').matches;
 const TILE_STEP = 300; // 3 000 m par tuile (multiple de 4 -> raccords exacts entre LOD 1 / 2 / 4)
 const buildTileIndex = (i0, i1, j0, j1, stride) => {
@@ -336,11 +604,12 @@ const _lodFrustum = new THREE.Frustum();
 const _lodProj = new THREE.Matrix4();
 const _lodPt = new THREE.Vector3();
 const updateTerrainTiles = (forceCoarse = terrainHalf, lockLow = false, isMoving = false) => {
-  cam.updateMatrixWorld();
-  _lodProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  const c = camRig.getActiveCamera();
+  c.updateMatrixWorld();
+  _lodProj.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
   _lodFrustum.setFromProjectionMatrix(_lodProj);
   // Jamais d'allocation/montée stride 1 pendant un déplacement : le fragment shader échantillonne déjà à 5 m / 4K
-  const allowFull = !lockLow && !forceCoarse && !PHONE && !isMoving && cam.position.y < 750;
+  const allowFull = !lockLow && !forceCoarse && !PHONE && !isMoving && c.position.y < 750;
   for (let t = 0; t < terrainTiles.length; t++) {
     const tile = terrainTiles[t];
     if (!tile.mesh) continue;
@@ -351,8 +620,8 @@ const updateTerrainTiles = (forceCoarse = terrainHalf, lockLow = false, isMoving
     if (lockLow) {
       desired = 4;
     } else {
-      tile.box3.clampPoint(cam.position, _lodPt);
-      const dist = cam.position.distanceTo(_lodPt);
+      tile.box3.clampPoint(c.position, _lodPt);
+      const dist = c.position.distanceTo(_lodPt);
       // Hystérésis pour éviter tout basculement répété en bord de seuil pendant la navigation
       const d2In = IS_INTEGRATED_GPU ? 3400 : 5600;
       const d2Out = IS_INTEGRATED_GPU ? 4200 : 6600;
@@ -403,14 +672,14 @@ const gridImageAsync = async g => {
   const half = new Uint16Array(n * 2);
   const rLut = getRawHalfLut(g.scale);
   const rawArr = g.raw, sdfArr = g.sdf;
-  const CHUNK = 900000;
+  const CHUNK = 120000;
   for (let k0 = 0; k0 < n; k0 += CHUNK) {
     const k1 = Math.min(n, k0 + CHUNK);
     for (let k = k0; k < k1; k++) {
       half[2 * k] = rLut[rawArr[k]];
       half[2 * k + 1] = SDF_HALF_LUT[sdfArr[k] + 32768];
     }
-    if (k1 < n) await new Promise(r => setTimeout(r, 0));
+    if (k1 < n) await new Promise(r => setTimeout(r, 4));
   }
   return { data: half, width: g.nx, height: g.nz };
 };
@@ -429,8 +698,8 @@ const gourgueTex = new THREE.DataTexture(gHalf, gourgueMeta.nx, gourgueMeta.nz, 
 gourgueTex.minFilter = gourgueTex.magFilter = THREE.LinearFilter;
 gourgueTex.needsUpdate = true;
 
-// Masque vectoriel du rivage : T = 2 (2 198 × 2 398, ~5 m) sur GPU intégré divise par 4 la VRAM (28 Mo vs 112 Mo) et le temps de boot
-const T = IS_INTEGRATED_GPU ? 2 : (renderer.capabilities.maxTextureSize >= 8192 ? 4 : 3);
+// Masque vectoriel du rivage : T = 2 (2 198 × 2 398, ~5 m) divise par 4 la VRAM (28 Mo vs 112 Mo) et accélère le boot
+const T = 2;
 const mc = document.createElement('canvas');
 mc.width = (nx - 1) * T; mc.height = (nz - 1) * T;
 const mx = mc.getContext('2d');
@@ -449,7 +718,7 @@ maskTex.flipY = false;
 maskTex.minFilter = THREE.LinearMipmapLinearFilter;
 maskTex.generateMipmaps = true;
 maskTex.anisotropy = maxAniso;
-await new Promise(r => requestAnimationFrame(r));
+await yieldFrame();
 
 const rc = document.createElement('canvas'); rc.width = 512; rc.height = 1;
 const rx = rc.getContext('2d', { willReadFrequently: true }), grd = rx.createLinearGradient(0, 0, 512, 0), DMAX = 22;
@@ -471,19 +740,25 @@ rampTex.wrapS = rampTex.wrapT = THREE.ClampToEdgeWrapping;
 const noiseCanvas = (N, octaves, seed) => {
   let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const acc = new Float32Array(N * N);
+  const sm = t => t * t * (3 - 2 * t);
   for (let o = 0; o < octaves; o++) {
-    const g = 4 << o, grid = Array.from({ length: g * g }, rnd), amp = 1 / (1 << o);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const fx = x / N * g, fy = y / N * g, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j;
-      const sm = t => t * t * (3 - 2 * t);
-      const a = grid[j % g * g + i % g], b = grid[j % g * g + (i + 1) % g];
-      const c = grid[(j + 1) % g * g + i % g], d = grid[(j + 1) % g * g + (i + 1) % g];
-      acc[y * N + x] += amp * ((a + (b - a) * sm(u)) * (1 - sm(v)) + (c + (d - c) * sm(u)) * sm(v));
+    const g = 4 << o, grid = new Float32Array(g * g), amp = 1 / (1 << o);
+    for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+    for (let y = 0; y < N; y++) {
+      const fy = (y / N) * g, j = fy | 0, sv = sm(fy - j), j0 = (j % g) * g, j1 = ((j + 1) % g) * g;
+      const row = y * N;
+      for (let x = 0; x < N; x++) {
+        const fx = (x / N) * g, i = fx | 0, su = sm(fx - i), i0 = i % g, i1 = (i + 1) % g;
+        const a = grid[j0 + i0], b = grid[j0 + i1], c = grid[j1 + i0], d = grid[j1 + i1];
+        acc[row + x] += amp * ((a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv);
+      }
     }
   }
   let lo = Infinity, hi = -Infinity;
-  for (const v of acc) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-  return { N, h: acc.map(v => (v - lo) / (hi - lo)) };
+  for (let i = 0; i < acc.length; i++) { const v = acc[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  const inv = 1 / Math.max(hi - lo, 1e-6);
+  for (let i = 0; i < acc.length; i++) acc[i] = (acc[i] - lo) * inv;
+  return { N, h: acc };
 };
 const ln = noiseCanvas(256, 5, 12345), lcv = document.createElement('canvas'); lcv.width = lcv.height = 256;
 const lid = lcv.getContext('2d').createImageData(256, 256);
@@ -502,7 +777,10 @@ const mkOrthoTex = bmp => {
   const t = new THREE.Texture(bmp || blankPx);
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = true;
   t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   t.anisotropy = maxAniso;
   t.needsUpdate = true;
   return t;
@@ -551,52 +829,89 @@ const biomeTex = (() => {
     }
     return out;
   };
+  const rSmooth = blurPass(rCh);
   let gSmooth = blurPass(blurPass(gCh));
   let bSmooth = blurPass(blurPass(bCh));
   const rgba = new Uint8Array(N * N * 4);
   for (let k = 0; k < N * N; k++) {
     const p4 = k * 4;
-    rgba[p4] = Math.min(255, Math.round(rCh[k] * 255));
+    rgba[p4] = Math.min(255, Math.round(rSmooth[k] * 255));
     rgba[p4 + 1] = Math.min(255, Math.round(Math.min(1, gSmooth[k] * 2.4) * 255));
     rgba[p4 + 2] = Math.min(255, Math.round(Math.min(1, bSmooth[k] * 1.9) * 255));
     rgba[p4 + 3] = 255;
   }
   const tex = new THREE.DataTexture(rgba, N, N, THREE.RGBAFormat);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.generateMipmaps = false;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
   return tex;
 })();
 
-// ---------- horizon ground (src/lakeTerrainShaders.js)
-const { groundU, groundMat } = createGroundMaterial({
-  photoFlags, morphShared, landNoise,
+// ---------- texture PBR prairie haute netteté partagée entre lac & horizon Sanguinet
+const grassDetailTex = new THREE.Texture(blankPx);
+grassDetailTex.wrapS = grassDetailTex.wrapT = THREE.RepeatWrapping;
+grassDetailTex.colorSpace = THREE.SRGBColorSpace;
+grassDetailTex.needsUpdate = true;
+
+// ---------- horizon ground (TSL / WebGL2)
+const { groundU, groundMat } = (tslEngine ? tslEngine.createGroundMaterialTSL : createGroundMaterial)({
+  photoFlags, morphShared, landNoise, grassDetailTex,
   orthoWideTex, wideMeta,
   orthoSangTex, sangMeta,
   orthoSouthTex, southMeta,
   orthoNorthTex, northMeta,
 });
 const ground = new THREE.Mesh(buildSurroundGroundGeo({ xmin, zmin, W, D }), groundMat);
+ground.name = 'LandesSurroundHorizon';
 ground.position.y = GROUND_Y;
+ground.receiveShadow = true;
 ground.matrixAutoUpdate = false;
 ground.updateMatrix();
 scene.add(ground);
 
-// ---------- lakebed & shoreline material (src/lakeTerrainShaders.js)
-const { uniforms, bedMat } = createLakebedMaterial({
+// ---------- lakebed & shoreline material (TSL / WebGL2)
+const { uniforms, bedMat } = (tslEngine ? tslEngine.createLakebedMaterialTSL : createLakebedMaterial)({
   photoFlags, morphShared,
-  dataTex, gourgueTex, biomeTex, maskTex, rampTex, landNoise,
+  dataTex, gourgueTex, biomeTex, maskTex, rampTex, landNoise, grassDetailTex,
   xmin, zmin, W, D, uNVec, gourgueMeta, DMAX,
   orthoTex, orthoWideTex, orthoSangTex, orthoPortsTex, orthoSouthTex, orthoNorthTex,
   wideMeta, sangMeta, portsMeta, southMeta, northMeta,
   exag, uCellU, waterDelta,
 });
+const applyGrassDetailTex = tex => {
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (!tex.isCompressedTexture) {
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+  }
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = maxAniso;
+  tex.needsUpdate = true;
+  const prev = uniforms.uGrassDetail.value;
+  uniforms.uGrassDetail.value = tex;
+  uniforms.uHasGrassDetail.value = 1;
+  groundU.uGrassDetail.value = tex;
+  groundU.uHasGrassDetail.value = 1;
+  if (prev && prev !== tex) prev.dispose?.();
+};
+if (OPT.terre) loadTextureAdaptive('/textures_v2/ground_tiles/lawn_meadow_albedo.webp', {
+  srgb: true,
+  wrapS: THREE.RepeatWrapping,
+  wrapT: THREE.RepeatWrapping,
+  anisotropy: maxAniso,
+  fallbackUrl: '/textures/pbr/grass_albedo.webp',
+}).then(applyGrassDetailTex).catch(() => {});
 window.__u = uniforms;
 const bedGroup = new THREE.Group();
+bedGroup.name = 'LakebedTerrainLOD';
 bedGroup.matrixAutoUpdate = false;
 bedGroup.updateMatrix();
 for (const tile of terrainTiles) {
   const m = new THREE.Mesh(tile.tGeo, bedMat);
+  m.name = `LakebedTile_${tile.i0}_${tile.j0}`;
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   m.updateMatrix();
@@ -607,38 +922,163 @@ for (const tile of terrainTiles) {
 scene.add(bedGroup);
 setTerrainDetail(PHONE);
 
-// ---------- water surface shader (src/lakeTerrainShaders.js)
-const { waterU, wmat } = createLakeWaterMaterial({
+// ---------- water surface shader (TSL / WebGL2)
+const { waterU, wmat } = (tslEngine ? tslEngine.createLakeWaterMaterialTSL : createLakeWaterMaterial)({
   morphShared, landNoise, dataTex, gourgueTex, maskTex,
-  xmin, zmin, W, D, uNVec, gourgueMeta, waterDelta,
+  xmin, zmin, W, D, uNVec, gourgueMeta, waterDelta, maxAnisotropy: maxAniso,
 });
 const water = new THREE.Mesh(
   new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(xmin + W / 2, 0, zmin + D / 2),
   wmat
 );
+water.name = 'LakeWaterSurface';
 water.renderOrder = 1;
 scene.add(water);
 
 // ---------- sky, sun & PMREM atmospheric environment
-const env = createEnvironment(scene, renderer, waterU, uniforms, { integrated: IS_INTEGRATED_GPU });
+const env = tslEngine
+  ? tslEngine.createEnvironmentTSL(scene, renderer, waterU, uniforms, { integrated: IS_INTEGRATED_GPU, camera: cam })
+  : createEnvironment(scene, renderer, waterU, uniforms, { integrated: IS_INTEGRATED_GPU });
 env.applyHour(+document.getElementById('hour').value);
 
 // ---------- adaptive resolution (direct hardware MSAA + ACESFilmic output: zero extra render targets/passes)
 const quality = createAdaptiveQuality({ renderer, camera: cam });
+quality.setResizeHook((w, h, pr) => postComposer?.setSize?.(w, h, pr));
 ctl.addEventListener('start', () => quality.setInteracting(true));
 ctl.addEventListener('end', () => quality.setInteracting(false));
 window.__quality = quality; window.__renderer = renderer;
 
+mountPostComposerOnce = () => {
+  if (postComposerPromise) return postComposerPromise;
+  if (tslEngine) {
+    postComposer = tslEngine.createLakePostTSL(renderer, scene, camRig.getActiveCamera(), {
+      integrated: IS_INTEGRATED_GPU,
+      isMobile: IS_MOBILE_VIEW,
+      postEnabled: _postEnabledInit || _curTiltUi > 0 || _curBloomUi > 0 || _curGtaoUi,
+      tiltIntensity: _curTiltUi,
+      bloomIntensity: _curBloomUi,
+      gtaoEnabled: _curGtaoUi,
+    });
+    window.__postComposer = postComposer;
+    postComposerPromise = postComposer.ready;
+    return postComposerPromise;
+  }
+  postComposerPromise = import('./lakePostComposer.js').then(({ createLakePostComposer }) => {
+    postComposer = createLakePostComposer(renderer, scene, camRig.getActiveCamera(), {
+      integrated: IS_INTEGRATED_GPU,
+      isMobile: IS_MOBILE_VIEW,
+      postEnabled: _postEnabledInit || _curTiltUi > 0 || _curBloomUi > 0 || _curGtaoUi,
+      tiltIntensity: _curTiltUi,
+      bloomIntensity: _curBloomUi,
+      gtaoEnabled: _curGtaoUi,
+    });
+    window.__postComposer = postComposer;
+    return postComposer.ready.then(comp => {
+      if (comp && !tiltShiftDisposed) {
+        postComposer.setSize(innerWidth, innerHeight, renderer.getPixelRatio());
+        tiltShift.dispose();
+        tiltShiftDisposed = true;
+        idleGate?.wake?.();
+      }
+      return comp;
+    });
+  }).catch(() => null);
+  return postComposerPromise;
+};
+if (_postEnabledInit) {
+  setTimeout(mountPostComposerOnce, 60);
+}
+
 // ---------- lean lake-centric 3D tools & IGN BD TOPO 3D buildings
-loadScreen.setStage('buildings', 'Construction des bâtiments IGN BD TOPO & sites archéologiques…', 0.54);
+loadScreen.setStage('buildings', 'Construction des bâtiments IGN BD TOPO & sites archéologiques…', 0.42);
 await yieldFrame();
-const buildingTints = await fetchT('/data/building_tints.json').then(r => r.json()).catch(() => null);   // couleurs relevées du centre (tools/build_building_tints.py)
+let [
+  buildingFiltersMod,
+  { createArchaeologyLayer },
+  { createCatonScenery },
+  { createBeaurivageScenery },
+  { createSanguinetPortsScenery },
+  { createAsphaltSurface },
+  { createRoadsAndCycleways },
+  { createSanguinetForestAndParks },
+  { createSanguinetGrassLayer },
+  { createShoreFoliage },
+  { createBayWildlife },
+  { createAdminBordersLayer },
+  { createCityLayers },
+  { createSonarAndProfileController },
+] = await sceneryModPromise;
+// Couches non cochées sur le portail : fabrique « vide » (rien n'est téléchargé ni construit)
+if (!OPT.decors) createCatonScenery = createBeaurivageScenery = createSanguinetPortsScenery = createArchaeologyLayer = createBayWildlife = createAdminBordersLayer = makeNullLayer;
+if (!OPT.routes) createRoadsAndCycleways = createAsphaltSurface = makeNullLayer;
+if (!OPT.arbres) createSanguinetForestAndParks = makeNullLayer;
+if (!OPT.vegetation) createSanguinetGrassLayer = createShoreFoliage = makeNullLayer;
+if (!OPT.batiments) createCityLayers = makeNullLayer;
+const {
+  isReplacedBuilding, isCatonKioskBuilding, isCafeDuLacBuilding, isMuseeDuLacBuilding,
+  isNauticalClubBuilding, isSanguinetCenterBuilding, isOreadesBuilding, isRueGrandsLacsBuilding,
+  isExtraCenterBuilding, isRueEgliseBuilding, isSanguinetVilleBuilding, isSanguinetLakesideBuilding,
+  isPlaceMairieBuilding, isSanguinetQuartiersHDBuilding, isSanguinetPatrimoineBuilding,
+  MUSEE_LAC_POS, LE_SHERLOCK_POS, PHARMACIE_POS,
+  RUE_EGLISE_CENTER, SANGUINET_VILLE_CENTER, SANGUINET_LAKESIDE_CENTER,
+} = buildingFiltersMod;
+const isNonHdSanguinetBuilding = b => (
+  !isReplacedBuilding(b) && !isCatonKioskBuilding(b) && !isCafeDuLacBuilding(b) && !isMuseeDuLacBuilding(b)
+  && !isNauticalClubBuilding(b) && !isSanguinetCenterBuilding(b) && !isOreadesBuilding(b) && !isRueGrandsLacsBuilding(b)
+  && !isExtraCenterBuilding(b) && !isRueEgliseBuilding(b) && !isSanguinetVilleBuilding(b)
+  && !isSanguinetLakesideBuilding(b) && !isPlaceMairieBuilding(b) && !isSanguinetQuartiersHDBuilding(b)
+  && !isSanguinetPatrimoineBuilding(b)
+);
+const isSanguinetRealHouse = b => {
+  const cx = b[0] * 0.1, cz = b[1] * 0.1;
+  return cx >= 4150 && cx <= 5450 && cz >= -1350 && cz <= 220 && isNonHdSanguinetBuilding(b) && classifyRealHouseFootprint(b) !== null;
+};
 const ignBuildings = createIGNBuildings(scene, {
   tints: buildingTints,
-  buildingsData: buildingsData.filter(b => !isReplacedBuilding(b) && !isCatonKioskBuilding(b) && !isCafeDuLacBuilding(b) && !isMuseeDuLacBuilding(b) && !isNauticalClubBuilding(b) && !isSanguinetCenterBuilding(b) && !isOreadesBuilding(b) && !isRueGrandsLacsBuilding(b) && !isExtraCenterBuilding(b) && !isRueEgliseBuilding(b) && !isSanguinetVilleBuilding(b) && !isSanguinetLakesideBuilding(b)),   // repères bourg, ports, paillotes & camping Les Oréades modélisés à part
+  buildingsData: buildingsData.filter(b => isNonHdSanguinetBuilding(b) && !isSanguinetRealHouse(b)),   // repères bourg, ports, paillotes, camping Les Oréades & maisons 3D modélisés à part
   getLandInfoAt, uniforms, groundU, groundY: GROUND_Y,
 });
-if (IS_INTEGRATED_GPU) ignBuildings.mesh.receiveShadow = false;
+ignBuildings.mesh.name = 'IGNBuildings3D';
+ignBuildings.mesh.receiveShadow = true;
+const worldBounds = { x0: xmin + 40, x1: xmin + W - 40, z0: zmin + 40, z1: zmin + D - 40 };
+const lakeBuildingCollision = makeCollisionIndex(buildingsData, 40);
+for (const [bx, bz, bw, bd, byaw, bh] of [
+  [4923.5, -286.5, 3.6, 3.6, 0.42, 2.8],
+  [4918.0, -282.0, 3.8, 2.6, 0.42, 2.8],
+  [4924.0, -279.0, 3.8, 2.6, 0.42, 2.8],
+  [4930.0, -276.0, 3.8, 2.6, 0.42, 2.8],
+  [4921.0, -272.0, 3.8, 2.6, -2.72, 2.8],
+  [4927.0, -269.0, 3.8, 2.6, -2.72, 2.8],
+]) lakeBuildingCollision.addBoxCollider(bx, bz, bw, bd, byaw, bh);
+const lakeObstacleIndex = makeObstacleIndex([], 24);
+for (const treeArr of [sanguinetForestTreesData, catonTreesData, beaurivageTreesData, sanguinetPortsTreesData]) {
+  if (!Array.isArray(treeArr)) continue;
+  for (let i = 0; i < treeArr.length; i++) {
+    const t = treeArr[i];
+    if (!t || !Number.isFinite(t[0]) || !Number.isFinite(t[1])) continue;
+    if (!lakeBuildingCollision(t[0], t[1], 0.35)) lakeObstacleIndex.add(t[0], t[1], 0.30, 'tree');
+  }
+}
+const walkBuildingColliders = [];
+for (let i = 0; i < buildingsData.length; i++) {
+  const [cxDm, czDm, , relPts] = buildingsData[i];
+  const cx = cxDm * 0.1, cz = czDm * 0.1;
+  if (cx < 2600 || cx > 6300 || cz < -2100 || cz > 950) continue;
+  const nPts = relPts.length >> 1;
+  if (nPts < 3) continue;
+  const pts = new Float32Array(nPts * 2);
+  let maxR2 = 0;
+  for (let k = 0; k < nPts; k++) {
+    const px = cx + relPts[2 * k] * 0.1;
+    const pz = cz + relPts[2 * k + 1] * 0.1;
+    pts[2 * k] = px;
+    pts[2 * k + 1] = pz;
+    const d2 = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
+    if (d2 > maxR2) maxR2 = d2;
+  }
+  const rMax = Math.sqrt(maxR2) + 0.55;
+  walkBuildingColliders.push({ cx, cz, rMaxSq: rMax * rMax, pts });
+}
 await yieldFrame();
 const cursor3D = createSoundingCursor(scene);
 const transect = createTransectTool(scene, sampleDepthAt);
@@ -678,7 +1118,7 @@ const sampleGroundYAt = (wx, wz) => {
   if (edgeCells < 26) y = y + (GROUND_Y - y) * (1 - smooth(0, 26, edgeCells));
   return y;
 };
-loadScreen.setStage('ports', 'Construction des ports & plages 3D (Caton, Beau-Rivage, Estey)…', 0.68);
+loadScreen.setStage('ports', 'Construction des ports & plages 3D (Caton, Beau-Rivage, Estey)…', 0.52);
 await yieldFrame();
 const catonScenery = createCatonScenery(scene, {
   bounds: { cx: 4640, cz: -1410, len: 960, wid: 480 },
@@ -693,8 +1133,14 @@ const catonScenery = createCatonScenery(scene, {
 catonScenery.updateLayout(Boolean(document.getElementById('drylake') && document.getElementById('drylake').checked));
 await yieldFrame();
 
-// Port de Beaurivage 3D scenery (Street View + Z=18 ortho + 1 895 real IGN LiDAR HD trees)
-const beaurivageScenery = createBeaurivageScenery(scene, {
+// Port de Beaurivage : remplacé dans carte.html par l'asset HD complet port_beaurivage_port/veg.glb
+// (chargé dans sanguinetQuartiersHD.js à 4850, 0, -280 ; beaurivageProps.js conservé intact pour ports.html/gourgue.js).
+const beaurivageScenery = (() => {
+  const root = new THREE.Group();
+  root.name = 'BeaurivageSceneryReplacedStub';
+  return { root, setVisible() {}, updateLayout() {}, update() {}, dispose() {} };
+})();
+/* const beaurivageScenery = createBeaurivageScenery(scene, {
   treesData: Array.isArray(beaurivageTreesData) ? beaurivageTreesData : [],
   sampleDepthAt,
   sampleRawDepthAt,
@@ -704,7 +1150,7 @@ const beaurivageScenery = createBeaurivageScenery(scene, {
   sampleGroundYAt,
   getWaterY,
 });
-beaurivageScenery.updateLayout(Boolean(document.getElementById('drylake') && document.getElementById('drylake').checked));
+beaurivageScenery.updateLayout(Boolean(document.getElementById('drylake') && document.getElementById('drylake').checked)); */
 await yieldFrame();
 
 // Halte du Pavillon + Port de l'Estey 3D beaches, borders, dikes, 5 pontoons, boats & 2 145 real LiDAR trees
@@ -746,25 +1192,45 @@ const sampleSurfaceYAt = (wx, wz) => {
 };
 
 // 3D Roads, Cycleways, Parkings, Cars, Plazas, Cemetery & Streetlamps
-loadScreen.setStage('land', 'Construction des routes, pistes cyclables & forêt des Landes…', 0.80);
+loadScreen.setStage('land', 'Construction des routes, pistes cyclables & forêt des Landes…', 0.62);
 await yieldFrame();
-const asphalt = IS_INTEGRATED_GPU ? null : createAsphaltSurface({ maxAniso });
+const asphalt = createAsphaltSurface({ maxAniso });
+// Exclut la voirie procédurale à l'intérieur de port_beaurivage HD (qui possède déjà ses propres routes OSM & parking),
+// et exclut les dalles de parking/places procédurales superposées sur les quartiers HD du bourg (zéro tache noire / doublon).
+const inPortBeaurivageHd = (x, z) => x >= 4782 && x <= 5158 && z >= -928 && z <= -602;
+const inBourgHdParkingZone = (x, z) =>
+  (x >= 4465 && x <= 4625 && z >= -155 && z <= -32)       // Intermarché SUPER HD
+  || (x >= 4825 && x <= 5000 && z >= -390 && z <= -80)    // Place de la Mairie + Place du Marché + L'Amassa + École + Café du Lac
+  || (x >= 4670 && x <= 4765 && z >= -180 && z <= 5)      // Parkings rue_mairie_intermarche HD
+  || (x >= 5050 && x <= 5130 && z >= -475 && z <= -395)   // Parkings rue_cafe_eglise HD
+  || (x >= 5185 && x <= 5225 && z >= -720 && z <= -680);  // Parking rue_eglise_lac HD
 const roadsLayer = createRoadsAndCycleways(scene, {
   data: roadsCyclewaysData,
   sampleGroundYAt: sampleSurfaceYAt,
+  clipFilter: (x, z) => !inPortBeaurivageHd(x, z),
+  parkingClipFilter: (x, z) => !inBourgHdParkingZone(x, z),
   maxAniso,
   asphalt,
 });
 roadsLayer.updateLayout();
+lakeObstacleIndex.addMany(roadsLayer.colliders);
 await yieldFrame();
 
 // Sanguinet 3D woodland (maritime pines, oaks & town umbrella pines) + vector sports pitches & tennis courts
+const isInsideHdCoveredForest = t =>
+  (t[0] >= 4840 && t[0] <= 4955 && t[1] >= -235 && t[1] <= -105) // Place du Marché + L'Amassa + École
+  || inPortBeaurivageHd(t[0], t[1])                               // Port de Beaurivage HD (arbres LiDAR + fond déjà dans le GLB)
+  || (t[0] >= 4920 && t[0] <= 5185 && t[1] >= -525 && t[1] <= -265); // Corridor HD Mairie → Café du Lac → Église (arbres déjà instanciés dans les GLB)
+const cleanForestTrees = Array.isArray(sanguinetForestTreesData)
+  ? sanguinetForestTreesData.filter(t => !isInsideHdCoveredForest(t))
+  : [];
 const sanguinetForestLayer = createSanguinetForestAndParks(scene, {
-  treesData: Array.isArray(sanguinetForestTreesData)
-    ? (PHONE ? sanguinetForestTreesData.filter((_, i) => i % 2 === 0) : sanguinetForestTreesData)
-    : [],
+  treesData: PHONE ? cleanForestTrees.filter((_, i) => i % 2 === 0) : cleanForestTrees,
   parksData: (Array.isArray(sanguinetParksData) ? sanguinetParksData : [])
     .filter(p => !(p.kind === 'pitch' && p.pts.some(([x, z]) => sampleSdfAt(x, z) > -15))),
+  buildingsData,
+  roadsData: roadsCyclewaysData,
+  sampleSdfAt,
   sampleGroundYAt: sampleSurfaceYAt,
 });
 sanguinetForestLayer.updateLayout();
@@ -773,19 +1239,27 @@ const shoreFoliage = createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt: s
 const sanguinetGrassLayer = createSanguinetGrassLayer(scene, {
   sampleGroundYAt: sampleSurfaceYAt,
   sampleSdfAt,
-  roadPaths: [...(roadsCyclewaysData?.main || []), ...(roadsCyclewaysData?.local || [])],
+  roadPaths: [
+    ...(roadsCyclewaysData?.main || []),
+    ...(roadsCyclewaysData?.local || []),
+    ...(roadsCyclewaysData?.cycle || []),
+    ...(roadsCyclewaysData?.foot || []),
+  ],
   buildingsData,
-  grassCount: PHONE ? 1400 : 3600,
-  flowerCount: PHONE ? 250 : 700,
+  grassCount: PHONE ? 1800 : 6500,
+  flowerCount: PHONE ? 250 : 850,
+  fadeRange: PHONE ? [180, 260] : [260, 390],
 });
 // Vie côtière animée (12 goélands landais pilotés par THREE.AnimationMixer au-dessus de la baie)
 const bayWildlife = createBayWildlife(scene);
 
 // Tous les quartiers HD du bourg, rochers côtiers & piétons/cyclistes sont masqués par farCull à HOME (> 1,9 km)
 // et pendant l'intro : ils sont chargés en différé après l'intro (−270 Ko JS brut, −95 Ko gz & boot 100 % fluide).
-let townSidewalks = null, lakeRocksHD = null, stadiumStand = null, cafeDuLac = null, museeDuLac = null;
+let townSidewalks = null, lakeRocksHD = null, lakeShorePropsHQ = null, stadiumStand = null, cafeDuLac = null, museeDuLac = null;
 let nauticalClubs = null, sanguinetCenter = null, rueGrandsLacs = null, leSherlock = null, sanguinetAssetsHD = null;
 let rueEglise = null, sanguinetVille = null, sanguinetLakeside = null, sanguinetLivingWorld = null, campingOreades = null;
+let placeMairieHD = null, placeDuMarcheHD = null, sanguinetStreetScenery = null, sanguinetRealHouses = null, landmarksHdRoot = null;
+let sanguinetQuartiersHD = null, sanguinetPatrimoine = null, sanguinetCadastrePlots = null, retroFoliage = null;
 let sanguinetHdPromise = null, sanguinetHdDone = false, lakeDecorDone = false;
 const releaseDeferredGeoData = () => {
   const decorWanted = Boolean(getState('decor')?.wanted);
@@ -794,112 +1268,266 @@ const releaseDeferredGeoData = () => {
     roadsCyclewaysData = null;
   }
 };
-const ensureSanguinetHdPack = () => {
+const ensureSanguinetHdPack = (onStageProgress = null) => {
   if (sanguinetHdPromise) return sanguinetHdPromise;
   sanguinetHdPromise = (async () => {
-    const [
+    const report = (stage, label, frac) => {
+      try { onStageProgress?.(stage, label, frac); } catch {}
+    };
+    report('bourg', 'Chargement des modules 3D du bourg de Sanguinet…', 0.68);
+    let [
       { createTownSidewalks },
       { createLakeRocksHD },
+      { createLakeShorePropsHQ },
       { createStadiumStand },
-      { createCafeDuLac },
       { createMuseeDuLac },
       { createNauticalClubs },
-      { createSanguinetCenter },
       { createRueGrandsLacs },
       { createLeSherlock },
       { createSanguinetAssetsHD },
       { createCampingOreades },
-      { createRueEgliseSanguinet },
-      { createSanguinetVilleHD },
+      { createSanguinetQuartiersHD },
       { createSanguinetLakesideHD },
       { createSanguinetLivingWorld },
+      { createPlaceMairieHD },
+      { createPlaceDuMarcheHD },
+      { createSanguinetStreetScenery },
+      { createSanguinetPatrimoineDecors },
+      { createSanguinetCadastrePlots },
+      houseFleetMod,
+      landmarksMod,
+      foliageMod,
+      { mountRetroFoliageV2 },
     ] = await Promise.all([
       import('./townSidewalks.js'),
       import('./lakeRocksHD.js'),
+      import('./lakeShorePropsHQ.js'),
       import('./stadiumStand.js'),
-      import('./cafeDuLac.js'),
       import('./museeDuLacBuilding.js'),
       import('./nauticalClubs.js'),
-      import('./sanguinetCenter.js'),
       import('./rueGrandsLacs.js'),
       import('./leSherlockBuilding.js'),
       import('./sanguinetAssetsHD.js'),
       import('./campingOreades.js'),
-      import('./rueEgliseSanguinet.js'),
-      import('./sanguinetVilleHD.js'),
+      import('./sanguinetQuartiersHD.js'),
       import('./sanguinetLakesideHD.js'),
       import('./sanguinetLivingWorld.js'),
+      import('./placeMairieHD.js'),
+      import('./placeDuMarcheHD.js'),
+      import('./sanguinetStreetScenery.js'),
+      import('./sanguinetPatrimoineDecors.js'),
+      import('./sanguinetCadastrePlots.js'),
+      import('./houseFleetAssets.js'),
+      import('./landmarks.js'),
+      import('./foliageTreeUpgrade.js'),
+      import('./retroWorldPropsV2.js'),
     ]);
-    // Étale la construction par frames sans bloquer sur waitUnpaused() :
-    // garantit que les 15 quartiers HD sont prêts avant la scène « Centre-ville » de la visite guidée (27,6 s).
-    await nextFrame();
+    if (!OPT.routes) createTownSidewalks = makeNullLayer;
+    if (!OPT.batiments) createStadiumStand = createMuseeDuLac = createNauticalClubs = createRueGrandsLacs = createLeSherlock = createSanguinetAssetsHD = createCampingOreades = createSanguinetQuartiersHD = createSanguinetLakesideHD = createPlaceMairieHD = createPlaceDuMarcheHD = makeNullLayer;
+    if (!OPT.decors) createLakeRocksHD = createLakeShorePropsHQ = createSanguinetStreetScenery = createSanguinetPatrimoineDecors = createSanguinetCadastrePlots = createSanguinetLivingWorld = makeNullLayer;
+    if (!OPT.arbres) mountRetroFoliageV2 = makeNullLayer;
+    let { loadLandmarks, loadingTelemetry } = landmarksMod;
+    if (!OPT.batiments) loadLandmarks = async () => ({});
+    if (loadingTelemetry) globalThis.__loadingTelemetry = loadingTelemetry;
+    report('bourg', 'Construction de la Place du Marché, des quartiers HD & voirie…', 0.73);
+    await new Promise(r => setTimeout(r, 4));
     townSidewalks = createTownSidewalks(scene, { roadsData: roadsCyclewaysData, buildingsData, sampleGroundYAt: sampleSurfaceYAt, maxAniso });
-    cullByDistance(townSidewalks.root, PHARMACIE_POS.x, PHARMACIE_POS.z, 1850);
+    cullByDistance(townSidewalks.root, 4850, -350, 1650);
     lakeRocksHD = createLakeRocksHD(scene, { sampleSdfAt, sampleGroundYAt: sampleSurfaceYAt, maxAniso });
-    cullByDistance(lakeRocksHD.root, 4350, -820, 2900);
-    await nextFrame();
+    cullByDistance(lakeRocksHD.root, 4350, -820, 2200);
+    lakeShorePropsHQ = createLakeShorePropsHQ(scene, { sampleGroundYAt: sampleSurfaceYAt, getWaterY, maxAniso });
+    cullByDistance(lakeShorePropsHQ.root, 4100, -900, 3200);
+    await new Promise(r => setTimeout(r, 4));
 
     stadiumStand = createStadiumStand(scene, { buildingsData, sampleGroundYAt: sampleSurfaceYAt });
-    cullByDistance(stadiumStand.root, 4244, -282, 2100);
-    cafeDuLac = createCafeDuLac(scene, { buildingsData, sampleGroundYAt: sampleSurfaceYAt });
-    cullByDistance(cafeDuLac.root, 4963, -306, 1800);
+    cullByDistance(stadiumStand.root, 4244, -282, 3600);
     museeDuLac = createMuseeDuLac(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso });
-    cullByDistance(museeDuLac.root, MUSEE_LAC_POS.x, MUSEE_LAC_POS.z, 1950);
+    cullByDistance(museeDuLac.root, MUSEE_LAC_POS.x, MUSEE_LAC_POS.z, 3800);
     nauticalClubs = createNauticalClubs(scene, { buildingsData, sampleGroundYAt: sampleSurfaceYAt });
-    cullByDistance(nauticalClubs.root, 3950, -700, 2450);
-    await nextFrame();
+    cullByDistance(nauticalClubs.root, 3950, -700, 3800);
+    await new Promise(r => setTimeout(r, 4));
 
-    sanguinetCenter = createSanguinetCenter(scene, { buildingsData, sampleGroundYAt: sampleSurfaceYAt });
-    cullByDistance(sanguinetCenter.root, 5015, -395, 1850);
-    rueGrandsLacs = createRueGrandsLacs(scene, { sampleGroundYAt: sampleSurfaceYAt, surfaces: !IS_INTEGRATED_GPU, maxAniso });
-    cullByDistance(rueGrandsLacs.root, 4800, -135, 1850);
-    leSherlock = createLeSherlock(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso });
-    cullByDistance(leSherlock.root, LE_SHERLOCK_POS.x, LE_SHERLOCK_POS.z, 1850);
+    // Nouveaux quartiers HD GLB du bourg (Café du Lac → Église, Rond-point Mairie, Mairie → Intermarché, Église → Lac, Intermarché SUPER)
+    sanguinetQuartiersHD = createSanguinetQuartiersHD(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso });
+    cullByDistance(sanguinetQuartiersHD.root, 4920, -340, 4400);
+    rueGrandsLacs = createRueGrandsLacs(scene, { sampleGroundYAt: sampleSurfaceYAt, surfaces: true, maxAniso });
+    cullByDistance(rueGrandsLacs.root, 4800, -135, 4200);
+    leSherlock = createLeSherlock(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso, nightLight: true });
+    cullByDistance(leSherlock.root, LE_SHERLOCK_POS.x, LE_SHERLOCK_POS.z, 3800);
     sanguinetAssetsHD = createSanguinetAssetsHD(scene, {
       sampleGroundYAt: sampleSurfaceYAt,
       maxAniso,
-      onPharmacieReady: () => {
-        const oldP = sanguinetCenter?.root?.getObjectByName('pharmacie-sanguinet');
-        if (oldP) oldP.visible = false;
-      },
+      nightLights: true,
+      skipOverlappedPavillon: true,
     });
-    cullByDistance(sanguinetAssetsHD.root, PHARMACIE_POS.x, PHARMACIE_POS.z, 1850);
-    campingOreades = createCampingOreades(scene, { buildingsData, sampleGroundYAt: sampleSurfaceYAt });
-    cullByDistance(campingOreades.root, 4860, -1710, 2050);
-    await nextFrame();
-
-    rueEglise = createRueEgliseSanguinet(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso });
-    cullByDistance(rueEglise.root, RUE_EGLISE_CENTER.x, RUE_EGLISE_CENTER.z, 1850);
-    await nextFrame();
-    sanguinetVille = createSanguinetVilleHD(scene, { sampleGroundYAt: sampleSurfaceYAt, roadsData: roadsCyclewaysData, buildingsData, maxAniso });
-    cullByDistance(sanguinetVille.root, SANGUINET_VILLE_CENTER.x, SANGUINET_VILLE_CENTER.z, 2200);
-    await nextFrame();
-    sanguinetLakeside = createSanguinetLakesideHD(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso });
-    cullByDistance(sanguinetLakeside.root, SANGUINET_LAKESIDE_CENTER.x, SANGUINET_LAKESIDE_CENTER.z, 2700);
-    await nextFrame();
-    sanguinetLivingWorld = createSanguinetLivingWorld(scene, {
-      roadsData: roadsCyclewaysData,
+    cullByDistance(sanguinetAssetsHD.root, PHARMACIE_POS.x, PHARMACIE_POS.z, 3800);
+    placeMairieHD = createPlaceMairieHD(scene, {
       sampleGroundYAt: sampleSurfaceYAt,
-      pedCount: 48,
-      cyclistCount: 18,
-      enableCastShadow: false,
+      maxAniso,
+      nightLights: true,
+      skipOverlappedQuartiers: true,
     });
-    cullByDistance(sanguinetLivingWorld.root, SANGUINET_VILLE_CENTER.x, SANGUINET_VILLE_CENTER.z, 1350);
+    cullByDistance(placeMairieHD.root, 4915, -325, 3800);
+    placeDuMarcheHD = createPlaceDuMarcheHD(scene, {
+      sampleGroundYAt: sampleSurfaceYAt,
+      maxAniso,
+      nightLights: true,
+    });
+    cullByDistance(placeDuMarcheHD.root, 4870.5, -136.5, 3800);
+    campingOreades = createCampingOreades(scene, { buildingsData, sampleGroundYAt: sampleSurfaceYAt });
+    cullByDistance(campingOreades.root, 4860, -1710, 3400);
+    await new Promise(r => setTimeout(r, 4));
+    sanguinetStreetScenery = createSanguinetStreetScenery(scene, {
+      roadsData: roadsCyclewaysData,
+      buildingsData,
+      sampleGroundYAt: sampleSurfaceYAt,
+      isMobile: PHONE,
+      maxAniso,
+      skipResidentialFences: true,
+    });
+    cullByDistance(sanguinetStreetScenery.root, 4550, -250, 3600);
+    sanguinetCadastrePlots = createSanguinetCadastrePlots(scene, {
+      sampleGroundYAt: sampleSurfaceYAt,
+      cullByDistance,
+      isMobile: PHONE,
+      maxAniso,
+    });
+    sanguinetPatrimoine = createSanguinetPatrimoineDecors(scene, {
+      sampleGroundYAt: sampleSurfaceYAt,
+      getWaterY,
+      cullByDistance,
+    });
+    for (const mod of [sanguinetAssetsHD, placeDuMarcheHD, sanguinetStreetScenery, sanguinetPatrimoine]) {
+      lakeObstacleIndex.addMany(mod?.colliders);
+    }
+    {
+      const roadPtLookup = houseFleetMod.createRoadPointLookup(roadsCyclewaysData);
+      const houseSpecs = buildingsData
+        .filter(b => isSanguinetRealHouse(b))
+        .map(b => houseFleetMod.classifyRealHouseFootprint(b, {
+          sampleGroundYAt: sampleSurfaceYAt,
+          nearestRoadPointFn: roadPtLookup,
+          buildingTints,
+        }))
+        .filter(Boolean);
+      if (houseSpecs.length) {
+        sanguinetRealHouses = houseFleetMod.mountRealHouses(scene, houseSpecs, {
+          name: 'SanguinetRealHouses3D',
+          castShadow: !PHONE,
+          receiveShadow: true,
+          maxAniso,
+        });
+        cullByDistance(sanguinetRealHouses.root, 4850, -350, 4200);
+      }
+    }
+    await new Promise(r => setTimeout(r, 4));
+    sanguinetLakeside = createSanguinetLakesideHD(scene, { sampleGroundYAt: sampleSurfaceYAt, maxAniso, skipBeaurivage: true });
+    cullByDistance(sanguinetLakeside.root, SANGUINET_LAKESIDE_CENTER.x, SANGUINET_LAKESIDE_CENTER.z, 3600);
+    await new Promise(r => setTimeout(r, 4));
+    // Piétons, cyclistes et circulation : désactivés pour l'instant (src/appScope.js)
+    sanguinetLivingWorld = (APP_SCOPE.people || APP_SCOPE.cars) ? createSanguinetLivingWorld(scene, {
+      roadsData: roadsCyclewaysData,
+      buildingsData,
+      sampleGroundYAt: sampleSurfaceYAt,
+      pedCount: PHONE ? 38 : 76,
+      cyclistCount: PHONE ? 12 : 24,
+      enableCastShadow: !PHONE,
+    }) : null;
+    if (sanguinetLivingWorld) cullByDistance(sanguinetLivingWorld.root, 4350, -550, 2000);
+    retroFoliage = mountRetroFoliageV2(scene, {
+      bounds: { x0: 4100, x1: 5440, z0: -1600, z1: 300 },
+      sampleGroundYAt: sampleSurfaceYAt,
+      sampleSdfAt,
+      roadPaths: [
+        ...(roadsCyclewaysData?.main || []),
+        ...(roadsCyclewaysData?.local || []),
+        ...(roadsCyclewaysData?.cycle || []),
+        ...(roadsCyclewaysData?.foot || []),
+      ],
+      buildingsData,
+      skipZones: [{ x0: 4780, x1: 5160, z0: -930, z1: -600 }],
+      maxAniso,
+      isMobile: PHONE,
+    });
+    cullByDistance(retroFoliage.root, 4850, -550, 2200);
+
+    // Modèles GLB sculptés Mairie de Sanguinet & Église Saint-Sauveur chargés avant ouverture de la carte
+    const landmarksTask = loadLandmarks().then(lms => {
+      if (lakeDecor) return;
+      landmarksHdRoot = new THREE.Group();
+      landmarksHdRoot.name = 'SanguinetLandmarksHD';
+      scene.add(landmarksHdRoot);
+      if (lms.mairie_sanguinet) {
+        const mObj = lms.mairie_sanguinet.clone(true);
+        const pts = [[4880.2, -299.3], [4873.0, -305.5], [4879.7, -305.7], [4882.6, -309.1], [4913.9, -334.6],
+          [4905.3, -304.7], [4889.2, -299.3], [4871.7, -324.4], [4880.8, -336.5], [4904.1, -350.8]];
+        const yMax = Math.max(...pts.map(([gx, gz]) => sampleSurfaceYAt(gx, gz))) + 0.02;
+        mObj.position.set(4905.4, yMax, -328.2);
+        landmarksHdRoot.add(mObj);
+        const oldM = sanguinetCenter?.root?.getObjectByName('mairie-musee-sanguinet');
+        if (oldM) oldM.visible = false;
+      }
+      if (lms.eglise_saint_sauveur) {
+        const eObj = lms.eglise_saint_sauveur.clone(true);
+        eObj.position.set(5129.5, sampleSurfaceYAt(5129.5, -486.7), -486.7);
+        eObj.rotation.y = 0.467;
+        landmarksHdRoot.add(eObj);
+        const oldE = sanguinetCenter?.root?.getObjectByName('eglise-saint-sauveur');
+        if (oldE) oldE.visible = false;
+      }
+      cullByDistance(landmarksHdRoot, 5015, -405, 4600);
+      renderer.shadowMap.needsUpdate = true;
+    }).catch(() => {});
+
+    // Attend tous les GLB, textures PBR (tuiles Poly Haven, façades, rues) et arbres du pack avant d'ouvrir la carte
+    report('textures', 'Chargement des modèles 3D, tuiles canal PBR & végétation…', 0.78);
+    const assetTasks = [
+      { label: 'Église & Mairie HD', p: landmarksTask },
+      { label: 'Quartiers HD du bourg (GLB)', p: sanguinetQuartiersHD?.ready },
+      { label: 'Avenue des Grands Lacs & textures PBR', p: rueGrandsLacs?.ready },
+      { label: 'Place du Marché & halle', p: placeDuMarcheHD?.ready },
+      { label: 'Place de la Mairie & décors', p: placeMairieHD?.ready },
+      { label: 'Commerces HD & voirie', p: sanguinetAssetsHD?.ready },
+      { label: 'Patrimoine, villas & équipements de Sanguinet', p: sanguinetPatrimoine?.ready },
+      { label: 'Parcelles cadastrales, haies, murets & piscines', p: sanguinetCadastrePlots?.ready },
+      { label: 'Musée du Lac & Le Sherlock', p: Promise.all([museeDuLac?.ready, leSherlock?.ready]) },
+      { label: 'Arbres & végétation 3D', p: Promise.all([OPT.arbres ? foliageMod?.getPackTrees?.() : null, retroFoliage?.ready]) },
+    ].filter(t => t.p);
+
+    let doneAssets = 0;
+    const totalAssets = Math.max(1, assetTasks.length);
+    const trackedAll = Promise.allSettled(assetTasks.map(t =>
+      Promise.resolve(t.p).finally(() => {
+        doneAssets++;
+        const frac = 0.78 + (doneAssets / totalAssets) * 0.14;
+        report('textures', `Assets & textures PBR (${doneAssets}/${totalAssets}) : ${t.label}…`, frac);
+      })
+    ));
+    // Garde-fou : ne bloque jamais indéfiniment si une ressource réseau échoue
+    await Promise.race([trackedAll, new Promise(r => setTimeout(r, 14000))]);
+
+    placeMairieHD?.updateLayout?.();
+    placeDuMarcheHD?.updateLayout?.();
+    sanguinetQuartiersHD?.updateLayout?.();
+    sanguinetPatrimoine?.updateLayout?.();
+    sanguinetCadastrePlots?.updateLayout?.();
+    rueGrandsLacs?.updateLayout?.();
 
     const refScaleY = riseRoots[0]?.scale?.y ?? 1;
     for (const r of [
-      stadiumStand.root, cafeDuLac.root, museeDuLac.root, nauticalClubs.root,
-      sanguinetCenter.root, rueGrandsLacs.root, leSherlock.root, sanguinetAssetsHD.root, campingOreades.root,
+      stadiumStand?.root, cafeDuLac?.root, museeDuLac?.root, nauticalClubs?.root,
+      sanguinetCenter?.root, sanguinetQuartiersHD?.root, sanguinetPatrimoine?.root, sanguinetCadastrePlots?.root, rueGrandsLacs?.root, leSherlock?.root, sanguinetAssetsHD?.root,
+      placeMairieHD?.root, placeDuMarcheHD?.root, sanguinetStreetScenery?.root, campingOreades?.root,
     ]) {
       if (!r) continue;
       r.scale.y = refScaleY;
       riseRoots.push(r);
     }
-    syncSceneryVisibility(true);
+    if (!introCtrl.isActive()) syncSceneryVisibility(true);
     sanguinetHdDone = true;
     releaseDeferredGeoData();
   })().catch(e => {
-    console.warn('[SanguinetHD] chargement différé :', e);
+    console.warn('[SanguinetHD] chargement :', e);
     sanguinetHdDone = true;
     releaseDeferredGeoData();
   });
@@ -918,14 +1546,13 @@ const cullByDistance = (obj, x, z, dist) => {
   g.updateMatrix();
   scene.add(g);
   g.add(obj);
-  farCull.push({ g, x, z, dist });
+  farCull.push({ g, x, z, dist, distSq: dist * dist });
 };
-// Distances recalibrées sur HOME (6480, 1180, -960) : masqués depuis la vue d'accueil (−2 M triangles, −150 draw calls),
-// visibles dès qu'on s'approche ou depuis la vue « Baie » (BAY_VIEW : 1 380–1 590 m de chaque centre).
-cullByDistance(sanguinetPortsScenery.root, 3500, -400, 2400);   // Estey + Pavillon (HOME : 3 255 m)
-cullByDistance(beaurivageScenery.root, 4980, -760, 1750);       // HOME : 1 919 m · BAY : 1 590 m
-cullByDistance(catonScenery.root, 4640, -1410, 2050);           // HOME : 2 231 m · BAY : 1 470 m
-cullByDistance(sanguinetForestLayer.root, 2200, -400, 3400);    // HOME : 4 328 m
+// Distances élargies pour éviter tout pop-in au zoom depuis HOME (les modèles GLB utilisent leurs LOD2 légers au loin)
+cullByDistance(sanguinetPortsScenery.root, 3500, -400, 4200);   // Estey + Pavillon
+cullByDistance(beaurivageScenery.root, 4980, -760, 3800);       // Port de Beaurivage
+cullByDistance(catonScenery.root, 4640, -1410, 3800);           // Plage de Caton
+cullByDistance(sanguinetForestLayer.root, 4100, -550, 5600);    // Couvre tout le bourg, Caton, Beaurivage et l'Estey sans coupure
 
 // Official Landes (40) / Gironde (33) departmental & commune borders
 const adminBordersLayer = createAdminBordersLayer(scene, {
@@ -954,6 +1581,19 @@ const scheduleZoneNav = () => {
           }
           selectPoiEl(null);
           flyTo(HOME.target, HOME.pos, 1200);
+          return true;
+        }
+        // Maquettes retirées : on survole l'emprise de la zone dans la carte au lieu d'ouvrir une autre page
+        if (!MAQUETTES_ACTIVES && z.box) {
+          if ($('z-all') && !$('z-all').checked) {
+            $('z-all').checked = true;
+            if ($('z-bay')) $('z-bay').checked = false;
+            if ($('z-val')) $('z-val').checked = false;
+            applyZoneSelection(false);
+          }
+          selectPoiEl(null);
+          const v = zoneCameraView(z.box);
+          flyTo(new THREE.Vector3(v.target[0], 0, v.target[1]), new THREE.Vector3(v.pos[0], v.pos[1], v.pos[2]), 1300);
           return true;
         }
         return false;
@@ -985,8 +1625,7 @@ else setTimeout(scheduleZoneNav, 1200);
 
 // ---------- clickable 3D POI markers (full lake)
 const POIS = [
-  { name: 'Plage de Caton', lat: 44.4937, lon: -1.0772, dist: 520, kind: 'plage' },
-  { name: 'Port de Beaurivage', lat: 44.4876, lon: -1.0748, dist: 340, kind: 'port' },
+  // Plage de Caton & Port de Beaurivage disposent déjà de leur portail interactif dédié dans EXTRA_PORTALS (zéro doublon d'étiquette)
   { name: "Port de l'Estey", lat: 44.4808, lon: -1.0998, dist: 850, kind: 'port' },
   { name: 'Halte du Pavillon', lat: 44.4859, lon: -1.0842, dist: 700, kind: 'port' },
   { name: 'Baie de Sanguinet', lat: 44.4912, lon: -1.0792, dist: 1400, kind: 'ville' },
@@ -1099,7 +1738,8 @@ const prefetchPage = href => {
   link.href = href;
   document.head.appendChild(link);
 };
-// Bouton 3D interactif au-dessus du Café du Lac (182 Place de la Mairie) : lance le jeu de voiture
+// Portails 3D interactifs dans le décor (accessibles au clic ou en approchant à pied < 34 m)
+const IN_WORLD_PORTALS = [];
 {
   const cafeBtn = document.createElement('button');
   cafeBtn.type = 'button';
@@ -1111,14 +1751,14 @@ const prefetchPage = href => {
   cafeBtn.addEventListener('focus', () => prefetchPage('./jeu.html'), { once: true });
   cafeBtn.onclick = e => {
     e.stopPropagation();
-    showToast('🎮 Lancement du jeu de voiture · Sanguinet Drive !');
+    showToast('Ouverture de Sanguinet Drive (GTA Sanguinet)');
     window.open('./jeu.html', '_blank', 'noopener');
   };
   poiRoot.appendChild(cafeBtn);
   const cafeY = sampleSurfaceYAt(4963, -306) + 10;
   poiItems.unshift({ el: cafeBtn, pos: new THREE.Vector3(4963, cafeY, -306), isCafeGame: true });
+  IN_WORLD_PORTALS.push({ label: 'Café du Lac', actionLabel: 'Lancer Sanguinet Drive', href: './jeu.html', x: 4963, z: -306 });
 }
-// Bouton 3D interactif au-dessus du VRAI bâtiment du Musée du Lac (112 Place de la Mairie / Allée de la Pirogue)
 {
   const museeBtn = document.createElement('button');
   museeBtn.type = 'button';
@@ -1130,12 +1770,42 @@ const prefetchPage = href => {
   museeBtn.addEventListener('focus', () => prefetchPage('./musee.html'), { once: true });
   museeBtn.onclick = e => {
     e.stopPropagation();
-    showToast('🏛️ Ouverture du voyage historique 3D · Musée du Lac !');
+    showToast('Ouverture du voyage historique 3D · Musée du Lac');
     window.open('./musee.html', '_blank', 'noopener');
   };
   poiRoot.appendChild(museeBtn);
   const museeY = sampleSurfaceYAt(MUSEE_LAC_POS.x, MUSEE_LAC_POS.z) + 14;
   poiItems.unshift({ el: museeBtn, pos: new THREE.Vector3(MUSEE_LAC_POS.x, museeY, MUSEE_LAC_POS.z), isMuseeHist: true });
+  IN_WORLD_PORTALS.push({ label: 'Musée du Lac', actionLabel: 'Ouvrir Histoire 3D', href: './musee.html', x: MUSEE_LAC_POS.x, z: MUSEE_LAC_POS.z });
+}
+{
+  const [bx, bz] = toXZ(44.4876, -1.0748);
+  const [cx, cz] = toXZ(44.4937, -1.0772);
+  const [gx, gz] = toXZ(44.4945, -1.1140);
+  const EXTRA_PORTALS = [
+    ...(MAQUETTES_ACTIVES ? [
+      { label: 'Port de Beaurivage', kind: 'port', badge: 'Maquette 3D', actionLabel: 'Ouvrir maquette Ports', href: './ports.html', x: bx + 22, z: bz + 12 },
+      { label: 'Plage de Caton', kind: 'plage', badge: 'Maquette Plage', actionLabel: 'Ouvrir Plage de Caton', href: './caton.html', x: cx - 18, z: cz + 14 },
+    ] : []),
+    { label: 'La Gourgue', kind: 'eau', badge: 'Station terrain', actionLabel: 'Ouvrir Station Gourgue', href: './guide.html', x: gx, z: gz },
+    { label: 'Av. des Grands Lacs', kind: 'ville', badge: 'Route des Lacs', actionLabel: 'Lancer Route des Lacs', href: './balade.html', x: 4760, z: -160 },
+  ];
+  for (const ep of EXTRA_PORTALS) {
+    const pBtn = document.createElement('button');
+    pBtn.type = 'button';
+    pBtn.className = 'poi visite-portal';
+    decoratePoi(pBtn, ep.label, ep.kind, ep.badge);
+    pBtn.addEventListener('pointerenter', () => prefetchPage(ep.href), { once: true, passive: true });
+    pBtn.onclick = e => {
+      e.stopPropagation();
+      showToast(`Ouverture : ${ep.label}`);
+      window.open(ep.href, '_blank', 'noopener');
+    };
+    poiRoot.appendChild(pBtn);
+    const py = sampleSurfaceYAt(ep.x, ep.z) + 10;
+    poiItems.push({ el: pBtn, pos: new THREE.Vector3(ep.x, py, ep.z), isVisitePortal: true });
+    IN_WORLD_PORTALS.push(ep);
+  }
 }
 const projV = new THREE.Vector3();
 
@@ -1239,28 +1909,32 @@ lightPresetBtns.forEach(btn => {
 });
 
 let orthoRequestedOnce = false;
-const ensureOrthoLoaded = () => {
-  if (orthoRequestedOnce) return;
-  orthoRequestedOnce = true;
-  loadOrthoBitmap('ortho_wide_preview')
-    .catch(() => loadOrthoBitmap('ortho_wide'))
-    .then(bmp => {
-      if (bmp && orthoWideTex.image === blankPx) {
-        orthoWideTex.image = bmp;
-        orthoWideTex.dispose();
-        orthoWideTex.needsUpdate = true;
-      }
-    })
-    .catch(() => {});
-  requestDataPart('sang', true);
-  if (!PHONE) {
-    requestDataPart('photo', true);
-    requestDataPart('nord', true);
-    requestDataPart('sud', true);
+let orthoFullRequested = false;
+const ensureOrthoLoaded = (loadFull = false) => {
+  return; // photos IGN : jamais chargées (demande de Low, 08/12/2026) ; le sol utilise les textures d'herbe
+  if (!orthoRequestedOnce) {
+    orthoRequestedOnce = true;
+    loadOrthoBitmap('ortho_wide_preview')
+      .catch(() => loadOrthoBitmap('ortho_wide'))
+      .then(bmp => {
+        if (bmp && orthoWideTex.image === blankPx) {
+          setOrtho(orthoWideTex, bmp, null);
+        }
+      })
+      .catch(() => {});
+  }
+  if (loadFull && !orthoFullRequested) {
+    orthoFullRequested = true;
+    requestDataPart('sang', true);
+    if (!SMALL_SCREEN) {
+      requestDataPart('photo', true);
+      requestDataPart('nord', true);
+      requestDataPart('sud', true);
+    }
   }
 };
 
-const photoWater = v => { if (v > 0) ensureOrthoLoaded();
+const photoWater = (v, fromUser = false) => { if (v > 0) ensureOrthoLoaded(fromUser);
   uniforms.uPhotoWater.value = v / 100;
   $('pwater').value = v;
   $('pwv').textContent = `${Math.round(v)} %`;
@@ -1271,7 +1945,7 @@ const syncLegend = () => {
   const mode = ($('drylake') && $('drylake').checked) ? 'dry' : curWaterStyle;
   syncLegendPalette({ mode, depthStops: DEPTH_STOPS, dMax: DMAX });
 };
-const setWaterStyle = (st, instant = false) => { if (st === 'natural') ensureOrthoLoaded();
+const setWaterStyle = (st, instant = false) => { if (st === 'natural') ensureOrthoLoaded(!instant);
   if (!['bathy', 'natural', 'hybrid'].includes(st)) return;
   for (const b of waterStyleBtns) b.classList.toggle('active', b.dataset.style === st);
   curWaterStyle = st;
@@ -1329,8 +2003,10 @@ const syncNgfMarker = () => {
   if ($('ngf-ref-txt')) $('ngf-ref-txt').textContent = `Réel · ${nf(REAL_NGF, 2)} m`;
 };
 
+const isDecorFarHome = () => cam.position.y > 950 && Math.hypot(cam.position.x - 4350, cam.position.y, cam.position.z + 700) > 2200;
 let sonarFn = null;
 let lakeDecor = null;                // Décors 3D : créés quand la partie « Décors 3D » arrive
+let specialistCtrl = null;
 const syncSceneryVisibility = (needShadow = true) => {
   const lakeOnlyNow = Boolean($('lakeonly') && $('lakeonly').checked);
   const showRoads = !$('roads') || $('roads').checked;
@@ -1345,19 +2021,30 @@ const syncSceneryVisibility = (needShadow = true) => {
   museeDuLac?.setVisible?.(!lakeOnlyNow);
   nauticalClubs?.setVisible?.(!lakeOnlyNow);
   sanguinetCenter?.setVisible?.(!lakeOnlyNow);
+  sanguinetQuartiersHD?.setVisible?.(!lakeOnlyNow);
   rueGrandsLacs?.setVisible?.(!lakeOnlyNow);
   leSherlock?.setVisible?.(!lakeOnlyNow);
   sanguinetAssetsHD?.setVisible?.(!lakeOnlyNow);
+  placeMairieHD?.root && (placeMairieHD.root.visible = !lakeOnlyNow);
+  sanguinetPatrimoine?.root && (sanguinetPatrimoine.root.visible = !lakeOnlyNow);
+  sanguinetCadastrePlots?.setVisible?.(!lakeOnlyNow);
+  placeDuMarcheHD?.setVisible?.(!lakeOnlyNow);
+  sanguinetStreetScenery?.root && (sanguinetStreetScenery.root.visible = !lakeOnlyNow && showRoads);
+  if (landmarksHdRoot) landmarksHdRoot.visible = !lakeOnlyNow && !lakeDecor;
   rueEglise?.setVisible?.(!lakeOnlyNow);
   sanguinetVille?.setVisible?.(!lakeOnlyNow);
+  sanguinetRealHouses?.setVisible?.(!lakeOnlyNow);
   if (sanguinetLakeside) sanguinetLakeside.root.visible = !lakeOnlyNow;
   if (townSidewalks) townSidewalks.root.visible = !lakeOnlyNow;
   if (lakeRocksHD) lakeRocksHD.root.visible = !lakeOnlyNow;
+  if (lakeShorePropsHQ) lakeShorePropsHQ.root.visible = !lakeOnlyNow;
   campingOreades?.setVisible?.(!lakeOnlyNow);
-  sanguinetForestLayer.setVisible(!lakeOnlyNow && uniforms.uPhotoLand.value < 0.55);
+  sanguinetForestLayer.setVisible(!lakeOnlyNow && showDecor);
+  shoreFoliage.setVisible(!lakeOnlyNow && showDecor);
+  if (retroFoliage) retroFoliage.root.visible = !lakeOnlyNow && showDecor;
   adminBordersLayer.setVisible(showBorders);
   specialistCtrl?.updateLayout();
-  if (lakeDecor) lakeDecor.setVisible(!lakeOnlyNow && showDecor);
+  if (lakeDecor) lakeDecor.setVisible(!lakeOnlyNow && showDecor && !isDecorFarHome());
   if (needShadow) renderer.shadowMap.needsUpdate = true;
 };
 const syncWaterDryScenery = () => {
@@ -1366,6 +2053,9 @@ const syncWaterDryScenery = () => {
   catonScenery.updateLayout(isDry);
   beaurivageScenery.updateLayout(isDry);
   sanguinetPortsScenery.updateLayout(isDry);
+  lakeShorePropsHQ?.updateLayout?.(isDry);
+  sanguinetPatrimoine?.updateLayout?.();
+  sanguinetCadastrePlots?.updateLayout?.();
   syncSceneryVisibility();
 };
 const syncArcheoExag = () => {
@@ -1374,6 +2064,7 @@ const syncArcheoExag = () => {
   catonScenery.updateLayout(isDry);
   beaurivageScenery.updateLayout(isDry);
   sanguinetPortsScenery.updateLayout(isDry);
+  lakeShorePropsHQ?.updateLayout?.(isDry);
   roadsLayer.updateLayout();
   townSidewalks?.updateLayout?.();
   sanguinetForestLayer.updateLayout();
@@ -1382,12 +2073,19 @@ const syncArcheoExag = () => {
   museeDuLac?.updateLayout?.();
   nauticalClubs?.updateLayout?.();
   sanguinetCenter?.updateLayout?.();
+  sanguinetQuartiersHD?.updateLayout?.();
   rueGrandsLacs?.updateLayout?.();
   leSherlock?.updateLayout?.();
   sanguinetAssetsHD?.updateLayout?.();
+  placeMairieHD?.updateLayout?.();
+  sanguinetPatrimoine?.updateLayout?.();
+  sanguinetCadastrePlots?.updateLayout?.();
+  placeDuMarcheHD?.updateLayout?.();
   rueEglise?.updateLayout?.();
   sanguinetVille?.updateLayout?.();
+  sanguinetRealHouses?.refresh?.(list => list.map(p => ({ ...p, y: p.computeY ? p.computeY() : p.y })));
   lakeRocksHD?.updateLayout?.();
+  lakeShorePropsHQ?.updateLayout?.(isDry);
   adminBordersLayer.updateLayout();
   if (lakeDecor) lakeDecor.updateLayout();
   syncSceneryVisibility();
@@ -1506,32 +2204,34 @@ const clarity = v => {
 clarity(+$('op').value);
 $('op').oninput = e => clarity(+e.target.value);
 
-photoWater(+$('pwater').value);
-$('pwater').oninput = e => { tweens.cancel('pwater'); photoWater(+e.target.value); };
+photoWater(+$('pwater').value, false);
+$('pwater').oninput = e => { tweens.cancel('pwater'); photoWater(+e.target.value, true); };
 
 
 const syncZone = () => { mz.visible = $('zone') ? $('zone').checked : false; };
 syncZone();
 if ($('zone')) $('zone').onchange = syncZone;
 
-const photoLand = v => { if (v > 0) ensureOrthoLoaded();
+const photoLand = (v, fromUser = false) => { if (v > 0) ensureOrthoLoaded(fromUser);
   const k = THREE.MathUtils.clamp(v / 100, 0, 1);
   uniforms.uPhotoLand.value = k;
   groundU.uPhotoLand.value = k;
   roadsLayer.setPhotoLand(k);
-  if (typeof sanguinetForestLayer !== 'undefined') sanguinetForestLayer.setVisible(!($('lakeonly') && $('lakeonly').checked) && k < 0.55);
+  if (typeof sanguinetForestLayer !== 'undefined') sanguinetForestLayer.setVisible(!($('lakeonly') && $('lakeonly').checked) && (!$('decor') || $('decor').checked));
   if ($('pland')) $('pland').value = Math.round(v);
   if ($('plv')) $('plv').textContent = `${Math.round(v)} %`;
 };
-photoLand($('pland') ? +$('pland').value : 0);
-if ($('pland')) $('pland').oninput = e => photoLand(+e.target.value);
+photoLand($('pland') ? +$('pland').value : 0, false);
+if ($('pland')) $('pland').oninput = e => photoLand(+e.target.value, true);
 
 // Toujours visibles (intensity 0 hors « Lac seul ») pour éviter de changer NUM_DIR_LIGHTS et de recompiler les shaders au basculement
 const UNDER_KEY_INT = 2.2, UNDER_RIM_INT = 1.35;
 const underKey = new THREE.DirectionalLight('#7dd3fc', 0);
+underKey.name = 'LakeOnlyUnderKeyLight';
 underKey.position.set(-4000, -5200, 3500);
 scene.add(underKey);
 const underRim = new THREE.DirectionalLight('#e0f2fe', 0);
+underRim.name = 'LakeOnlyUnderRimLight';
 underRim.position.set(4500, -2800, -4000);
 scene.add(underRim);
 
@@ -1725,7 +2425,12 @@ const stepDryAnim = dt => {
 syncDryLake(true);
 if ($('drylake')) $('drylake').onchange = () => syncDryLake(false);
 
-const syncBldg = () => { const on = $('bldg').checked && !isLakeOnly(); ignBuildings.mesh.visible = on; if (on) ensureSanguinetHdPack(); renderer.shadowMap.needsUpdate = true; };
+const syncBldg = () => {
+  const on = $('bldg').checked && !isLakeOnly();
+  ignBuildings.mesh.visible = on;
+  if (on && cam.position.y < 850 && Math.hypot(cam.position.x - 4950, cam.position.z + 350) < 1350) ensureSanguinetHdPack();
+  renderer.shadowMap.needsUpdate = true;
+};
 syncBldg();
 $('bldg').onchange = syncBldg;
 
@@ -1880,7 +2585,7 @@ const _focusTmp = new THREE.Vector3();
 const pick = e => {
   waterPlane.constant = -getWaterY();
   mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(mouse, cam);
+  ray.setFromCamera(mouse, camRig.getActiveCamera());
   return ray.ray.intersectPlane(waterPlane, hitP) ? pickHit : null;
 };
 
@@ -1905,6 +2610,12 @@ if ($('legend-ticks')) {
     .map(d => `<span style="left:${(d / DMAX * 100).toFixed(2)}%">${d} m</span>`).join('');
 }
 
+let mapClickInterceptor = null;
+const setMapClickInterceptor = fn => {
+  mapClickInterceptor = fn;
+  renderer.domElement.style.cursor = fn ? 'crosshair' : '';
+};
+
 let hoverEv = null, downPos = null, downTime = 0, isDragging = false;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (introCtrl.isActive()) {
@@ -1928,7 +2639,14 @@ renderer.domElement.addEventListener('pointerup', e => {
   const h = pick(e);
   if (!isMeasureMode()) {
     hoverEv = e;
+    if (e.button === 0 && heldMs < 260 && editionsWorkspace?.tryPickStudioEntity?.(e)) {
+      return;
+    }
     if (h && e.button === 0 && heldMs < 260) {
+      if (mapClickInterceptor) {
+        mapClickInterceptor(h.point);
+        return;
+      }
       selectPoiEl(null);
       const d = sampleDepthAt(h.point.x, h.point.z);
       clickPing.trigger(h.point.x, getWaterY(), h.point.z, d > 0.05 ? '#38bdf8' : '#f5b971');
@@ -1991,15 +2709,9 @@ const updateHover = () => {
   }
 };
 
-addEventListener('resize', () => {
-  cam.aspect = innerWidth / innerHeight;
-  cam.updateProjectionMatrix();
-  quality.resize();
-});
-
+// Gestionnaire resize unifié placé après updateViewShiftWant (threejs-camera)
 // ---------- Séquence d'ouverture cinématique en 3 actes continus (src/introSequence.js)
 let lastT = 0;
-let specialistCtrl = null;
 let specialistPromise = null;
 const ensureSpecialistCtrl = () => {
   if (specialistCtrl) return Promise.resolve(specialistCtrl);
@@ -2015,52 +2727,650 @@ const ensureSpecialistCtrl = () => {
   }
   return specialistPromise;
 };
+let hubPanel = null;
+let metiersTools = null;
+let metiersHubPromise = null;
+let editionsWorkspace = null;
+let editionsPromise = null;
+let walkMode = null;
+let walkPromise = null;
+let multiVehicleSandbox = null;
+let mvsPromise = null;
+let tour = null;
+let tourPromise = null;
+let introCtrl = {
+  isActive: () => false,
+  hasSunAnim: () => false,
+  startIntro() {},
+  endIntro() {},
+  stepIntro() {},
+  stepSun() {},
+  cancelSun() {},
+};
+let introLoaded = false;
+let introPromise = null;
+const startIntro = (...a) => introCtrl.startIntro(...a);
+const endIntro = (...a) => introCtrl.endIntro(...a);
+const stepIntro = (...a) => introCtrl.stepIntro(...a);
+const stepSun = (...a) => introCtrl.stepSun(...a);
+const cancelSun = (...a) => introCtrl.cancelSun(...a);
+
+const ensureTour = () => {
+  if (tour) return Promise.resolve(tour);
+  if (!tourPromise) {
+    tourPromise = import('./tour.js').then(({ createTour }) => {
+      tour = createTour({
+        camera: cam,
+        controls: ctl,
+        sampleGroundYAt,
+        setWaterStyle,
+        getWaterStyle: () => curWaterStyle,
+        applyHour: h => env.applyHour(h, true, true),
+        getHour: () => +$('hour').value,
+        setClarity: v => {
+          const t = Math.max(0, Math.min(1, v));
+          uniforms.uAbsorb.value = 1 / (1.8 + t * t * 65);
+          waterU.uClear.value = t;
+        },
+        getClarity: () => waterU.uClear.value,
+        setWire: v => { uniforms.uWire.value = v; },
+        getWire: () => uniforms.uWire.value,
+        setPhotoLandFast: v => {
+          const k = Math.max(0, Math.min(1, v));
+          uniforms.uPhotoLand.value = k;
+          groundU.uPhotoLand.value = k;
+          roadsLayer.setPhotoLand(k);
+        },
+        getPhotoLand: () => uniforms.uPhotoLand.value,
+        setExagBoost: v => { uniforms.uExagBoost.value = v; },
+        setExagDiscrete: v => {
+          exag = v;
+          uniforms.uExag.value = v;
+          uniforms.uExagBoost.value = 0;
+          applyExag(true);
+          syncArcheoExag();
+        },
+        getExag: () => exag,
+        setLakeOnly: on => {
+          const cb = $('lakeonly');
+          if (!cb || cb.checked === Boolean(on)) return;
+          cb.checked = Boolean(on);
+          syncLakeOnly(true);
+        },
+        getLakeOnly: () => isLakeOnly(),
+        setDryLakeFast: on => {
+          water.visible = !on;
+          waterU.uFade.value = on ? 0 : 1;
+        },
+        setSceneDecorVisible: (on, forceBldg = false) => {
+          const show = Boolean(on) && !isLakeOnly();
+          const showBldg = show && (forceBldg || Boolean($('bldg')?.checked));
+          roadsLayer.setVisible(show && (forceBldg || !$('roads') || $('roads').checked));
+          if (lakeDecor) lakeDecor.setVisible(show && (!$('decor') || $('decor').checked) && !isDecorFarHome());
+          for (const r of riseRoots) {
+            if (!r) continue;
+            const rShow = r === ignBuildings.mesh ? showBldg : show;
+            r.scale.y = rShow ? 1 : 0.02;
+            r.visible = rShow;
+          }
+          ignBuildings.mesh.visible = showBldg;
+          if (show) syncSceneryVisibility(true);
+        },
+        setWaterLevelFast: ngfVal => {
+          curNgf = ngfVal;
+          waterDelta = curNgf - REF_NGF;
+          water.position.y = getWaterY();
+          uniforms.uWaterDelta.value = waterDelta;
+          waterU.uWaterDelta.value = waterDelta;
+        },
+        restoreWaterLevel: ngfVal => setWaterLevel(ngfVal, false),
+        getNgf: () => curNgf,
+        refNgf: REAL_NGF,
+        setFillGlow: v => { morphShared.uFillGlow.value = v; },
+        onTourToggle: active => {
+          setLoaderPaused(active);
+          if (active) {
+            endIntro();
+            hideProbe();
+            viewShift = 0;
+            viewShiftWant = 0;
+            camRig.ensurePerspective();
+            camRig.applyViewOffset(innerWidth, innerHeight, 0);
+            setTerrainDetail(true, false, true);
+          } else {
+            updateViewShiftWant();
+            setTerrainDetail(PHONE, false, false);
+            env.updateShadowFocus(cam.position, ctl.target, true);
+          }
+        },
+      });
+      return tour;
+    });
+  }
+  return tourPromise;
+};
+// Visite guidée désactivée pour l'instant (src/appScope.js) : bouton masqué, rien n'est chargé
+if (!APP_SCOPE.guidedTour) $('btn-tour')?.style.setProperty('display', 'none');
+if (APP_SCOPE.guidedTour) $('btn-tour')?.addEventListener('click', () => {
+  if (!tour) ensureTour().then(t => t.start());
+}, { once: true });
+
+const ensureWalkMode = () => {
+  if (walkMode) return Promise.resolve(walkMode);
+  if (!walkPromise) {
+    walkPromise = import('./walkMode.js').then(({ createWalkMode }) => {
+      walkMode = createWalkMode({
+        camera: cam,
+        controls: ctl,
+        domElement: renderer.domElement,
+        sampleSurfaceYAt,
+        sampleSdfAt,
+        getWaterY,
+        portals: IN_WORLD_PORTALS,
+        buildingColliders: walkBuildingColliders,
+        buildingCollision: lakeBuildingCollision,
+        worldBounds,
+        onEnter: () => {
+          camRig.ensurePerspective();
+          cam.near = 0.25;
+          cam.updateProjectionMatrix();
+          editionsWorkspace?.syncWalkUi?.(true);
+          ensureSanguinetHdPack();
+          env.updateShadowFocus(cam.position, ctl.target, true);
+        },
+        onExit: () => editionsWorkspace?.syncWalkUi?.(false),
+      });
+      walkMode.setUiVisible(profileCtrl.getCurrent() === 'visite');
+      return walkMode;
+    });
+  }
+  return walkPromise;
+};
+const walkProxy = {
+  get active() { return Boolean(walkMode?.active); },
+  enter: (...a) => ensureWalkMode().then(w => { w.enter(...a); editionsWorkspace?.syncWalkUi?.(w.active); }),
+  exit: () => walkMode?.exit?.(),
+  setPreferredSpawn: s => {
+    if (walkMode) walkMode.setPreferredSpawn?.(s);
+    else ensureWalkMode().then(w => w.setPreferredSpawn?.(s));
+  },
+  setUiVisible: v => walkMode?.setUiVisible?.(v),
+};
+
+const ensureMultiVehicleSandbox = () => {
+  if (multiVehicleSandbox) return Promise.resolve(multiVehicleSandbox);
+  if (!mvsPromise) {
+    const p = _needMvs0 ? _preUiModPromise : import('./hub/multiVehicleSandbox.js');
+    mvsPromise = p.then(({ createMultiVehicleSandbox }) => {
+      multiVehicleSandbox = createMultiVehicleSandbox({
+        scene,
+        camera: cam,
+        controls: ctl,
+        domElement: renderer.domElement,
+        sampleSurfaceYAt,
+        sampleSdfAt,
+        sampleDepthAt,
+        getWaterY,
+        buildingCollision: lakeBuildingCollision,
+        obstacleIndex: lakeObstacleIndex,
+        worldBounds,
+        onEnter: () => {
+          camRig.ensurePerspective();
+          cam.near = 0.25;
+          cam.updateProjectionMatrix();
+          if (walkMode?.active) walkMode.exit();
+          ensureSanguinetHdPack();
+          env.updateShadowFocus(cam.position, ctl.target, true);
+        },
+        showToast,
+      });
+      return multiVehicleSandbox;
+    });
+  }
+  return mvsPromise;
+};
+const sandboxProxy = {
+  get active() { return Boolean(multiVehicleSandbox?.active); },
+  get kind() { return multiVehicleSandbox?.kind || 'drive'; },
+  enter: (...a) => ensureMultiVehicleSandbox().then(m => m.enter(...a)),
+  exit: () => multiVehicleSandbox?.exit?.(),
+  switchVehicle: (...a) => ensureMultiVehicleSandbox().then(m => m.switchVehicle(...a)),
+  startRegatta: (...a) => ensureMultiVehicleSandbox().then(m => m.startRegatta(...a)),
+  stopRegatta: () => multiVehicleSandbox?.stopRegatta?.(),
+  step: (dt, sec) => multiVehicleSandbox?.step?.(dt, sec) || false,
+};
+
+const ensureEditionsWorkspace = () => {
+  if (editionsWorkspace) return Promise.resolve(editionsWorkspace);
+  if (!editionsPromise) {
+    const p = (!_needMetiers0 && !_needMvs0) ? _preUiModPromise : import('./hub/editionsWorkspace.js');
+    editionsPromise = p.then(({ createEditionsWorkspace }) => {
+      editionsWorkspace = createEditionsWorkspace({
+        scene,
+        camera: cam,
+        controls: ctl,
+        renderer,
+        sunLight: env.dl,
+        flyTo: (t, p, ms) => flyTo(new THREE.Vector3(t.x, t.y, t.z), new THREE.Vector3(p.x, p.y, p.z), ms),
+        clickPing,
+        toXZ,
+        toLatLon,
+        sampleDepthAt,
+        sampleSurfaceYAt,
+        getLandInfoAt,
+        getWaterY,
+        getExag: () => exag,
+        getCurNgf: () => curNgf,
+        animateWaterLevel,
+        getWaterStyle: () => curWaterStyle,
+        setWaterStyle,
+        // menu « Eau du lac » (07/12/2026) : vagues et écume
+        setWaveStrength: v => { waterU.uWave.value = v; },
+        getWaveStrength: () => waterU.uWave.value,
+        setFoam: v => { waterU.uFoam.value = v; },
+        walkMode: walkProxy,
+        multiVehicleSandbox: sandboxProxy,
+        setMapInterceptor: setMapClickInterceptor,
+        onSelectEdition: id => profileCtrl.apply(id, { notify: true }),
+        forceRender: () => renderer.render(scene, cam),
+        showToast,
+      });
+      editionsWorkspace.setEdition(profileCtrl.getCurrent());
+      return editionsWorkspace;
+    });
+  }
+  return editionsPromise;
+};
+
+const ensureMetiersHub = () => {
+  if (hubPanel) return Promise.resolve({ hubPanel, metiersTools });
+  if (!metiersHubPromise) {
+    const p = _needMetiers0 ? _preUiModPromise : Promise.all([
+      import('./hub/metiersTools.js'),
+      import('./hub/hubPanel.js'),
+    ]);
+    metiersHubPromise = p.then(([{ createMetiersToolsController }, { createHubPanelController }]) => {
+      metiersTools = createMetiersToolsController({
+        scene,
+        camera: cam,
+        controls: ctl,
+        toXZ,
+        toLatLon,
+        sampleDepthAt,
+        getLandInfoAt,
+        getWaterY,
+        getExag: () => exag,
+        getCurNgf: () => curNgf,
+        animateWaterLevel,
+        getWaterStyle: () => curWaterStyle,
+        setWaterStyle,
+        flyTo: (t, p, ms) => flyTo(new THREE.Vector3(t.x, t.y, t.z), new THREE.Vector3(p.x, p.y, p.z), ms),
+        clickPing,
+        setMapClickInterceptor,
+        forceRender: () => renderer.render(scene, cam),
+        showToast,
+      });
+      hubPanel = createHubPanelController({
+        flyTo: (t, p, ms) => flyTo(new THREE.Vector3(t.x, t.y, t.z), new THREE.Vector3(p.x, p.y, p.z), ms),
+        clickPing,
+        getWaterY,
+        requestMapPick: setMapClickInterceptor,
+        metiersTools,
+        toLatLon,
+        sampleDepthAt,
+        getLandInfoAt,
+        getCurNgf: () => curNgf,
+        onDomainSwitch: domId => {
+          const needSpec = profileCtrl.getCurrent() === 'metiers' && domId === 'associations';
+          if (needSpec) {
+            ensureSpecialistCtrl().then(ctrl => { ctrl.setActive(true, { openDrawer: true }); renderer.render(scene, cam); });
+          } else if (specialistCtrl) {
+            specialistCtrl.setActive(false);
+          }
+        },
+        showToast,
+      });
+      return { hubPanel, metiersTools };
+    });
+  }
+  return metiersHubPromise;
+};
+
+const buildSkyDropStrata = () => {
+  const showRoads = !$('roads') || $('roads').checked;
+  const showDecor = !$('decor') || $('decor').checked;
+  const showBldg = Boolean($('bldg')?.checked);
+  const showBorders = Boolean($('adminborders')?.checked);
+  const qRoot = sanguinetQuartiersHD?.root || null;
+  const qChildren = qRoot ? [...qRoot.children] : [];
+  const resQuarterNames = new Set([
+    'quartier-quartier_caton_sud', 'quartier-quartier_pavillon_lac', 'quartier-quartier_estey_ouest',
+    'quartier-quartier_bourg_est', 'quartier-quartier_bourg_nord', 'quartier-quartier_bourg_ouest',
+    'quartier-quartier_nord_est', 'quartier-quartier_nord_ouest',
+  ]);
+  const qPort = qChildren.find(c => c.name === 'quartier-port_beaurivage_port') || null;
+  const qVeg = qChildren.find(c => c.name === 'quartier-port_beaurivage_veg') || null;
+  const qRes = qChildren.filter(c => resQuarterNames.has(c.name));
+  const qCore = qChildren.filter(c => c !== qPort && c !== qVeg && !resQuarterNames.has(c.name));
+
+  // Onde radiale « maquette vivante » du premier plan (Port de Beaurivage) vers le bourg et l'horizon forestier
+  const HERO_X = 4992, HERO_Z = -752;
+  const objWorldXZ = obj => {
+    if (!obj) return [HERO_X, -520];
+    if (Math.hypot(obj.position.x, obj.position.z) > 10) return [obj.position.x, obj.position.z];
+    const bs = obj.children?.[0]?.geometry?.boundingSphere || obj.geometry?.boundingSphere;
+    if (bs) return [bs.center.x, bs.center.z];
+    const fc = obj.children?.[0];
+    if (fc && Math.hypot(fc.position.x, fc.position.z) > 10) return [fc.position.x, fc.position.z];
+    return [HERO_X, -520];
+  };
+  const distFromHero = obj => {
+    const [wx, wz] = objWorldXZ(obj);
+    return Math.hypot(wx - HERO_X, wz - HERO_Z);
+  };
+  const radialDelay = (obj, minD = 0.04, maxD = 0.30) => {
+    const t = THREE.MathUtils.clamp((distFromHero(obj) - 70) / 1450, 0, 1);
+    return minD + (maxD - minD) * t;
+  };
+  const groundPivotOf = obj => {
+    if (!obj || Math.abs(obj.position.y) > 0.35) return 0;
+    const [wx, wz] = objWorldXZ(obj);
+    return Math.max(0.25, sampleSurfaceYAt(wx, wz) - 1.15);
+  };
+  const emergeSpec = (obj, delay, buryDepth = 2.6, overshoot = 0.054, fixedPivot = null) => ({
+    obj,
+    delay,
+    buryDepth,
+    overshoot,
+    pivotY: fixedPivot !== null ? fixedPivot : groundPivotOf(obj),
+  });
+  const sortFrontToBack = arr => [...arr].filter(Boolean).sort((a, b) => distFromHero(a) - distFromHero(b));
+
+  const plotTiles = sanguinetCadastrePlots?.root?.children?.length
+    ? sortFrontToBack(sanguinetCadastrePlots.root.children)
+    : [];
+
+  const patClusters = sanguinetPatrimoine?.root?.children?.length
+    ? sortFrontToBack(sanguinetPatrimoine.root.children)
+    : [];
+
+  // Bosquets & arbres de la digue/plage de Beaurivage regroupés par espèce (tronc + houppier solidaires)
+  // afin que chaque essence pousse et se déploie depuis le sol en salves organiques successives
+  const qVegScene = qVeg?.levels?.[0]?.object || null;
+  const visVegKids = (showDecor && qVegScene?.children?.length)
+    ? qVegScene.children.filter(c => c.visible)
+    : [];
+  const vegSpeciesOrder = [];
+  const vegSpeciesMap = new Map();
+  for (const c of visVegKids) {
+    const key = (c.name || 'veg').replace(/_\d+$/, '');
+    if (!vegSpeciesMap.has(key)) {
+      vegSpeciesMap.set(key, []);
+      vegSpeciesOrder.push(key);
+    }
+    vegSpeciesMap.get(key).push(c);
+  }
+  const vegItems = [];
+  if (vegSpeciesOrder.length > 1) {
+    vegSpeciesOrder.forEach((key, idx) => {
+      const frac = idx / (vegSpeciesOrder.length - 1);
+      const delay = frac * 0.26;
+      for (const mesh of vegSpeciesMap.get(key)) {
+        vegItems.push({ obj: mesh, delay, buryDepth: 2.8, overshoot: 0.068, pivotY: 0.30 });
+      }
+    });
+  } else if (showDecor && qVeg) {
+    vegItems.push({ obj: qVeg, delay: 0, buryDepth: 2.8, overshoot: 0.064, pivotY: 0.30 });
+  }
+
+  const qResSorted = sortFrontToBack(qRes);
+  const qCoreSorted = sortFrontToBack(qCore);
+
+  return [
+    {
+      id: 'roads',
+      buryDepth: 0.38,
+      overshoot: 0.008,
+      pivotY: 0.30,
+      sunBoost: 0.03,
+      color: '#fde68a',
+      dustColor: '#fef3c7',
+      items: showRoads
+        ? [
+            { obj: roadsLayer.group, delay: 0.00, buryDepth: 0.36, overshoot: 0.006, pivotY: 0.30 },
+            { obj: townSidewalks?.root, delay: 0.10, buryDepth: 0.42, overshoot: 0.010, pivotY: 0.35 },
+          ]
+        : [],
+      anchors: [[5036, -678, 36]],
+    },
+    {
+      id: 'ports',
+      buryDepth: 2.1,
+      overshoot: 0.038,
+      pivotY: 0.25,
+      sunBoost: 0.05,
+      color: '#fde68a',
+      dustColor: '#fef3c7',
+      parentContainers: [
+        qPort ? qRoot : null,
+        plotTiles.length ? sanguinetCadastrePlots?.root : null,
+      ],
+      items: [
+        { obj: qPort, delay: 0.00, buryDepth: 2.2, overshoot: 0.042, pivotY: 0.25 },
+        { obj: lakeRocksHD?.root, delay: 0.06, buryDepth: 1.1, overshoot: 0.025, pivotY: 0.20 },
+        { obj: lakeShorePropsHQ?.root, delay: 0.09, buryDepth: 1.4, overshoot: 0.035, pivotY: 0.25 },
+        ...(plotTiles.length
+          ? plotTiles.map(tile => emergeSpec(tile, radialDelay(tile, 0.08, 0.30), 1.4, 0.042))
+          : [emergeSpec(sanguinetCadastrePlots?.root, 0.10, 1.4, 0.038, 0.35)]),
+        { obj: sanguinetPortsScenery.root, delay: 0.20, buryDepth: 2.0, overshoot: 0.040, pivotY: 0.25 },
+      ],
+      anchors: [[5032, -684, 38]],
+    },
+    {
+      id: 'houses',
+      buryDepth: 2.8,
+      overshoot: 0.056,
+      pivotY: 0.35,
+      sunBoost: 0.06,
+      color: '#fde68a',
+      dustColor: '#fef3c7',
+      parentContainers: [qResSorted.length ? qRoot : null],
+      items: [
+        emergeSpec(rueEglise?.root, 0.00, 2.6, 0.058, 0.45),
+        ...qResSorted.map((q, idx) => emergeSpec(
+          q,
+          qResSorted.length > 1 ? 0.03 + (idx / (qResSorted.length - 1)) * 0.26 : 0.04,
+          2.8,
+          0.058,
+        )),
+        emergeSpec(campingOreades?.root, 0.12, 2.4, 0.050, 0.40),
+        emergeSpec(sanguinetRealHouses?.root, 0.15, 2.6, 0.052, 0.45),
+        emergeSpec(sanguinetVille?.root, 0.18, 2.6, 0.052, 0.45),
+        ...(showBldg ? [emergeSpec(ignBuildings.mesh, 0.20, 2.4, 0.040, 0.40)] : []),
+      ],
+      anchors: [[5044, -648, 44]],
+    },
+    {
+      id: 'monuments',
+      buryDepth: 3.2,
+      overshoot: 0.064,
+      pivotY: 0.35,
+      sunBoost: 0.07,
+      color: '#fbbf24',
+      dustColor: '#fef3c7',
+      parentContainers: [
+        qCoreSorted.length ? qRoot : null,
+        patClusters.length ? sanguinetPatrimoine?.root : null,
+      ],
+      items: [
+        emergeSpec(nauticalClubs?.root, 0.00, 2.6, 0.060, 0.30),
+        emergeSpec(cafeDuLac?.root, 0.03, 2.6, 0.062, 0.35),
+        ...qCoreSorted.map((q, idx) => emergeSpec(
+          q,
+          qCoreSorted.length > 1 ? 0.04 + (idx / (qCoreSorted.length - 1)) * 0.22 : 0.05,
+          3.0,
+          0.062,
+        )),
+        ...(!lakeDecor && landmarksHdRoot ? [emergeSpec(landmarksHdRoot, 0.08, 3.6, 0.072, 0.55)] : []),
+        emergeSpec(museeDuLac?.root, 0.10, 3.0, 0.062, 0.50),
+        emergeSpec(placeMairieHD?.root, 0.12, 2.8, 0.058, 0.50),
+        emergeSpec(sanguinetCenter?.root, 0.14, 2.8, 0.058, 0.50),
+        emergeSpec(rueGrandsLacs?.root, 0.15, 2.6, 0.054, 0.45),
+        emergeSpec(placeDuMarcheHD?.root, 0.17, 2.8, 0.058, 0.50),
+        emergeSpec(leSherlock?.root, 0.18, 2.8, 0.058, 0.50),
+        emergeSpec(sanguinetAssetsHD?.root, 0.20, 2.6, 0.054, 0.45),
+        ...(patClusters.length
+          ? patClusters.map(cl => emergeSpec(cl, radialDelay(cl, 0.05, 0.26), 2.6, 0.056))
+          : [emergeSpec(sanguinetPatrimoine?.root, 0.12, 2.6, 0.054, 0.45)]),
+        emergeSpec(stadiumStand?.root, 0.24, 2.8, 0.054, 0.50),
+      ],
+      anchors: [[5056, -602, 50]],
+    },
+    {
+      id: 'forest',
+      buryDepth: 3.0,
+      overshoot: 0.064,
+      pivotY: 0.25,
+      sunBoost: 0.06,
+      color: '#fde68a',
+      dustColor: '#fef3c7',
+      parentContainers: (showDecor && qVeg)
+        ? (vegSpeciesOrder.length > 1 ? [qRoot, qVeg, qVegScene] : [qRoot])
+        : [],
+      items: showDecor
+        ? [
+            ...vegItems,
+            { obj: beaurivageScenery.root, delay: 0.06, buryDepth: 3.0, overshoot: 0.062, pivotY: 0.25 },
+            { obj: sanguinetLakeside?.root, delay: 0.09, buryDepth: 3.0, overshoot: 0.062, pivotY: 0.30 },
+            { obj: catonScenery.root, delay: 0.13, buryDepth: 3.0, overshoot: 0.058, pivotY: 0.25 },
+            { obj: retroFoliage?.root, delay: 0.15, buryDepth: 3.0, overshoot: 0.056, pivotY: 0.35 },
+            { obj: shoreFoliage.group, delay: 0.17, buryDepth: 2.2, overshoot: 0.048, pivotY: 0.20 },
+            { obj: sanguinetForestLayer.root, delay: 0.19, buryDepth: 3.4, overshoot: 0.048, pivotY: 0.25 },
+            { obj: cityLayers?.root, delay: 0.22, buryDepth: 3.2, overshoot: 0.042, pivotY: 0.30 },
+            { obj: sanguinetGrassLayer.group, delay: 0.24, buryDepth: 0.55, overshoot: 0.025, pivotY: 0.25 },
+          ]
+        : [],
+      anchors: [],
+    },
+    {
+      id: 'life',
+      buryDepth: 1.6,
+      overshoot: 0.042,
+      pivotY: 0.30,
+      sunBoost: 0.02,
+      color: '#fde68a',
+      dustColor: '#fef3c7',
+      items: [
+        ...(showRoads ? [{ obj: sanguinetStreetScenery?.root, delay: 0.00, buryDepth: 1.6, overshoot: 0.044, pivotY: 0.35 }] : []),
+        ...(showDecor ? [
+          { obj: lakeDecor?.root, delay: 0.08, buryDepth: 1.8, overshoot: 0.042, pivotY: 0.20 },
+          ...(APP_SCOPE.birds ? [{ obj: bayWildlife.root, delay: 0.12, buryDepth: 1.2, overshoot: 0.025, pivotY: 0.20 }] : []),
+        ] : []),
+        ...(isArcheoOn() ? [{ obj: archeo.root, delay: 0.10, buryDepth: 1.2, overshoot: 0.030, pivotY: 0.0 }] : []),
+        ...(showBorders ? [{ obj: adminBordersLayer.root, delay: 0.12, buryDepth: 0.45, overshoot: 0.015, pivotY: 0.25 }] : []),
+      ],
+      anchors: [],
+    },
+  ];
+};
+
+const ensureIntroCtrl = () => {
+  if (introLoaded) return Promise.resolve(introCtrl);
+  if (!introPromise) {
+    introPromise = (_preIntroPromise || import('./introSequence.js')).then(({ createIntroController }) => {
+      introCtrl = createIntroController({
+        $, cam, ctl, renderer, scene, env, studioBg, HOME, HOME_WIDE, INTRO_FROM,
+        ground, underKey, underRim, underKeyInt: UNDER_KEY_INT, underRimInt: UNDER_RIM_INT,
+        sampleGroundYAt: sampleSurfaceYAt,
+        getSkyDropStrata: buildSkyDropStrata,
+        homeHour: HOME_HOUR,
+        setHour: h => {
+          if ($('hour')) $('hour').value = h;
+          if ($('hourv')) $('hourv').textContent = fmtHour(h);
+        },
+        // Précharge les quartiers HD (port de Beaurivage, bourg) pendant le survol de l'intro
+        prefetchHd: () => {
+          if ($('bldg')?.checked !== false && !isLakeOnly()) ensureSanguinetHdPack();
+        },
+        uniforms, waterU, water, morphShared, geo, ignBuildings, roadsLayer, riseRoots, archeo,
+        getLakeDecor: () => lakeDecor,
+        getExag: () => exag, setExag: v => { exag = v; },
+        getCurNgf: () => curNgf, setCurNgf: v => { curNgf = v; },
+        getWaterDelta: () => waterDelta, setWaterDelta: v => { waterDelta = v; },
+        getWaterY, isLakeOnly, applyExag, setTerrainDetail, syncArcheoExag, syncSceneryVisibility,
+        syncLakeOnly, setLoaderPaused,
+        updateViewShiftWant: () => updateViewShiftWant(),
+        getViewShiftWant: () => viewShiftWant,
+        setViewShift: v => { viewShift = v; },
+        getLoadEl: () => loadEl,
+        willAutoStartTour: () => false,
+        onIntroDone: ({ skippedEarly, deferToTour }) => {
+          idleGate?.wake?.();
+          const _bootLens = _bootParams.get('lens');
+          if (_bootLens) camRig.setLens(_bootLens);
+          if (!APP_SCOPE.guidedTour || skippedEarly || hasSharedCam || !deferToTour || profileCtrl.getCurrent() !== 'visite') return;
+          ensureTour().then(t => {
+            try { localStorage.setItem(FIRST_TOUR_KEY, '1'); } catch { /* stockage bloqué */ }
+            t.start();
+          });
+        },
+      });
+      introLoaded = true;
+      return introCtrl;
+    });
+  }
+  return introPromise;
+};
+
 const profileCtrl = createProfileController({
   $, setWaterStyle, syncBldg, syncSceneryVisibility, syncArcheoVisibility: syncArcheo,
   updateViewShiftWant: () => updateViewShiftWant(), requestDataPart, showToast,
-  onProfileChange: (id, opts) => {
-    if (id === 'specialistes') {
-      const urlSub = _bootParams.get('sub');
-      ensureSpecialistCtrl().then(ctrl => { ctrl.setActive(true, { initialSub: urlSub || null, openDrawer: opts?.openDrawer !== false }); renderer.render(scene, cam); });
+  onProfileChange: id => {
+    setMapClickInterceptor(null);
+    if (!_fixedEdition) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', id);
+        history.replaceState(null, '', url.toString());
+      } catch {}
+    }
+    if (id === 'studio' || id === 'visite' || id === 'fun') {
+      if (editionsWorkspace) editionsWorkspace.setEdition(id);
+      else ensureEditionsWorkspace().then(ew => ew.setEdition(id));
+    } else {
+      editionsWorkspace?.setEdition(id);
+    }
+    if (id === 'visite') {
+      if (walkMode) walkMode.setUiVisible(true);
+      else ensureWalkMode().then(w => w.setUiVisible(profileCtrl.getCurrent() === 'visite'));
+    } else {
+      walkMode?.setUiVisible?.(false);
+    }
+    photoLand(0, false);
+    if (id === 'metiers') {
+      ensureMetiersHub().then(() => {
+        const needSpec = profileCtrl.getCurrent() === 'metiers' && hubPanel?.getDomain?.() === 'associations';
+        if (needSpec) {
+          const urlSub = _bootParams.get('sub');
+          ensureSpecialistCtrl().then(ctrl => { ctrl.setActive(true, { initialSub: urlSub || null, openDrawer: false }); renderer.render(scene, cam); });
+        } else if (specialistCtrl) {
+          specialistCtrl.setActive(false);
+        }
+      });
     } else if (specialistCtrl) {
       specialistCtrl.setActive(false);
     }
   },
 });
-const introCtrl = createIntroController({
-  $, cam, ctl, renderer, scene, env, studioBg, HOME, INTRO_FROM,
-  uniforms, waterU, water, morphShared, geo, ignBuildings, roadsLayer, riseRoots, archeo,
-  getLakeDecor: () => lakeDecor,
-  getExag: () => exag, setExag: v => { exag = v; },
-  getCurNgf: () => curNgf, setCurNgf: v => { curNgf = v; },
-  getWaterDelta: () => waterDelta, setWaterDelta: v => { waterDelta = v; },
-  getWaterY, isLakeOnly, applyExag, setTerrainDetail, syncArcheoExag, syncSceneryVisibility,
-  syncLakeOnly, setLoaderPaused,
-  updateViewShiftWant: () => updateViewShiftWant(),
-  getViewShiftWant: () => viewShiftWant,
-  setViewShift: v => { viewShift = v; },
-  getLoadEl: () => loadEl,
-  willAutoStartTour: () => {
-    if (hasSharedCam || profileCtrl.getCurrent() !== 'touriste') return false;
-    try { return localStorage.getItem(FIRST_TOUR_KEY) !== '1'; } catch { return false; }
-  },
-  onIntroDone: ({ skippedEarly, deferToTour }) => {
-    if (profileCtrl.getCurrent() === 'projet') profileCtrl.openProjectCard();
-    if (skippedEarly || hasSharedCam || !deferToTour || profileCtrl.getCurrent() !== 'touriste') return;
-    if (typeof tour?.start === 'function') {
-      try { localStorage.setItem(FIRST_TOUR_KEY, '1'); } catch { /* stockage bloqué */ }
-      tour.start();
-    }
-  },
-});
-const { startIntro, endIntro, stepIntro, stepSun, cancelSun } = introCtrl;
 
 const flyTo = (target, pos, ms = null) => {
   endIntro();
+  camRig.ensurePerspective();
+  if (walkMode?.active) walkMode.exit();
   camFlight.flyTo(target, pos, ms);
 };
 renderer.domElement.addEventListener('dblclick', e => {
-  if (isMeasureMode()) return;
+  if (isMeasureMode() || mapClickInterceptor) return;
   const h = pick(e); if (!h) return;
   selectPoiEl(null);
   clickPing.trigger(h.point.x, getWaterY(), h.point.z, '#38bdf8');
@@ -2105,94 +3415,10 @@ const setCinemaMode = (on, silent = false) => {
 if ($('btn-cinema')) {
   $('btn-cinema').onclick = () => setCinemaMode(!cinemaOn, false);
 }
-setCinemaMode(true, true);
-
-// Visite guidée Motion Design 30 s (src/tour.js) — synchronisée dans la boucle WebGL pour 60 FPS constants
-const tour = createTour({
-  camera: cam,
-  controls: ctl,
-  sampleGroundYAt,
-  setWaterStyle,
-  getWaterStyle: () => curWaterStyle,
-  applyHour: h => env.applyHour(h, true, true),
-  getHour: () => +$('hour').value,
-  setClarity: v => {
-    const t = Math.max(0, Math.min(1, v));
-    uniforms.uAbsorb.value = 1 / (1.8 + t * t * 65);
-    waterU.uClear.value = t;
-  },
-  getClarity: () => waterU.uClear.value,
-  setWire: v => { uniforms.uWire.value = v; },
-  getWire: () => uniforms.uWire.value,
-  setPhotoLandFast: v => {
-    const k = Math.max(0, Math.min(1, v));
-    uniforms.uPhotoLand.value = k;
-    groundU.uPhotoLand.value = k;
-    roadsLayer.setPhotoLand(k);
-  },
-  getPhotoLand: () => uniforms.uPhotoLand.value,
-  setExagBoost: v => { uniforms.uExagBoost.value = v; },
-  setExagDiscrete: v => {
-    exag = v;
-    uniforms.uExag.value = v;
-    uniforms.uExagBoost.value = 0;
-    applyExag(true);
-    syncArcheoExag();
-  },
-  getExag: () => exag,
-  setLakeOnly: on => {
-    const cb = $('lakeonly');
-    if (!cb || cb.checked === Boolean(on)) return;
-    cb.checked = Boolean(on);
-    syncLakeOnly(true);
-  },
-  getLakeOnly: () => isLakeOnly(),
-  setDryLakeFast: on => {
-    water.visible = !on;
-    waterU.uFade.value = on ? 0 : 1;
-  },
-  setSceneDecorVisible: (on, forceBldg = false) => {
-    const show = Boolean(on) && !isLakeOnly();
-    const showBldg = show && (forceBldg || Boolean($('bldg')?.checked));
-    roadsLayer.setVisible(show && (forceBldg || !$('roads') || $('roads').checked));
-    if (lakeDecor) lakeDecor.setVisible(show && (!$('decor') || $('decor').checked));
-    for (const r of riseRoots) {
-      if (!r) continue;
-      const rShow = r === ignBuildings.mesh ? showBldg : show;
-      r.scale.y = rShow ? 1 : 0.02;
-      r.visible = rShow;
-    }
-    ignBuildings.mesh.visible = showBldg;
-    if (show) syncSceneryVisibility(true);
-  },
-  setWaterLevelFast: ngfVal => {
-    curNgf = ngfVal;
-    waterDelta = curNgf - REF_NGF;
-    water.position.y = getWaterY();
-    uniforms.uWaterDelta.value = waterDelta;
-    waterU.uWaterDelta.value = waterDelta;
-  },
-  restoreWaterLevel: ngfVal => setWaterLevel(ngfVal, false),
-  getNgf: () => curNgf,
-  refNgf: REAL_NGF,
-  setFillGlow: v => { morphShared.uFillGlow.value = v; },
-  onTourToggle: active => {
-    setLoaderPaused(active);
-    if (active) {
-      endIntro();
-      hideProbe();
-      viewShift = 0;
-      viewShiftWant = 0;
-      cam.clearViewOffset();
-      cam.updateProjectionMatrix();
-      setTerrainDetail(true, false, true); // verrouille le maillage 20 m pendant le vol fluide
-    } else {
-      updateViewShiftWant();
-      setTerrainDetail(PHONE, false, false);
-      env.updateShadowFocus(cam.position, ctl.target, true);
-    }
-  },
-});
+setCinemaMode(false, true);
+env.applyPreset('afternoon');
+if ($('hour')) $('hour').value = PRESETS.afternoon.hour;
+if ($('hourv')) $('hourv').textContent = fmtHour(PRESETS.afternoon.hour);
 
 const compassNeedle = $('compass-needle');
 
@@ -2200,7 +3426,7 @@ const compassNeedle = $('compass-needle');
 // the projection is shifted by half the panel width and eases when the panel opens/closes.
 let viewShift = 0, viewShiftWant = 0;
 const updateViewShiftWant = () => {
-  if (document.body.classList.contains('intro') || document.body.classList.contains('tour-on')) {
+  if (document.body.classList.contains('intro') || document.body.classList.contains('tour-on') || document.body.classList.contains('pres-on')) {
     viewShiftWant = 0;
     return;
   }
@@ -2208,10 +3434,16 @@ const updateViewShiftWant = () => {
   viewShiftWant = innerWidth >= 640 && !ui.classList.contains('collapsed') ? ui.getBoundingClientRect().right / 2 : 0;
 };
 updateViewShiftWant();
-addEventListener('resize', () => {
+const handleWindowResize = () => {
   updateViewShiftWant();
-  if (!introCtrl.isActive() && !document.body.classList.contains('tour-on') && viewShift > 0.25) cam.setViewOffset(innerWidth, innerHeight, -viewShift, 0, innerWidth, innerHeight);
-});
+  const activeShift = (!introCtrl.isActive() && !document.body.classList.contains('tour-on') && !document.body.classList.contains('pres-on'))
+    ? viewShiftWant : 0;
+  viewShift = activeShift;
+  camRig.handleResize(innerWidth, innerHeight, activeShift);
+  quality.resize();
+  idleGate?.wake?.();
+};
+addEventListener('resize', handleWindowResize);
 $('toggle-ui').addEventListener('click', updateViewShiftWant);
 document.getElementById('qd-home')?.addEventListener('click', () => $('home')?.click());
 document.getElementById('qd-bay')?.addEventListener('click', () => $('bay')?.click());
@@ -2227,8 +3459,8 @@ if (qdNgfEl && ngfvEl) {
 }
 const stepViewShift = dt => {
   if (introCtrl.isActive()) return;
-  if (document.body.classList.contains('tour-on')) {
-    if (viewShift !== 0) { viewShift = 0; cam.clearViewOffset(); }
+  if (document.body.classList.contains('tour-on') || document.body.classList.contains('pres-on')) {
+    if (viewShift !== 0) { viewShift = 0; camRig.applyViewOffset(innerWidth, innerHeight, 0); }
     return;
   }
   if (Math.abs(viewShiftWant - viewShift) < 0.25 && viewShift === viewShiftWant) return;
@@ -2236,13 +3468,12 @@ const stepViewShift = dt => {
   const alpha = REDUCED_MOTION ? 1 : 1 - Math.exp(-Math.min(dt, 50) * 0.011);
   viewShift += (viewShiftWant - viewShift) * alpha;
   if (Math.abs(viewShiftWant - viewShift) < 0.25) viewShift = viewShiftWant;
-  if (viewShift > 0.25) cam.setViewOffset(innerWidth, innerHeight, -viewShift, 0, innerWidth, innerHeight);
-  else cam.clearViewOffset();
+  camRig.applyViewOffset(innerWidth, innerHeight, viewShift > 0.25 ? viewShift : 0);
 };
 
 // Zones d'interface au-dessus de la carte : un libellé qui tomberait dessous est masqué
 let hudRects = [], hudRectsT = -1e9;
-const HUD_IDS = ['ui', 'top-tools', 'zone-map-card', 'hud-left', 'src', 'sonar-box', 'archeo-card', 'profile-box', 'spec-drawer', 'project-card', 'ps-console'];
+const HUD_IDS = ['ui', 'top-tools', 'zone-map-card', 'hud-left', 'src', 'sonar-box', 'archeo-card', 'profile-box', 'spec-drawer', 'project-card', 'hub-panel', 'visite-panel', 'studio-panel', 'studio-custom-banner', 'fun-panel', 'metiers-pres-bar', 'mvs-hud', 'ps-console'];
 const refreshHudRects = t => {
   hudRectsT = t;
   hudRects = [];
@@ -2279,20 +3510,39 @@ if (SHOW_PERF) {
   document.body.appendChild(perfEl);
 }
 
-const idleGate = createIdleThrottle({ idleAfterMs: 1650, sleepIntervalMs: 240 });
-const idleLastPos = new THREE.Vector3(), idleLastQuat = new THREE.Quaternion();
-// Import conditionnel WebXR (bundle-conditional) : évite de charger le module VR sur les appareils sans navigator.xr
+const idleGate = createIdleThrottle({ idleAfterMs: 650, sleepIntervalMs: 250 });
+const idleLastPos = new THREE.Vector3(), idleLastQuat = new THREE.Quaternion(), camWorldPos = new THREE.Vector3();
+let idleLastZoom = 1;
+// Import conditionnel WebXR (bundle-conditional) : évite de charger le module VR sur les appareils sans navigator.xr (sauf ?xr=1)
 let lakeXR = { presenting: false, step() {} };
-if (typeof navigator !== 'undefined' && 'xr' in navigator) {
+if (typeof navigator !== 'undefined' && ('xr' in navigator || _bootParams.get('xr') === '1')) {
   import('./webxrMode.js').then(({ setupLakeVR }) => {
     lakeXR = setupLakeVR({
       renderer, scene, camera: cam, controls: ctl,
       homePos: HOME.pos, homeTarget: HOME.target,
-      onEnter: () => { endIntro(); hideProbe(); },
+      sampleSurfaceYAt, getWaterY,
+      beforeEnter: () => { camRig.ensurePerspective(); endIntro(); hideProbe(); },
+      onEnter: () => { camRig.ensurePerspective(); endIntro(); hideProbe(); },
+      onExit: () => { handleWindowResize(); idleGate?.wake?.(); },
     });
   }).catch(() => {});
 }
-let entered = false, lastCamMoveT = -1e9;
+let entered = false, enteredAt = 0, lastCamMoveT = -1e9, sangOrthoRequested = false;
+
+let lastNightKey = '';
+window.__perfReport = () => {
+  const ri = renderer.info.render;
+  const rm = renderer.info.memory;
+  return {
+    calls: ri.calls,
+    triangles: ri.triangles,
+    geometries: rm.geometries,
+    textures: rm.textures,
+    programs: renderer.info.programs?.length || 0,
+    pixelRatio: quality.state.pixelRatio,
+    ...auditScenePerformance(scene),
+  };
+};
 
 renderer.setAnimationLoop(t => {
   if (!entered) { lastT = t; return; }
@@ -2322,72 +3572,148 @@ renderer.setAnimationLoop(t => {
   stepViewShift(dt);
   if (!introActive) updateHover();
 
-  const tourActive = tour.step(dt);
-  const flying = !tourActive && camFlight.step(dt);
-  if (!tourActive && !flying && !introActive && !xrPresenting) ctl.update();
-  if (!tourActive && !introActive && !xrPresenting && ctl.target.y > 0) ctl.target.y = 0;
-  if (!tourActive && !isLakeOnly() && !xrPresenting && cam.position.y < 12) cam.position.y = 12;
+  const tourActive = Boolean(tour?.step(dt));
+  const sandboxDriving = !introActive && !tourActive && Boolean(multiVehicleSandbox?.step(dt, t / 1000));
+  const walking = !introActive && !tourActive && !sandboxDriving && Boolean(walkMode?.step(dt));
+  const flying = !tourActive && !walking && !sandboxDriving && camFlight.step(dt);
+  if (!tourActive && !walking && !flying && !sandboxDriving && !introActive && !xrPresenting) ctl.update();
+  const activeCam = camRig.getActiveCamera();
+  if (!tourActive && !walking && !flying && !sandboxDriving && !introActive && !xrPresenting) {
+    clampControlTargetBounds(ctl, activeCam, lakePanBounds);
+    ctl.keyPanSpeed = computeAdaptiveKeyPanSpeed(activeCam.position.distanceTo(ctl.target));
+  }
+  if (!tourActive && !walking && !sandboxDriving && !introActive && !xrPresenting && ctl.target.y > 0) ctl.target.y = 0;
+  if (!tourActive && !walking && !sandboxDriving && !isLakeOnly() && !xrPresenting) {
+    const floorY = computeTerrainCameraFloorY(activeCam.position.x, activeCam.position.z, { sampleSurfaceYAt, getWaterY });
+    if (activeCam.position.y < floorY) activeCam.position.y = floorY;
+  }
 
-  const camMoved = cam.position.distanceToSquared(idleLastPos) > 1e-4
-    || 1 - Math.abs(cam.quaternion.dot(idleLastQuat)) > 1e-10;
+  if (xrPresenting) {
+    const xrCam = renderer.xr.getCamera?.();
+    if (xrCam) xrCam.getWorldPosition(camWorldPos);
+    if (!xrCam || camWorldPos.lengthSq() < 1e-4) activeCam.getWorldPosition(camWorldPos);
+  } else {
+    camWorldPos.copy(activeCam.position);
+  }
+  if (!introActive && !xrPresenting) {
+    env.updateFogForCamera({ camY: camWorldPos.y, isOrtho: camRig.isOrtho(), isLakeOnly: isLakeOnly() });
+  }
+
+  if (!xrPresenting) {
+    const surfH = Math.max(getWaterY(), sampleSurfaceYAt(camWorldPos.x, camWorldPos.z));
+    const agl = camWorldPos.y - surfH;
+    camRig.updateNearFar({ agl, walking, sandboxDriving });
+  }
+
+  const camMoved = camWorldPos.distanceToSquared(idleLastPos) > 1e-3
+    || 1 - Math.abs(activeCam.quaternion.dot(idleLastQuat)) > 1e-8
+    || (activeCam.isOrthographicCamera && Math.abs((activeCam.zoom || 1) - (idleLastZoom || 1)) > 1e-4);
   if (camMoved || isDragging) lastCamMoveT = performance.now();
-  idleLastPos.copy(cam.position);
-  idleLastQuat.copy(cam.quaternion);
+  idleLastPos.copy(camWorldPos);
+  idleLastQuat.copy(activeCam.quaternion);
+  idleLastZoom = activeCam.zoom || 1;
 
+  // Pendant l'intro, aucun groupe farCull ne doit s'allumer au sol avant l'instant exact où sa propre vague céleste démarre
+  const cullAllowed = !introActive || Boolean(introCtrl?.isRevealPhase?.());
   for (const c of farCull) {
-    const near = !introActive
-      && Math.hypot(cam.position.x - c.x, cam.position.y, cam.position.z - c.z) < c.dist;
+    if (introActive) {
+      if (!cullAllowed || (introCtrl?.isObjectControlled?.(c.g) && !introCtrl?.isObjectStarted?.(c.g))) {
+        if (c.g.visible) c.g.visible = false;
+        continue;
+      }
+    }
+    const dx = camWorldPos.x - c.x;
+    const dy = camWorldPos.y;
+    const dz = camWorldPos.z - c.z;
+    const near = cullAllowed && (dx * dx + dy * dy + dz * dz) < c.distSq;
     if (c.g.visible !== near) c.g.visible = near;
   }
 
-  // Au-delà de 750 m d'altitude, les bateaux gèlent leurs matrices et les caustiques sont fondues : laisse le GPU respirer au repos
-  const livingClose = Boolean(sanguinetLivingWorld) && cam.position.y < 420 && Boolean(sanguinetLivingWorld.root.parent?.visible);
+  if (!introActive && camWorldPos.y < 850) {
+    const distSangXZ = Math.hypot(camWorldPos.x - 4950, camWorldPos.z + 350);
+    if (distSangXZ < 1350) {
+      if (!sanguinetHdPromise && $('bldg')?.checked && !isLakeOnly()) ensureSanguinetHdPack();
+      if (!sangOrthoRequested) {
+        sangOrthoRequested = true;
+        requestDataPart('sang', true);
+      }
+    }
+  }
+
+  // Au-delà de 480 m d'altitude, les piétons/cyclistes sont masqués ; idleGate endort la boucle quand la caméra est immobile même à TOWN
+  const livingClose = Boolean(sanguinetLivingWorld) && camWorldPos.y < 480 && Boolean(sanguinetLivingWorld.root.parent?.visible);
   if (sanguinetLivingWorld && sanguinetLivingWorld.root.visible !== livingClose) sanguinetLivingWorld.root.visible = livingClose;
-  const nearAnimated = cam.position.y < 750 && (
-    farCull[0].g.visible || farCull[1].g.visible || farCull[2].g.visible
-    || livingClose
-    || (uniforms.uCaustics.value > 0.5 && !($('drylake') && $('drylake').checked))
-  );
+  const studioAnimActive = Boolean(editionsWorkspace?.isStudioAnimActive?.());
   const busyNow = Boolean(
-    tourActive || xrPresenting || camMoved || introActive || flying || sunActive || ngfAnim || dryAnim || tweening || nearAnimated || specAnimating
+    tourActive || walking || sandboxDriving || xrPresenting || camMoved || introActive || flying || sunActive || ngfAnim || dryAnim || tweening || specAnimating || studioAnimActive
     || cursor3D.group.visible || clickPing.group.visible || Math.abs(viewShiftWant - viewShift) > 0.25
   );
   if (!xrPresenting && !idleGate.shouldRender(t, busyNow)) return;
 
   const sec = t / 1000;
-  waterU.uTime.value = sec;
+  waterU.uTime.value = 0; // eau figée : plus de vagues ni de clapot animé
   uniforms.uTime.value = sec;
   if (farCull[3]?.g.visible) {
     sanguinetForestLayer.updateWind(sec);
     sanguinetGrassLayer.update(sec);
   }
-  if (!introActive) bayWildlife.update(Math.min(dt, 50) / 1000, sec, cam.position, isLakeOnly());
+  if (APP_SCOPE.birds && (!introActive || introCtrl?.isStratumStarted?.('life'))) {
+    bayWildlife.update(Math.min(dt, 50) / 1000, sec, camWorldPos, isLakeOnly());
+  }
   if (!introActive && livingClose) {
     const hVal = $('hour') ? +$('hour').value : 14;
     const isEve = hVal < 7.5 || hVal > 18.8;
-    sanguinetLivingWorld.update(Math.min(dt, 50) / 1000, cam.position, isEve);
-    sanguinetLakeside?.setNightGlow?.(isEve ? 0.85 : 0.15);
-    sanguinetVille?.setNightGlow?.(isEve ? 0.85 : 0.12);
+    sanguinetLivingWorld.update(Math.min(dt, 50) / 1000, camWorldPos, isEve, { vehicleAvoid: sandboxDriving });
+    const nightKey = `${isEve ? 1 : 0}:${sanguinetHdDone ? 1 : 0}`;
+    if (nightKey !== lastNightKey) {
+      lastNightKey = nightKey;
+      const nightLvl = isEve ? 0.85 : 0.12;
+      sanguinetLakeside?.setNightGlow?.(isEve ? 0.85 : 0.15);
+      sanguinetVille?.setNightGlow?.(nightLvl);
+      placeMairieHD?.setNightGlow?.(nightLvl);
+      placeDuMarcheHD?.setNightGlow?.(nightLvl);
+      sanguinetStreetScenery?.setNightGlow?.(nightLvl);
+      sanguinetRealHouses?.setNightGlow?.(nightLvl);
+      leSherlock?.setNightGlow?.(nightLvl);
+      sanguinetAssetsHD?.setNightGlow?.(nightLvl);
+    }
   }
   if (env.skyObj.visible && !introActive) env.updateClouds(sec);
-  if (!introActive) roadsLayer.updateLod(cam.position);
-  cursor3D.update(sec, cam);
-  clickPing.update(cam);
+  if (!introActive) roadsLayer.updateLod(camWorldPos);
+  cursor3D.update(sec, activeCam);
+  clickPing.update(activeCam);
   const movingNow = isDragging || camMoved || flying;
   // Pendant l'intro : tuiles verrouillées à 40 m (zéro allocation d'index en vol, fragment shader 5 m net)
   // En navigation : recalcul uniquement quand la caméra bouge ou juste après l'arrêt, sans jamais allouer stride 1 en plein drag
   if (tourActive || introActive || movingNow || performance.now() - lastCamMoveT < 350) {
+    const lockIntroLow = introActive && !introCtrl.isFillPhase();
     setTerrainDetail(
-      tourActive || PHONE || introActive || (terrainHalf ? cam.position.y > 480 : cam.position.y > 580),
-      introActive,
+      tourActive || PHONE || lockIntroLow || (terrainHalf ? camWorldPos.y > 480 : camWorldPos.y > 580),
+      lockIntroLow,
       tourActive || movingNow || quality.state.integrated
     );
   }
-  if (farCull[2].g.visible) catonScenery.update(sec, cam.position);          // animations (bateaux, eau) seulement si visibles
-  if (farCull[1].g.visible) beaurivageScenery.update(sec, cam.position);
-  if (farCull[0].g.visible) sanguinetPortsScenery.update(sec, cam.position);
-  shoreFoliage.update(sec, cam.position);
-  if (lakeDecor) lakeDecor.update(cam.position, sec);    // vie du lac + flotte amarrée hors baie de Sanguinet
+  if (farCull[2].g.visible) catonScenery.update(sec, camWorldPos);          // animations (bateaux, eau) seulement si visibles
+  if (farCull[1].g.visible) beaurivageScenery.update(sec, camWorldPos);
+  if (farCull[0].g.visible) sanguinetPortsScenery.update(sec, camWorldPos);
+  if (!introActive || introCtrl?.isObjectStarted?.(shoreFoliage.group)) {
+    shoreFoliage.update(sec, camWorldPos);
+  }
+  if (introActive && !introCtrl?.isObjectStarted?.(cityLayers?.root)) {
+    cityLayers?.update(sec, HOME.pos, false);
+    if (cityLayers?.root) cityLayers.root.visible = false;
+  } else {
+    cityLayers?.update(sec, camWorldPos, isLakeOnly() || Boolean($('decor') && !$('decor').checked));
+  }
+  if (lakeDecor) {
+    if (!introActive) {
+      const decorWant = !isLakeOnly() && (!$('decor') || $('decor').checked) && !isDecorFarHome();
+      if (lakeDecor.root.visible !== decorWant) lakeDecor.setVisible(decorWant);
+      if (decorWant) lakeDecor.update(camWorldPos, sec);
+    } else if (lakeDecor.root.visible) {
+      lakeDecor.update(camWorldPos, sec);
+    }
+  }
 
   const azStr = THREE.MathUtils.radToDeg(ctl.getAzimuthalAngle()).toFixed(1);
   if (azStr !== compassNeedle._az) {
@@ -2395,16 +3721,16 @@ renderer.setAnimationLoop(t => {
     compassNeedle._az = azStr;
   }
   if (!introActive && !tourActive) {
-    zoneNav?.setCameraPose(cam.position, ctl.target);
-    // Ne jamais re-rendre la shadowMap 2048² pendant un drag actif (évite un freeze de 30–80 ms toutes les 240 ms)
-    if (!isDragging && performance.now() - lastCamMoveT > 220) {
-      env.updateShadowFocus(cam.position, ctl.target);
+    zoneNav?.setCameraPose(camWorldPos, xrPresenting ? camWorldPos : ctl.target);
+    env.setActiveCamera?.(activeCam);
+    if (!isDragging || xrPresenting) {
+      env.updateShadowFocus(camWorldPos, xrPresenting ? camWorldPos : ctl.target);
     }
   }
 
-  if (!introActive && poiRoot.style.display !== 'none') {
-    // Synchroniser matrixWorldInverse avant project(cam) pour éviter 1 frame de décalage/glissement sur les boutons POI
-    cam.updateMatrixWorld();
+  if (!xrPresenting && !introActive && poiRoot.style.display !== 'none') {
+    // Synchroniser matrixWorldInverse avant project(activeCam) pour éviter 1 frame de décalage/glissement sur les boutons POI
+    activeCam.updateMatrixWorld();
     if (!isDragging && (!hudRects.length || t - hudRectsT > 1200)) refreshHudRects(t);
     const showArcheo = isArcheoOn();
     // Audit (24/11) : sur téléphone les repères proches se recouvraient. Une étiquette qui en chevauche une déjà placée
@@ -2412,19 +3738,22 @@ renderer.setAnimationLoop(t => {
     const placed = [];
     if (!poiRoot._archeoFirst) poiRoot._archeoFirst = [...poiItems.filter(p => p.isArcheo), ...poiItems.filter(p => !p.isArcheo)];
     const order = showArcheo ? poiRoot._archeoFirst : poiItems;
+    const toMeasure = [];
     for (const item of order) {
       let visible = (!specialistCtrl || specialistCtrl.shouldShowPoi(item)) && !(item.isArcheo && !showArcheo)
-        && !(item.isCafeGame && (isLakeOnly() || cam.position.distanceTo(item.pos) > 2600))
-        && !(item.isMuseeHist && (isLakeOnly() || cam.position.distanceTo(item.pos) > 3200));
+        && !(item.isVisitePortal && (profileCtrl.getCurrent() !== 'visite' || isLakeOnly() || activeCam.position.distanceTo(item.pos) > 3200))
+        && !(item.isCafeGame && (isLakeOnly() || activeCam.position.distanceTo(item.pos) > 2600))
+        && !(item.isMuseeHist && (isLakeOnly() || activeCam.position.distanceTo(item.pos) > 3200))
+        && !(activeCam.position.y < 28 && ((!item.isVisitePortal && !item.isCafeGame && !item.isMuseeHist) || activeCam.position.distanceTo(item.pos) > 160))
+        && !(activeCam.position.y < 80 && activeCam.position.distanceTo(item.pos) > 320);
       let x = 0, y = 0, dx = 0, dy = 0;
       if (visible) {
-        projV.copy(item.pos).project(cam);
+        projV.copy(item.pos).project(activeCam);
         visible = projV.z < 1 && projV.x >= -1.02 && projV.x <= 1.02 && projV.y >= -1.02 && projV.y <= 1.02;
         x = (projV.x * 0.5 + 0.5) * innerWidth;
         y = (-projV.y * 0.5 + 0.5) * innerHeight;
       }
       if (visible) {
-        if (item.shown && !item.w) { item.w = item.el.offsetWidth; item.h = item.el.offsetHeight; }
         const w = item.w || 42 + item.el.textContent.length * 7.2, h = item.h || 26;
         const halfW = w * 0.5;
         const maxShift = Math.max(0, halfW - 10);
@@ -2459,12 +3788,9 @@ renderer.setAnimationLoop(t => {
       if (visible !== item.shown) {
         item.el.style.display = visible ? '' : 'none';
         item.shown = visible;
-        if (visible && !item.w) {
-          item.w = item.el.offsetWidth;
-          item.h = item.el.offsetHeight;
-        }
       }
       if (visible) {
+        if (!item.w) toMeasure.push(item);
         const dxStr = `${dx.toFixed(1)}px`;
         if (dxStr !== item.dxStr) {
           item.el.style.setProperty('--poi-dx', dxStr);
@@ -2480,13 +3806,42 @@ renderer.setAnimationLoop(t => {
         if (tr !== item.tr) { item.el.style.translate = tr; item.tr = tr; }
       }
     }
+    if (toMeasure.length) {
+      for (let i = 0; i < toMeasure.length; i++) {
+        const item = toMeasure[i];
+        item.w = item.el.offsetWidth;
+        item.h = item.el.offsetHeight;
+      }
+    }
   }
 
-  if (!xrPresenting) quality.frame(dt, t, Boolean(introActive || flying || sunActive || ngfAnim || dryAnim || tweening));
+  if (!xrPresenting) {
+    quality.frame(dt, t, Boolean(introActive || flying || sunActive || ngfAnim || dryAnim || tweening));
+    const camDistTs = activeCam.position.distanceTo(ctl.target);
+    const camHorizTs = Math.hypot(activeCam.position.x - ctl.target.x, activeCam.position.z - ctl.target.z);
+    const camPitchTs = Math.atan2(Math.max(0, activeCam.position.y - ctl.target.y), Math.max(1, camHorizTs));
+    const postCtx = {
+      camY: activeCam.position.y,
+      camDist: camDistTs,
+      pitchRad: camPitchTs,
+      hour: +($('hour')?.value || HOME_HOUR),
+      walking: Boolean(walking || sandboxDriving),
+      isOrtho: camRig.isOrtho(),
+      isLakeOnly: isLakeOnly(),
+      introActive,
+      introReveal: Boolean(introCtrl?.isRevealPhase?.()),
+    };
+    if (postComposer?.isReady()) {
+      postComposer.update(postCtx, dt);
+    } else if (!tiltShiftDisposed) {
+      tiltShift.update(postCtx, dt);
+    }
+  }
   const tRender0 = performance.now();
-  renderer.render(scene, cam);
+  renderMainFrame();
   const renderMsNow = performance.now() - tRender0;
-  psConsole.tick(renderMsNow, renderer, quality.state, busyNow, cam.position);
+  editionsWorkspace?.stepTelemetry?.(dt, t);
+  psConsole.tick(renderMsNow, renderer, quality.state, busyNow, camWorldPos);
   if (perfEl) {
     const nowP = performance.now();
     perfFrames++;
@@ -2499,17 +3854,28 @@ renderer.setAnimationLoop(t => {
       const rm = renderer.info.memory;
       const qs = quality.state;
       const modeTag = !busyNow ? ' (veille)' : '';
-      perfEl.textContent = `${fps} FPS${modeTag} · ${cpuMs} ms · PR ${qs.pixelRatio.toFixed(2)} (${renderer.domElement.width}×${renderer.domElement.height})\n${ri.calls} draws · ${(ri.triangles / 1000).toFixed(0)}k tri · ${rm.geometries} geo · ${rm.textures} tex · ${renderer.info.programs?.length || 0} prog`;
+      const aud = auditScenePerformance(scene);
+      const warnTag = (aud.transmissionMats || aud.doublePassTransparent)
+        ? ` · WARN trans:${aud.transmissionMats} 2pass:${aud.doublePassTransparent}`
+        : ` · cast:${aud.shadowCasters} · 0 trans`;
+      perfEl.textContent = `${fps} FPS${modeTag} · ${cpuMs} ms · ${_backendLabel} · PR ${qs.pixelRatio.toFixed(2)} (${renderer.domElement.width}×${renderer.domElement.height})\n${ri.calls} draws · ${(ri.triangles / 1000).toFixed(0)}k tri · ${rm.geometries} geo · ${rm.textures} tex · ${renderer.info.programs?.length || 0} prog${warnTag}`;
       perfFrames = 0; perfRenderMs = 0; perfLastT = nowP;
     }
   }
 });
 
-addEventListener('beforeunload', () => {
+addEventListener('pagehide', () => {
   renderer.setAnimationLoop(null);
+  ctl.dispose();
+  lakeXR?.dispose?.();
   env.dispose();
   ignBuildings.dispose();
   cursor3D.dispose();
+  if (!tiltShiftDisposed) {
+    tiltShift.dispose();
+    tiltShiftDisposed = true;
+  }
+  postComposer?.dispose?.();
   clickPing.dispose();
   transect.dispose();
   archeo.dispose();
@@ -2522,20 +3888,30 @@ addEventListener('beforeunload', () => {
   museeDuLac?.dispose?.();
   nauticalClubs?.dispose?.();
   sanguinetCenter?.dispose?.();
+  sanguinetQuartiersHD?.dispose?.();
+  sanguinetPatrimoine?.dispose?.();
+  sanguinetCadastrePlots?.dispose?.();
   rueGrandsLacs?.dispose?.();
   leSherlock?.dispose?.();
   sanguinetAssetsHD?.dispose?.();
+  placeMairieHD?.dispose?.();
+  placeDuMarcheHD?.dispose?.();
+  sanguinetStreetScenery?.dispose?.();
+  sanguinetRealHouses?.dispose?.();
   rueEglise?.dispose?.();
   sanguinetVille?.dispose?.();
   sanguinetLakeside?.dispose?.();
   sanguinetLivingWorld?.dispose?.();
   townSidewalks?.dispose?.();
   lakeRocksHD?.dispose?.();
+  lakeShorePropsHQ?.dispose?.();
   campingOreades?.dispose?.();
   catonScenery.dispose?.();
   beaurivageScenery.dispose?.();
   sanguinetPortsScenery.dispose?.();
   sanguinetForestLayer.dispose?.();
+  retroFoliage?.dispose?.();
+  cityLayers?.dispose?.();
   lakeDecor?.dispose?.();
   for (const tile of terrainTiles) tile.tGeo.dispose();
   geo.dispose();
@@ -2556,6 +3932,8 @@ addEventListener('beforeunload', () => {
   orthoPortsTex.dispose();
   orthoSouthTex.dispose();
   orthoNorthTex.dispose();
+  grassDetailTex.dispose();
+  uniforms.uGrassDetail.value?.dispose?.();
   renderer.dispose();
 });
 
@@ -2643,8 +4021,11 @@ if ($('btn-shot')) {
   $('btn-shot').onclick = ev => {
     const prevPR = renderer.getPixelRatio();
     const hdPR = Math.min(window.devicePixelRatio || 1, 2);
-    if (hdPR > prevPR) renderer.setPixelRatio(hdPR);
-    renderer.render(scene, cam);
+    if (hdPR > prevPR) {
+      renderer.setPixelRatio(hdPR);
+      postComposer?.setSize?.(innerWidth, innerHeight, hdPR);
+    }
+    renderMainFrame();
 
     const srcCv = renderer.domElement;
     const outCv = document.createElement('canvas');
@@ -2652,7 +4033,10 @@ if ($('btn-shot')) {
     outCv.height = srcCv.height;
     const ctx = outCv.getContext('2d');
     ctx.drawImage(srcCv, 0, 0);
-    if (hdPR !== prevPR) renderer.setPixelRatio(prevPR);
+    if (hdPR !== prevPR) {
+      renderer.setPixelRatio(prevPR);
+      postComposer?.setSize?.(innerWidth, innerHeight, prevPR);
+    }
 
     if (!ev.shiftKey) {
       const s = outCv.width / Math.max(innerWidth, 1);
@@ -2746,14 +4130,15 @@ const setOrtho = (tex, bmp, flag) => {
   tex.needsUpdate = true;
   if (flag) photoFlags[flag].value = 1;   // la photo large remplace son aperçu : aucun drapeau à lever
 };
-const nextFrame = () => new Promise(r => requestAnimationFrame(r));
-const waitTransitionIdle = async () => {
+const yieldMacro = (ms = 16) => new Promise(r => setTimeout(r, ms));
+const waitTransitionIdle = async (maxWaitMs = 2400) => {
   await waitUnpaused();
+  const t0 = performance.now();
   while (
-    tweens.active || camFlight.active || Boolean(ngfAnim) || Boolean(dryAnim)
-    || isDragging || performance.now() - lastCamMoveT < 850
+    (tweens.active || camFlight.active || Boolean(ngfAnim) || Boolean(dryAnim) || isDragging || (performance.now() - lastCamMoveT < 900))
+    && performance.now() - t0 < maxWaitMs
   ) {
-    await nextFrame();
+    await yieldMacro(40);
     await waitUnpaused();
   }
 };
@@ -2761,44 +4146,57 @@ let orthoQueue = Promise.resolve();
 const queueOrthoUpload = (tex, bmp, flag) => {
   orthoQueue = orthoQueue.then(async () => {
     await waitTransitionIdle();
-    await nextFrame();
+    await yieldMacro(16);
     await waitTransitionIdle();
     setOrtho(tex, bmp, flag);
-    await nextFrame();
+    await yieldMacro(16);
   });
   return orthoQueue;
 };
 registerAppliers({
   decor: async () => {
-    const [{ loadDecorModels }, { loadLandmarks }, { createLakeDecor }] = await Promise.all([
+    // À HOME (> 2,2 km), lakeDecor est masqué par isDecorFarHome() : diffère le téléchargement/construction 19 Mo
+    // tant que la caméra reste au-dessus du panorama initial (réveille immédiatement dès approche baie/bourg).
+    while (isDecorFarHome() && enteredAt > 0 && performance.now() - enteredAt < 12000) {
+      await yieldMacro(350);
+    }
+    const [{ loadDecorModels }, landmarksMod, { createLakeDecor }] = await Promise.all([
       import('./decorAssets.js'),
       import('./landmarks.js'),
       import('./lakeDecor.js'),
     ]);
+    const { loadLandmarks, loadingTelemetry } = landmarksMod;
+    if (loadingTelemetry) globalThis.__loadingTelemetry = loadingTelemetry;
     const [models, marine, landmarks] = await Promise.all([
       loadDecorModels(),
       fetchT('/data/marine.json', 'decor').then(r => r.json()).catch(() => null),   // pontons et balisage OSM
       loadLandmarks().catch(() => ({})),                                              // monuments texturés (église, poste de secours)
     ]);
-    await waitTransitionIdle();
-    await nextFrame();
+    await waitTransitionIdle(4000);
+    await yieldMacro(16);
     const dec = createLakeDecor(scene, {
       models, landmarks, toXZ, sampleSdfAt, sampleGroundYAt, sampleSurfaceYAt, sampleRawDepthAt, getWaterY,
-      roads: roadsCyclewaysData, buildings: buildingsData, marine,
+      roads: roadsCyclewaysData, buildings: buildingsData, marine, skipBeaurivage: true,
     });
     lakeDecorDone = true;
     releaseDeferredGeoData();
     dec.setVisible(false);
-    await waitTransitionIdle();
-    await nextFrame();
+    await waitTransitionIdle(4000);
+    await yieldMacro(20);
     dec.upgradePirogues();
+    await yieldMacro(20);
     dec.upgradeReeds();                         // roselières de Caton et Beau Rivage
-    await renderer.compileAsync(dec.root, cam, scene).catch(() => {});
-    await waitTransitionIdle();
-    await nextFrame();
+    await waitTransitionIdle(4000);
+    await yieldMacro(16);
     lakeDecor = dec;
-    lakeDecor.setVisible(!isLakeOnly() && (!$('decor') || $('decor').checked));
-    await nextFrame();
+    if (landmarksHdRoot) landmarksHdRoot.visible = false;
+    const showDec = !isLakeOnly() && (!$('decor') || $('decor').checked) && !isDecorFarHome();
+    if (showDec) {
+      lakeDecor.update(cam.position, performance.now() / 1000);
+      await renderer.compileAsync(dec.root, cam, scene).catch(() => {});
+    }
+    lakeDecor.setVisible(showDec);
+    await yieldMacro(16);
     await waitTransitionIdle();
     renderer.shadowMap.needsUpdate = true;
   },
@@ -2824,10 +4222,10 @@ registerAppliers({
       fetchT('/data/sdf_5m_i16.bin', 'detail').then(r => r.arrayBuffer()),
     ]);
     const g = { raw: new Uint16Array(rb), sdf: new Int16Array(sb), nx: m5.nx, nz: m5.nz, cell: m5.cell, scale: m5.scale };
-    await waitTransitionIdle();
+    await waitTransitionIdle(4000);
     const img = await gridImageAsync(g);
-    await waitTransitionIdle();
-    await nextFrame();
+    await waitTransitionIdle(4000);
+    await yieldMacro(16);
     dataTex.image = img;
     dataTex.dispose();
     dataTex.needsUpdate = true;
@@ -2839,19 +4237,102 @@ registerAppliers({
 
 const FIRST_TOUR_KEY = 'lac-sanguinet:first-tour-v10';
 const loadEl = $('load');
-const enterLake = (wireState = null, profileId = 'touriste') => {
+const cityLayers = createCityLayers(scene, {
+  sdf,
+  relief: reliefRaw,
+  nx,
+  nz,
+  cell,
+  xmin,
+  zmin,
+  getExag: () => exag,
+  getWaterY,
+  sampleSurfaceYAt,
+});
+// Lance immédiatement la génération Worker des tuiles forestières autour de HOME pendant le chargement du pack HD
+cityLayers?.update(0.3, HOME.pos, false);
+const _bootDomain = _bootParams.get('domaine');
+const _needMetiersBoot = _fixedEdition === 'metiers' || _bootSpace === 'metiers' || Boolean(_bootDossierToken) || Boolean(_bootDomain);
+const _needMvsBoot = _isConduireMod || Boolean(_bootVeh);
+const _willSkipIntro = hasSharedCam || Boolean(_bootDossierToken) || Boolean(_bootPackParam) || _isConduireMod || Boolean(_bootVeh) || _fixedEdition === 'studio' || _fixedEdition === 'metiers' || REDUCED_MOTION;
+
+const bootUiPromises = [];
+if (_needMetiersBoot) {
+  bootUiPromises.push(
+    ensureMetiersHub().then(({ hubPanel: hp }) => {
+      if (_bootDomain && (_fixedEdition === 'metiers' || _bootSpace === 'metiers')) hp.setDomain(_bootDomain);
+    })
+  );
+} else if (_needMvsBoot) {
+  bootUiPromises.push(ensureMultiVehicleSandbox());
+} else {
+  bootUiPromises.push(ensureEditionsWorkspace());
+}
+if (!_willSkipIntro) bootUiPromises.push(ensureIntroCtrl());
+await Promise.all(bootUiPromises);
+
+const enterLake = (wireState = null, profileId = 'visite') => {
   performance.mark('lac-interactif');
   entered = true;
-  lastT = performance.now();
-  loadEl.classList.add('done');
-  profileCtrl.apply(profileId, { openProjectCard: false });
-  photoLand(92);
-  if (hasSharedCam || REDUCED_MOTION) {
-    renderer.shadowMap.needsUpdate = true;
+  enteredAt = performance.now();
+  lastT = enteredAt;
+  if (loadEl) loadEl.classList.add('done');
+  const targetProfile = _bootDossierToken && !_fixedEdition && !_bootSpace
+    ? 'metiers'
+    : _bootPackParam && !_fixedEdition && !_bootSpace
+      ? 'studio'
+      : _isConduireMod && !_fixedEdition
+        ? 'fun'
+        : profileId;
+  const applied = profileCtrl.apply(targetProfile, { openProjectCard: false });
+  photoLand(0, false);
+  if (_bootDossierToken) {
+    setTimeout(() => {
+      ensureMetiersHub().then(({ hubPanel: hp }) => hp?.openSharedDossier?.(_bootDossierToken, { autoPresent: _bootAutoPres }));
+    }, 180);
+  }
+  if (_bootPackParam) {
+    setTimeout(() => {
+      Promise.all([import('./hub/studioFormats.js'), ensureEditionsWorkspace()])
+        .then(([{ decodePackFromUrlParam }, ew]) => {
+          const pack = decodePackFromUrlParam(_bootPackParam);
+          if (pack) ew?.loadStudioPack?.(pack);
+        })
+        .catch(() => {});
+    }, 180);
+  }
+  if (_isConduireMod || _bootVeh) {
+    ensureSanguinetHdPack();
+    sangOrthoRequested = true;
+    requestDataPart('sang', true);
+    if (multiVehicleSandbox) {
+      multiVehicleSandbox.enter(_bootVeh || 'drive', { startRegatta: _bootRace });
+      env.updateShadowFocus(cam.position, ctl.target, true);
+    } else {
+      ensureMultiVehicleSandbox().then(mvs => {
+        mvs.enter(_bootVeh || 'drive', { startRegatta: _bootRace });
+        env.updateShadowFocus(cam.position, ctl.target, true);
+      });
+    }
+  }
+  if (_willSkipIntro) {
+    const _bootLens = _bootParams.get('lens');
+    if (_bootLens) camRig.setLens(_bootLens);
     document.body.classList.remove('intro');
+    setTerrainDetail(PHONE, false, false);
+    if (!introCtrl.isActive()) syncSceneryVisibility(true);
+    env.updateShadowFocus(cam.position, ctl.target, true);
+    renderer.shadowMap.needsUpdate = true;
     updateViewShiftWant();
-    if (profileId === 'projet') profileCtrl.openProjectCard();
-    loadEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease', fill: 'forwards' }).onfinish = () => loadEl.remove();
+    if (loadEl && !loadEl.hidden && getComputedStyle(loadEl).display !== 'none') {
+      loadEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease', fill: 'forwards' }).onfinish = () => {
+        loadEl.remove();
+        if (!introCtrl.isActive()) setLoaderPaused(false);
+      };
+    } else {
+      loadEl?.remove?.();
+      if (!introCtrl.isActive()) setLoaderPaused(false);
+    }
     for (const [id, delay, dy] of REVEAL) {
       const el = $(id);
       if (el) el.animate(
@@ -2862,18 +4343,106 @@ const enterLake = (wireState = null, profileId = 'touriste') => {
   }
   startIntro(wireState);
   renderer.render(scene, cam);
-  loadEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease', fill: 'forwards' }).onfinish = () => loadEl.remove();
+  if (loadEl && !loadEl.hidden && getComputedStyle(loadEl).display !== 'none') {
+    loadEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease', fill: 'forwards' }).onfinish = () => loadEl.remove();
+  } else {
+    loadEl?.remove?.();
+  }
 };
 // Section « Données » du panneau : les mêmes parties, pour compléter le lac après l'entrée
 mountPartsList($('data-parts'));
 mountSummary($('data-state'));
-// Pastille HD remplacée par la console technique PowerShell (#ps-console)
-// Préchauffage asynchrone des shaders (la shadowMap 4096² sera rendue à la fin de l'intro pour ne pas geler le chargement)
-loadScreen.setStage('shaders', 'Compilation des shaders WebGL & initialisation GPU…', 0.92);
+// Préchargement complet des quartiers HD, monuments, Place du Marché, textures PBR et végétation AVANT ouverture
+setLoaderPaused(false);
+loadScreen.setStage('bourg', 'Chargement du bourg HD, Place du Marché & monuments…', 0.68);
 await yieldFrame();
+await ensureSanguinetHdPack((stage, label, frac) => loadScreen.setStage(stage, label, frac));
+loadScreen.setStage('textures', 'Textures PBR, végétation & modèles 3D…', 0.90);
+await yieldFrame();
+
+// Préchauffage GPU complet : tous les groupes HD + textures + post-traitement TSL sont compilés AVANT de fermer le loader
+// (supprime 100 % des gels WebGPU pendant l'intro, l'Acte IV et l'arrivée sur HOME)
+loadScreen.setStage('shaders', 'Compilation des pipelines WebGPU & transfert textures GPU…', 0.94);
+await yieldFrame();
+await mountPostComposerOnce();
+const cleanupFxWarmup = introCtrl?.prewarmFx?.();
+
+// Pré-alloue les buffers d'index 10 m (stride 1) des tuiles proches de HOME et finalise le packing Worker cityLayers
+setTerrainDetail(PHONE, false, false);
+for (let w = 0; w < 10; w++) {
+  cityLayers?.update(0.6 + w * 0.05, HOME.pos, false);
+}
+
+for (const c of farCull) c.g.visible = true;
+if (archeo?.root) archeo.root.visible = true;
+if (sanguinetLivingWorld?.root) sanguinetLivingWorld.root.visible = true;
+if (ignBuildings?.mesh) ignBuildings.mesh.visible = true;
+roadsLayer?.setVisible?.(true);
+sanguinetQuartiersHD?.setVisible?.(true);
+if (cityLayers?.root) cityLayers.root.visible = true;
+
+// Version sans arbres (APP_SCOPE.trees=false) : les grappes d'arbres instanciés ne sont ni dessinées ni compilées
+if (!OPT.arbres) {
+  const TREE_NAME = /Trees?LOD|ForestLOD|TreeLod|\(autumn\)|ez-(crown|trunk)|Pine|Oak|Hornbeam|Poplar|Birch|Willow|Plane_tree/i;
+  const TREE_MAT = /^(needles|leaves|bark)/i;
+  const hideTrees = () => scene.traverse(o => {
+    if (o.visible === false) return;
+    if (o.isLOD ? TREE_NAME.test(o.name) : (o.isMesh && (TREE_NAME.test(o.name || '') || [].concat(o.material || []).some(m => TREE_MAT.test(m?.name || ''))))) o.visible = false;
+  });
+  hideTrees();
+  // les arbres du pack et du décor arrivent parfois après : on repasse quelques fois
+  for (const ms of [1500, 5000, 12000]) setTimeout(hideTrees, ms);
+}
+
+// Upload explicite de toutes les textures chargées vers le GPU pendant l'écran de chargement
+const texQueue = [];
+if (typeof renderer.initTexture === 'function') {
+  const seenTex = new Set();
+
+  const mapKeys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap'];
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m) continue;
+      for (const k of mapKeys) {
+        const tex = m[k];
+        if (tex && tex.isTexture && tex.image && !seenTex.has(tex)) {
+          seenTex.add(tex);
+          texQueue.push(tex);
+        }
+      }
+    }
+  });
+}
+
+// Upload des textures par tranches de ~8 ms : la boucle synchrone bloquait le fil principal (et l'animation du portail) plusieurs secondes
+if (texQueue.length) {
+  const yieldTask = () => new Promise(res => { const ch = new MessageChannel(); ch.port1.onmessage = () => res(); ch.port2.postMessage(0); });
+  let sliceStart = performance.now();
+  for (const tex of texQueue) {
+    try { renderer.initTexture(tex); } catch {}
+    if (performance.now() - sliceStart > 8) { await yieldTask(); sliceStart = performance.now(); }
+  }
+}
 await renderer.compileAsync(scene, cam).catch(() => {});
-renderer.shadowMap.needsUpdate = false;
+loadScreen.setStage('shaders', 'Préparation des passes d’ombres & post-traitement 3D…', 0.98);
+await yieldFrame();
+env.updateShadowFocus(cam.position, ctl.target, true);
+renderer.shadowMap.needsUpdate = true;
 renderer.render(scene, cam);
-// Ne pas mettre en pause avant baseReady() : les couches HD & Décors 3D préchargent réellement pendant l'écran #load
+postComposer?.prewarm?.(scene, camRig.getActiveCamera());
+cleanupFxWarmup?.();
+await renderer.backend?.device?.queue?.onSubmittedWorkDone?.()?.catch?.(() => {});
+await nextFrame();
+
+for (const c of farCull) {
+  c.g.visible = Math.hypot(cam.position.x - c.x, cam.position.y, cam.position.z - c.z) < c.dist;
+}
+if (archeo?.root && Math.hypot(cam.position.x - 2780, cam.position.z + 1200) >= 2700) {
+  archeo.root.visible = false;
+}
+if (isDecorFarHome() && lakeDecor) lakeDecor.setVisible(false);
+setLoaderPaused(true);
 loadScreen.sceneReady(enterLake);
 baseReady();

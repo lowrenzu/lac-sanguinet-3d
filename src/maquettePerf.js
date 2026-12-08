@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Fichiers de données servis en .gz (grilles binaires + JSON volumineux)
-export const GZ_DATA_RE = /\.bin$|(?:buildings|sanguinet_forest_trees|roads_cycleways|marine|sanguinet_ports_trees|beaurivage_trees|caton_trees|sanguinet_parks|admin_borders|lake|zone)\.json$/;
+export const GZ_DATA_RE = /\.bin$|(?:buildings|sanguinet_forest_trees|roads_cycleways|marine|sanguinet_ports_trees|beaurivage_trees|caton_trees|sanguinet_parks|sanguinet_plots|admin_borders|lake|zone)\.json$/;
 
 // Décode le pré-traitement sans perte DBS1 (delta 16 bits + séparation octets forts/faibles) appliqué aux grilles .bin.gz
 export const decodeDbs1IfNeeded = bytes => {

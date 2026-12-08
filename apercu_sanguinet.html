@@ -4,57 +4,106 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Décors de Sanguinet — aperçu</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%239fd2f5' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%239fd2f5'/%3E%3C/svg%3E">
 <style>
-  :root { --glass-bg-strong: rgba(10,17,27,.80); --text: #eef5fc; --muted: rgba(203,219,236,.85); --accent: #38bdf8; }
+  /* habillage « Portail » (index.html = référence) */
+  :root { --glass-bg-strong: rgba(12,17,25,.74); --text: #f5f7fa; --muted: rgba(226,233,242,.62); --faint: rgba(226,233,242,.38); --line: rgba(255,255,255,.08); --accent: #7dc4f2; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #c9d4d9; }
-  body { font: 300 13px/1.45 "Inter Variable", Inter, system-ui, sans-serif; color: var(--text); }
+  html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: #05080d; }
+  body { font: 350 13px/1.45 "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
   canvas { display: block; }
-  nav, #info { position: fixed; background: var(--glass-bg-strong); backdrop-filter: blur(14px); border-radius: 16px;
-    box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.18); }
-  nav { top: 12px; left: 12px; bottom: 12px; width: 300px; overflow: auto; padding: 10px; scrollbar-width: thin; }
-  h2 { margin: 14px 8px 6px; font-size: 12px; font-weight: 300; color: var(--muted); }
-  button { display: block; width: 100%; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 9px;
-    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  button:hover { background: rgba(255,255,255,.08); }
-  button[aria-current="true"] { background: rgba(255,255,255,.14); }
-  button:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); }
-  * { font-weight: 300 !important; }
-  #info { right: 12px; bottom: 12px; max-width: 360px; padding: 12px 14px; }
-  #info strong { display: block; font-weight: 300; font-size: 15px; }
+  nav, #info { position: fixed; background: linear-gradient(170deg, rgba(16,22,32,.78), rgba(10,14,21,.78)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05); }
+  nav { top: 20px; left: 20px; bottom: 20px; width: 330px; overflow: auto; padding: 0 12px 12px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.16) transparent; }
+  .ap-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; row-gap: 10px; align-items: center; gap: 8px; margin: 0 -12px 4px; padding: 14px 14px 12px 18px;
+    background: rgba(12,17,25,.92); border-bottom: 1px solid var(--line); }
+  .ap-brand { flex: 1 1 100%; min-width: 0; }
+  .ap-kicker { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ap-name { display: block; font-size: 15.5px; letter-spacing: -.015em; color: #fff; }
+  .ap-head a, .ap-head button { width: auto; min-height: 30px; height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,.14); border-radius: 8px; background: rgba(255,255,255,.04); color: rgba(236,242,249,.88); text-decoration: none; font-size: 12px; }
+  .ap-head a:hover, .ap-head button:hover { color: #fff; border-color: rgba(125,196,242,.5); background: rgba(125,196,242,.12); }
+  .ap-head svg { width: 13px; height: 13px; }
+  .ap-head button span { display: inline; }
+  h2 { margin: 16px 8px 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  nav > button, nav button[data-id], nav button:not(.ap-head *) { display: block; width: 100%; min-height: 30px; padding: 6px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .2s, translate .3s cubic-bezier(.22,1,.36,1); }
+  nav button:not(.ap-head *):hover { background: rgba(125,196,242,.12); border-color: rgba(125,196,242,.32); translate: 2px 0; }
+  nav button[aria-current="true"] {
+    background: linear-gradient(180deg, rgba(125,196,242,.26), rgba(125,196,242,.12));
+    border: 1px solid rgba(125,196,242,.56);
+    color: #f5f9ff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  button:focus-visible, a:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  * { font-weight: 350 !important; }
+  #info { right: 20px; bottom: 44px; max-width: 360px; padding: 14px 16px; }
+  #info strong { display: block; font-weight: 400 !important; font-size: 15px; letter-spacing: -.01em; }
   #info p { margin: 6px 0 0; color: var(--muted); }
+  #src { position: fixed; right: 20px; bottom: 12px; padding: 4px 10px; border-radius: 8px; background: rgba(10,14,21,.72); border: 1px solid var(--line); font-size: 10px; color: var(--muted); pointer-events: none; }
   a { color: var(--accent); }
-  @media (max-width: 700px) { nav { right: 12px; width: auto; bottom: 68%; } #info { left: 12px; max-width: none; } }
+  @media (max-width: 700px) {
+    nav { left: 10px; top: max(10px, env(safe-area-inset-top)); right: 10px; width: auto; bottom: 60%; }
+    #info { left: 10px; right: 10px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 28px); max-width: none; padding: 11px 13px; }
+    #src {
+      left: 50%; right: auto; transform: translateX(-50%);
+      bottom: max(4px, env(safe-area-inset-bottom));
+      max-width: calc(100vw - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 9.5px;
+    }
+  }
 </style>
 </head>
 <body>
-<nav aria-label="Liste des décors"></nav>
+<nav aria-label="Liste des décors"><div class="ap-head"><div class="ap-brand"><span class="ap-kicker">Sanguinet · décors 3D</span><span class="ap-name">Aperçu du bourg</span></div><a href="./index.html" title="Portail">Portail</a></div></nav>
 <div id="info" aria-live="polite">Chargement…</div>
+<div id="src">Relevés photographiques · IGN BD TOPO · Sanguinet 3D</div>
 <script type="module">
-  import '@fontsource-variable/inter';
+  import './src/uiFont.css';
+  import './src/siteNav.js';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
   import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  import { createSharedGltfLoader } from './src/landmarks.js';
   import { loadSanguinetManifest, loadSanguinetDecor } from './src/sanguinetDecors.js';
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.02;
   document.body.prepend(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#c9d4d9');
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
-  scene.environmentIntensity = 0.35;
+  scene.background = new THREE.Color('#7db4e2');
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  // Fallback studio env until real Landes HDRI sky loads
+  scene.environment = pmrem.fromScene(new RoomEnvironment()).texture;
+  scene.environmentIntensity = 0.72;
+  // Ciel bleu landais + nuages + horizon boisé 360° (DaySkyHDRI071A_1K converti en WebP 58 Ko)
+  new THREE.TextureLoader().load('/textures/sky_landes_hdri.webp', skyTex => {
+    skyTex.mapping = THREE.EquirectangularReflectionMapping;
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    const envRT = pmrem.fromEquirectangular(skyTex);
+    const oldEnv = scene.environment;
+    scene.background = skyTex;
+    scene.backgroundBlurriness = 0.03;
+    scene.backgroundIntensity = 1.05;
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.92;
+    oldEnv?.dispose?.();
+  });
   const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 2000);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI * 0.495;
-  scene.add(new THREE.HemisphereLight('#eef6ff', '#8a7f66', 1.1));
-  const sun = new THREE.DirectionalLight('#fff2da', 2.4);
+  controls.maxPolarAngle = Math.PI * 0.485;
+  scene.add(new THREE.HemisphereLight('#cde4ff', '#8b7e66', 0.68));
+  const sun = new THREE.DirectionalLight('#fff2db', 3.1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0005;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.radius = 2.6;
   scene.add(sun, sun.target);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
     new THREE.ShadowMaterial({ opacity: 0.22 }));
@@ -66,37 +115,194 @@
   const info = document.getElementById('info');
   const nav = document.querySelector('nav');
 
+  const sharedGltfLoader = createSharedGltfLoader();
+  const RAW_GLB_ITEMS = [
+    {
+      id: 'quartier_bourg_est',
+      label: 'Quartier 1 — Bourg Est (249 maisons)',
+      urls: ['/models/quartier_bourg_est.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Est de l’Église, Espace Gemme & La Renardière · 249 maisons, 541 haies, 13 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_bourg_est/.',
+      source: '/models/quartier_bourg_est.glb',
+    },
+    {
+      id: 'quartier_bourg_nord',
+      label: 'Quartier 2 — Bourg Nord (129 maisons)',
+      urls: ['/models/quartier_bourg_nord.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Nord de la Mairie & Avenue des Grands Lacs · 129 maisons, 252 haies, 4 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_bourg_nord/.',
+      source: '/models/quartier_bourg_nord.glb',
+    },
+    {
+      id: 'quartier_bourg_ouest',
+      label: 'Quartier 3 — Bourg Ouest (549 maisons)',
+      urls: ['/models/quartier_bourg_ouest.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Avenue du Born & secteur Stade · 549 maisons, 1 232 haies, 22 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_bourg_ouest/.',
+      source: '/models/quartier_bourg_ouest.glb',
+    },
+    {
+      id: 'quartier_pavillon_lac',
+      label: 'Quartier 4 — Pavillon Lac (15 maisons)',
+      urls: ['/models/quartier_pavillon_lac.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Halte du Pavillon & villas bord de lac · 15 maisons, 28 haies, 1 piscine. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_pavillon_lac/.',
+      source: '/models/quartier_pavillon_lac.glb',
+    },
+    {
+      id: 'quartier_caton_sud',
+      label: 'Quartier 5 — Caton Sud (576 maisons)',
+      urls: ['/models/quartier_caton_sud.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Plage de Caton & bois sud-est · 576 maisons, 1 088 haies, 23 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_caton_sud/.',
+      source: '/models/quartier_caton_sud.glb',
+    },
+    {
+      id: 'quartier_nord_est',
+      label: 'Quartier 6 — Nord-Est L’Arieste (431 maisons)',
+      urls: ['/models/quartier_nord_est.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'L’Arieste & Route de Sanguinet Nord-Est · 431 maisons, 853 haies, 5 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_nord_est/.',
+      source: '/models/quartier_nord_est.glb',
+    },
+    {
+      id: 'quartier_nord_ouest',
+      label: 'Quartier 7 — Nord-Ouest Cazaux (359 maisons)',
+      urls: ['/models/quartier_nord_ouest.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Route de Cazaux & lotissements nord-ouest · 359 maisons, 822 haies, 2 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_nord_ouest/.',
+      source: '/models/quartier_nord_ouest.glb',
+    },
+    {
+      id: 'quartier_estey_ouest',
+      label: 'Quartier 8 — Port de l’Estey (231 maisons)',
+      urls: ['/models/quartier_estey_ouest.glb'],
+      statut: 'GLB actif (carte & Blender/IA)',
+      releve: true,
+      note: 'Port de l’Estey & hameaux ouest · 231 maisons, 406 haies, 19 piscines. Source : LAC_Sanguinet_Assets/quartiers_sanguinet/quartier_estey_ouest/.',
+      source: '/models/quartier_estey_ouest.glb',
+    },
+    {
+      id: 'port_beaurivage_port',
+      label: 'Port de Beaurivage — port.glb',
+      urls: ['/models/port_beaurivage_port.glb'],
+      statut: 'GLB actif (carte & visite)',
+      releve: true,
+      note: 'Maillage brut public_v2/models/port_beaurivage_port.glb (quai, bateaux, digue, grass, sable, lit, water).',
+      source: '/models/port_beaurivage_port.glb',
+    },
+    {
+      id: 'port_beaurivage_duo',
+      label: 'Port de Beaurivage — port + veg',
+      urls: ['/models/port_beaurivage_port.glb', '/models/port_beaurivage_veg.glb'],
+      statut: 'GLB actifs combinés',
+      releve: true,
+      note: 'Superposition directe de port_beaurivage_port.glb + port_beaurivage_veg.glb.',
+      source: '/models/port_beaurivage_port.glb',
+    },
+    {
+      id: 'port_beaurivage',
+      label: 'Port de Beaurivage — complet',
+      urls: ['/models/port_beaurivage.glb'],
+      statut: 'GLB source complet · plages, routes & maisons',
+      releve: true,
+      note: 'Fichier complet public_v2/models/port_beaurivage.glb (port, 3 plages lissées, routes, 16 maisons landaises, végétation).',
+      source: '/models/port_beaurivage.glb',
+    },
+    {
+      id: 'port_beaurivage_veg',
+      label: 'Port de Beaurivage — veg.glb',
+      urls: ['/models/port_beaurivage_veg.glb'],
+      statut: 'GLB actif (végétation)',
+      releve: true,
+      note: 'Arbres, arbustes et roselières GPU-instanciés de Port de Beaurivage.',
+      source: '/models/port_beaurivage_veg.glb',
+    },
+  ];
+
+  function countTriangles(root) {
+    let tris = 0;
+    root.traverse(o => {
+      if (!o.isMesh || !o.geometry) return;
+      const g = o.geometry;
+      const n = g.index ? g.index.count / 3 : (g.attributes.position?.count || 0) / 3;
+      tris += n * (o.isInstancedMesh ? o.count : 1);
+    });
+    return Math.round(tris);
+  }
+
+  async function loadItemModel(item) {
+    if (item.urls) {
+      const grp = new THREE.Group();
+      const gltfs = await Promise.all(item.urls.map(u => sharedGltfLoader.loadAsync(u)));
+      for (const g of gltfs) {
+        g.scene.traverse(o => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        grp.add(g.scene);
+      }
+      return grp;
+    }
+    return loadSanguinetDecor(item.id);
+  }
+
   async function show(item, button) {
     const mine = ++ticket;
+    info.textContent = `Chargement de ${item.label}…`;
     let model;
-    try { model = await loadSanguinetDecor(item.id); } catch (e) { info.textContent = `Illisible : ${e.message}`; return; }
+    try { model = await loadItemModel(item); } catch (e) { info.textContent = `Illisible : ${e.message}`; return; }
     if (mine !== ticket) return;
     if (current) scene.remove(current);
     current = model;
     scene.add(model);
     const box = new THREE.Box3().setFromObject(model);
     const c = box.getCenter(new THREE.Vector3());
-    const r = box.getSize(new THREE.Vector3()).length() / 2;
+    const sz = box.getSize(new THREE.Vector3());
+    const r = Math.max(sz.length() / 2, 1);
+    camera.near = Math.max(0.05, Math.min(1.2, r * 0.004));
+    camera.far = Math.max(1200, r * 10);
     const dist = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.aspect < 1 ? 1 / camera.aspect : 1);
     controls.target.copy(c);
-    camera.position.copy(c).add(new THREE.Vector3(0.55, 0.4, 0.75).normalize().multiplyScalar(dist * 1.1));
+    if (item.urls) {
+      // Cadrage direct sur le bassin & la digue de Beaurivage + légère brume côtière landaise
+      const focus = new THREE.Vector3(c.x + 25, box.min.y + 2, c.z - 25);
+      controls.target.copy(focus);
+      camera.position.copy(focus).add(new THREE.Vector3(-85, 72, -95));
+      scene.fog = new THREE.FogExp2('#c4dbf0', 0.00055);
+    } else {
+      camera.position.copy(c).add(new THREE.Vector3(0.55, 0.4, 0.75).normalize().multiplyScalar(dist * 1.1));
+      scene.fog = null;
+    }
+    camera.updateProjectionMatrix();
     ground.scale.setScalar(r * 1.8);
-    ground.position.set(c.x, Math.min(0, box.min.y) - 0.001, c.z);
+    ground.position.set(c.x, Math.min(0, box.min.y) - 0.02, c.z);
     sun.position.copy(c).add(new THREE.Vector3(0.5, 1, 0.65).multiplyScalar(r * 2));
     sun.target.position.copy(c);
-    Object.assign(sun.shadow.camera, { left: -r * 1.4, right: r * 1.4, top: r * 1.4, bottom: -r * 1.4, near: 0.1, far: r * 6 });
+    Object.assign(sun.shadow.camera, { left: -r * 1.4, right: r * 1.4, top: r * 1.4, bottom: -r * 1.4, near: 0.5, far: r * 6 });
     sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = Math.max(0.03, r * 0.006);
+    sun.shadow.normalBias = Math.min(0.35, Math.max(0.03, r * 0.0018));
     nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b === button));
-    const [w, h, d] = item.dimensions_m.map(v => v.toLocaleString('fr-FR'));
+    const dims = item.dimensions_m || [Math.round(sz.x * 10) / 10, Math.round(sz.y * 10) / 10, Math.round(sz.z * 10) / 10];
+    const [w, h, d] = dims.map(v => v.toLocaleString('fr-FR'));
+    const tris = item.triangles ?? countTriangles(model);
     info.replaceChildren();
     const add = (tag, text) => { const e = info.appendChild(document.createElement(tag)); e.textContent = text; return e; };
     add('strong', item.label);
-    add('p', `${w} × ${h} × ${d} m · ${item.triangles.toLocaleString('fr-FR')} triangles`);
-    add('p', `Existence : ${item.statut} · ${item.releve ? 'forme d’après photos' : 'forme interprétée'}`);
+    add('p', `${w} × ${h} × ${d} m · ${tris.toLocaleString('fr-FR')} triangles`);
+    add('p', `Statut : ${item.statut} · ${item.releve ? 'relevé ortho & photos' : 'forme interprétée'}`);
     if (item.note) add('p', item.note);
     const a = add('p', '').appendChild(document.createElement('a'));
-    a.href = item.source; a.target = '_blank'; a.rel = 'noreferrer'; a.textContent = 'Source';
+    a.href = item.source; a.target = '_blank'; a.rel = 'noreferrer'; a.textContent = item.urls ? 'Télécharger le .glb' : 'Source';
     history.replaceState(null, '', `#${item.id}`);
   }
 
@@ -116,8 +322,18 @@
     conservatoire: 'Conservatoire et gemmage', lac_chasse_peche: 'Chasse et pêche au lac', gourgue: 'La Gourgue',
     plages_loisirs: 'Plages et loisirs' };
   loadSanguinetManifest().then(list => {
+    const allItems = [];
+    const allButtons = [];
+    nav.appendChild(document.createElement('h2')).textContent = 'Port de Beaurivage (GLB bruts)';
+    for (const rawItem of RAW_GLB_ITEMS) {
+      const rb = nav.appendChild(document.createElement('button'));
+      rb.textContent = rawItem.label;
+      rb.onclick = () => show(rawItem, rb);
+      allItems.push(rawItem);
+      allButtons.push(rb);
+    }
     let cat = '';
-    const buttons = list.map((item, i) => {
+    list.forEach((item, i) => {
       if (item.categorie !== cat) {
         cat = item.categorie;
         nav.appendChild(document.createElement('h2')).textContent = NAMES[cat] || cat;
@@ -125,10 +341,14 @@
       const b = nav.appendChild(document.createElement('button'));
       b.textContent = `${i + 1}. ${item.label}`;
       b.onclick = () => show(item, b);
-      return b;
+      allItems.push(item);
+      allButtons.push(b);
     });
-    const start = Math.max(0, list.findIndex(i => `#${i.id}` === location.hash));
-    show(list[start], buttons[start]);
+    const wantedHash = location.hash || `#${RAW_GLB_ITEMS[RAW_GLB_ITEMS.length > 0 ? 0 : 0].id}`;
+    const foundIdx = allItems.findIndex(i => `#${i.id}` === location.hash);
+    const start = foundIdx >= 0 ? foundIdx : RAW_GLB_ITEMS.length;
+    void wantedHash;
+    show(allItems[start], allButtons[start]);
   }).catch(e => { info.textContent = `Chargement impossible : ${e.message}`; });
 </script>
 </body>

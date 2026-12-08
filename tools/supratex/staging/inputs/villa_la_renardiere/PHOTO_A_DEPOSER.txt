@@ -1,0 +1,5 @@
+Cible : Villa La Renardière (art-déco basque 1940) (villa_la_renardiere)
+Zone  : bourg (X=4175.0, Z=-135.0)
+Cotes : 14.2 x 10.27 x 12.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 façade blanche art-déco basque

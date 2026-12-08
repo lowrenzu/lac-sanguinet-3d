@@ -93,7 +93,9 @@ if (activeMode) {
 
   import('./uiTest/common.css');
   if (activeMode === 'a') {
-    import('./uiTest/a.css');
+    // thème « Portail » (style du portail d'accueil) posé après a.css
+    import('./uiTest/a.css').then(() => import('./uiTest/portal.css'));
+    import('./uiTest/portal.js').then(m => onDom(() => m.initPortalTheme()));
     import('./uiTest/a.js').then(m => onDom(() => m.initUiA()));
   } else if (activeMode === 'b') {
     import('./uiTest/b.css');

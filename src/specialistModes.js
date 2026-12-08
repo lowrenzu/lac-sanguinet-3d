@@ -407,7 +407,7 @@ export function createSpecialistController({
   const planeGeo = regG(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2));
   const weedTex = regT(makeOrganicPatchTexture('16, 185, 129', '5, 150, 105', 31));
   const weedMat = regM(new THREE.MeshBasicMaterial({
-    map: weedTex, transparent: true, opacity: 0.78, depthWrite: false, side: THREE.DoubleSide,
+    map: weedTex, transparent: true, opacity: 0.78, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   }));
   const weedMeshes = WEEDBED_ZONES.map(wz => {
     const [wx, wzPos] = toXZ(wz.lat, wz.lon);
@@ -422,7 +422,7 @@ export function createSpecialistController({
   // B. Roselières littorales organiques (franges dorées fondues)
   const reedTex = regT(makeOrganicPatchTexture('245, 158, 11', '180, 83, 9', 73));
   const reedMat = regM(new THREE.MeshBasicMaterial({
-    map: reedTex, transparent: true, opacity: 0.84, depthWrite: false, side: THREE.DoubleSide,
+    map: reedTex, transparent: true, opacity: 0.84, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   }));
   const reedMeshes = REEDBED_ZONES.map(rz => {
     const [rx, rzPos] = toXZ(rz.lat, rz.lon);

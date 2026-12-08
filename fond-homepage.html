@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr" data-motion="full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fond animé de la homepage — page de test</title>
+  <!-- Page de test : seulement le fond animé de la homepage, sur le même fond noir.
+       Les réglages (couleurs, vitesses, opacité, placement…) se modifient dans src/portalBackground.js (objet FOND).
+       Ici tu peux aussi surcharger un réglage sans toucher au fichier : voir mountPortalBackground(..., {…}) plus bas. -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #05080d; }
+    body {
+      background:
+        radial-gradient(70% 55% at 50% -10%, rgba(56, 132, 196, 0.22) 0%, transparent 70%),
+        radial-gradient(60% 50% at 100% 100%, rgba(40, 70, 120, 0.12) 0%, transparent 70%),
+        #05080d;
+    }
+  </style>
+</head>
+<body>
+  <script type="module">
+    import { mountPortalBackground } from './src/portalBackground.js';
+    // Exemple de surcharge : mountPortalBackground(document.body, { cometes: { actif: false }, eau: { opacite: 0.8 } });
+    mountPortalBackground(document.body);
+  </script>
+</body>
+</html>

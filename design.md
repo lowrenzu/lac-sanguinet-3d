@@ -187,55 +187,25 @@ La vue du lac donne le type de chaque repère ; les maquettes le déduisent du n
 
 ## Animation d'ouverture
 
-Refaite le 2026-11-26 (`src/introSequence.js`). Un seul plan-séquence de
-**7 s**, joué à chaque entrée dans le lac, qui prend le relais du dessin de
-l'écran de chargement : la caméra 3D démarre à la verticale, nord en haut,
-cadrée exactement sur ce dessin (`getCameraState()` dans
-`src/introMotionDesign.js`), et le titre ne bouge pas.
+Mise à jour le 2026-12-08 (`src/introSequence.js`, trajectoire dans `src/introCamera.js`). Un plan-séquence de **9,8 s**
+qui part du dessin du lac (portail ou écran de chargement), cadré exactement dessus, et finit sur la vue d'accueil `HOME`.
 
-1. **Acte I, mise en place (0 → 2,1 s)** : la caméra descend de la verticale
-   en arc par le sud-est pendant que l'onde transforme la maquette bleue en
-   relief réel. Le lac est **vide** (eau à −21,8 m, sous le point le plus
-   profond) et le relief se creuse jusqu'à ×32 (sable clair des hauts-fonds,
-   prairie olive des pentes, tourbe sombre du talweg et de la fosse).
-2. **Acte II, la crue (2,0 → 4,8 s)** : l'eau monte depuis la fosse et le
-   talweg de la Gourgue jusqu'à la cote du curseur, avec un liseré d'écume sur
-   le front ; la caméra passe en rase-mottes cap à l'ouest, l'Atlantique au
-   fond, et la focale s'élargit.
-3. **Acte III, le décor (4,5 → 7 s)** : bâtiments, routes et décors s'élèvent
-   **à la fin** du remplissage, et non avec l'eau (confirmé par le propriétaire
-   le 2026-11-26, remplace le choix du 25/11) ; le relief revient à
-   l'exagération du curseur et la
-   caméra recule jusqu'à la vue d'accueil `HOME`, atterrissage ralenti. Le ciel
-   et la brume s'ouvrent à partir de 3,6 s.
-4. **Lumière** : le soleil glisse de l'aube (7 h 12, lumière rasante qui
-   sculpte la cuvette) jusqu'à l'heure du curseur. La carte d'environnement et
-   les ombres ne sont recalculées qu'à la fin. Toucher au curseur Heure ou à
-   un préréglage de lumière arrête ce glissement.
-5. **Titre** : surtitre, « Lac de Cazaux-Sanguinet » et sous-titre, à la même
-   place que sur l'écran de chargement, pendant les 3,6 premières secondes. Les
-   textes sont ceux de `#intro-title` (`index.html`), repris par l'écran.
-6. **Interface** : masquée pendant le vol, puis elle apparaît en cascade
-   (panneau, outils, repères, HUD, sondeur, de 0,04 à 0,50 s de décalage).
-
-Technique : l'exagération animée passe par le GPU (`uExagBoost`, pente
-`aYSlope` du terrain) et la teinte du fond découvert par `uIntroDry`. Les deux
-valent 0 hors de l'intro : « Sans eau », les ères et le curseur NGF gardent
-leur rendu. Pour régler la séquence, `window.__introFreeze = 0..1` la fige à
-une fraction donnée.
+1. **Acte I, le lac (0 → 2,4 s)** : lac seul sur fond `#05080d`, le relief se creuse, la caméra quitte la verticale.
+2. **Acte II, la crue (2,2 → 4,4 s)** : l'eau monte depuis la fosse et la Gourgue ; la caméra continue d'avancer.
+3. **Acte III, la terre (4,1 → 5,9 s)** : le ciel s'ouvre en fondu juste avant que la terre gagne depuis les berges.
+4. **Acte IV, la maquette vivante (6,2 → 9,7 s)** : voirie, quais, quartiers, patrimoine et arbres sortent du sol.
 
 Règles :
-- Tout geste (clic, molette, touche) interrompt la caméra et fait apparaître
-  l'interface tout de suite ; la lumière finit son trajet seule.
-- La progression suit le temps des images (pas de saut après un à-coup,
-  plafonné à 50 ms par image).
-- Les fondus et le dessin d'ouverture passent par la bibliothèque `motion` ou
-  l'API Web Animations, que la règle CSS `prefers-reduced-motion` ne touche
-  pas : **la séquence ignore volontairement ce réglage système** (demande du
-  propriétaire, 2026-11-23). Seul `?reduced=1` fige le dessin. Le reste de
-  l'interface (transitions, vols de caméra des boutons) le respecte toujours.
-- Sur écran en portrait, `HOME` est la vue plongeante depuis l'est (voir
-  `main.js`).
+- **Un seul mouvement de caméra** : jamais à l'arrêt avant l'arrivée au port, rotation sous 60°/s
+  (vérifié par `tests/introCamera.test.mjs`, en paysage et en portrait).
+- Jamais de sol en plein jour sous un ciel noir. Une brume d'approche masque l'océan sombre du décor lointain.
+- Lumière stable pendant l'Acte IV (pas d'éclat de soleil à chaque quartier).
+- Bouton « Passer l'intro », molette ou touche : arrivée directe sur `HOME` à travers un court voile sombre. Maj, Ctrl,
+  Alt, Tab et les touches F ne l'interrompent pas.
+- La progression suit le temps des images, plafonné à 50 ms par image.
+- La séquence ignore volontairement `prefers-reduced-motion` (demande du propriétaire, 2026-11-23) ; `?reduced=1` la
+  saute.
+- L'exagération animée passe par le GPU (`uExagBoost`). Pour régler : `window.__introFreeze = 0..1` fige la séquence.
 
 ## Écran de chargement par parties
 

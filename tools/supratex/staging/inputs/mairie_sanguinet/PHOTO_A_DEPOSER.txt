@@ -1,0 +1,5 @@
+Cible : Mairie de Sanguinet (mairie_sanguinet)
+Zone  : bourg (X=4085.0, Z=-95.0)
+Cotes : 22.0 x 10.5 x 14.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade principale avec fronton et inscription Mairie

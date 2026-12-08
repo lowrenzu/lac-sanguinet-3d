@@ -554,3 +554,433 @@ html body:not(#_1):not(#_2):not(#_3) *::after {
 /* Jalons : « Bronze −13 m » doit tenir dans sa cellule de 58 px */
 html body:not(#_) .era-btn { font-size: 10px !important; letter-spacing: -0.02em !important; text-overflow: clip !important; }
 html body:not(#_) .era-btn { padding-inline: 1px !important; font-size: 9.6px !important; }
+
+/* =============================================================================
+   11. THÈME « PORTAIL » (2026-11-30) — référence graphique : la page d'accueil index.html
+   Verre sombre flouté, filets fins, arrondis modérés (8 / 12 px, plus de biseau),
+   bouton principal et choix actif en blanc, accent discret par page.
+   Spécificité (2,0,2) : passe devant les sections 1 à 9 sans toucher au poids 300 (§ 10).
+   L'interface 3D (vue du lac) a en plus son menu unique : src/uiTest/portal.css.
+   ============================================================================= */
+html body:not(#_):not(#_s) {
+  --r-ctl: 8px;
+  --r-ctl-sm: 6px;
+  --r-panel: 12px;
+  --bevel: 8px;
+  --pt-acc: rgb(var(--bs-accent-rgb));
+  --bs-line: rgba(255, 255, 255, 0.09);
+  --bs-line-hover: rgba(var(--bs-accent-rgb), 0.46);
+  --bs-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --bs-sheen-hover: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --bs-drop: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --bs-glow-hover: 0 10px 24px -12px rgba(var(--bs-accent-rgb), 0.42);
+  --bs-fill: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04));
+  --bs-fill-hover: linear-gradient(180deg, rgba(var(--bs-accent-rgb), 0.16), rgba(var(--bs-accent-rgb), 0.08));
+  --bs-fill-active: linear-gradient(180deg, rgba(var(--bs-accent-rgb), 0.28), rgba(var(--bs-accent-rgb), 0.13));
+  --bs-rail: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 22px -10px rgba(var(--bs-accent-rgb), 0.65);
+  --bs-glass: rgba(11, 16, 24, 0.64);
+  --bs-glass-strong: rgba(11, 16, 24, 0.80);
+  --bs-cta-grad: linear-gradient(135deg, rgba(var(--bs-accent-rgb), 0.34), rgba(var(--bs-accent-rgb), 0.16));
+  --glass-bg: rgba(11, 16, 24, 0.64);
+  --glass-bg-strong: rgba(11, 16, 24, 0.80);
+  --pt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pt-blur: saturate(160%) blur(20px);
+  --pt-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.78), 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+/* plus de biseau : tous les coins arrondis pareil */
+html body:not(#_):not(#_s) *,
+html body:not(#_):not(#_s) *::before,
+html body:not(#_):not(#_s) *::after { corner-shape: round !important; }
+
+/* choix actif : verre dépoli lumineux teinté par l'accent (zéro bloc blanc aveuglant) */
+html body:not(#_):not(#_s) :is(#top-tools button.active, .tool-pill.active, #btn-cut.active, #btn-measure.active, #btn-tour.active,
+  .seg:not(:has(> .seg-glider)) :is(.pill.active, button.active), .seg:has(> .seg-glider) :is(.pill.active, button.active),
+  .vbtn.active, .pbtn.active, .pill-btn.active, .vit-mini-btn.active, .ep-btn.active, .vit-tab.active, .era-btn.active, .sim-btn.active, .zchip.active,
+  #toggle-ui, #ui-toggle, :is(.cam-pills, .spec-tabs) button:is(.active, [aria-pressed="true"], [aria-selected="true"]),
+  :is(#topbar, #hud-dock) :is(.pill, .seg button):is(.active, [aria-pressed="true"])) {
+  color: #f4f9ff !important;
+  border-color: rgba(var(--bs-accent-rgb), 0.56) !important;
+  text-shadow: 0 1px 8px rgba(var(--bs-accent-rgb), 0.25) !important;
+  background: linear-gradient(180deg, rgba(var(--bs-accent-rgb), 0.26), rgba(var(--bs-accent-rgb), 0.12)), rgba(14, 22, 34, 0.82) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 22px -10px rgba(var(--bs-accent-rgb), 0.62) !important;
+  -webkit-font-smoothing: antialiased;
+}
+html body:not(#_):not(#_s) .seg:has(> .seg-glider) :is(.pill.active, button.active) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html body:not(#_):not(#_s) .ep-btn.active .ep-y { color: color-mix(in srgb, rgb(var(--bs-accent-rgb)) 80%, #ffffff) !important; }
+html body:not(#_):not(#_s) .ep-btn.active .ep-l { color: #ffffff !important; }
+html body:not(#_):not(#_s) .ep-btn.active .ep-n { color: rgba(226, 238, 250, 0.78) !important; }
+html body:not(#_):not(#_s) .pbtn.active { color: #ffffff !important; }
+html body:not(#_):not(#_s) .pbtn.active small { color: rgba(226, 238, 250, 0.78) !important; opacity: 1 !important; }
+html body:not(#_):not(#_s) .seg > .seg-glider {
+  border-radius: 7px !important;
+  background: linear-gradient(180deg, rgba(var(--bs-accent-rgb), 0.28), rgba(var(--bs-accent-rgb), 0.13)), rgba(16, 26, 40, 0.88) !important;
+  border: 1px solid rgba(var(--bs-accent-rgb), 0.52) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -8px rgba(var(--bs-accent-rgb), 0.60) !important;
+}
+/* couches cochées : teinte d'accent sobre et cohérente */
+html body:not(#_):not(#_s) :is(.chip:has(input:checked), .chip.active) {
+  background: linear-gradient(180deg, rgba(var(--bs-accent-rgb), 0.22), rgba(var(--bs-accent-rgb), 0.10)) !important;
+  border-color: rgba(var(--bs-accent-rgb), 0.50) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  color: #f4f9ff !important;
+}
+
+/* survol : soulèvement doux + halo de verre teinté, jamais de flash blanc */
+html body:not(#_):not(#_s) :is(#top-tools :is(a, button):not(#compass), .tool-pill, .vbtn, .pbtn, .qbtn, .pill-btn, .vit-mini-btn, .ep-btn, .sd-act-btn, .vit-tab, .chip, .sp-pill, .sp-link, .dock a, .dock button, .cam-pills button, .spec-tabs button) {
+  transition: color 0.24s var(--pt-ease), background 0.24s var(--pt-ease), border-color 0.24s var(--pt-ease), box-shadow 0.28s var(--pt-ease), translate 0.24s var(--pt-ease), scale 0.14s ease-out !important;
+}
+html body:not(#_):not(#_s) :is(#top-tools :is(a, button):not(#compass), .tool-pill, .vbtn, .pbtn, .qbtn, .pill-btn, .vit-mini-btn, .ep-btn, .sd-act-btn, .vit-tab, .sp-pill, .sp-link, .cam-pills button, .spec-tabs button):hover:not(.active, [aria-pressed="true"], [aria-selected="true"]) {
+  background: linear-gradient(180deg, rgba(var(--bs-accent-rgb), 0.15), rgba(var(--bs-accent-rgb), 0.06)), rgba(18, 28, 42, 0.68) !important;
+  border-color: rgba(var(--bs-accent-rgb), 0.44) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px -12px rgba(var(--bs-accent-rgb), 0.48) !important;
+  translate: 0 -1px;
+}
+html body:not(#_):not(#_s) :is(#top-tools :is(a, button):not(#compass), .tool-pill, .vbtn, .pbtn, .qbtn, .pill-btn, .vit-mini-btn, .ep-btn, .sd-act-btn, .vit-tab):active {
+  scale: 0.98;
+}
+
+/* bouton principal (Explorer, Jouer, Plonger…) : verre lumineux lagune à reflets doux */
+html body:not(#_):not(#_s) :is(#load #load-enter, #btn-play, #vit-visit-site, #db-action, #gta-splash .splash-cta, #gta-menu .gta-menu-btn.primary) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cta-accent, #7cc4f2) 34%, #0f1c2e), color-mix(in srgb, var(--cta-accent, #7cc4f2) 16%, #0a1220)) !important;
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--cta-accent, #7cc4f2) 34%, #0f1c2e), color-mix(in srgb, var(--cta-accent, #7cc4f2) 16%, #0a1220)) !important;
+  color: #f5f9ff !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid color-mix(in srgb, var(--cta-accent, #7cc4f2) 58%, rgba(255, 255, 255, 0.22)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px -12px color-mix(in srgb, var(--cta-accent, #7cc4f2) 65%, transparent) !important;
+  transition: background 0.32s var(--pt-ease), border-color 0.28s var(--pt-ease), box-shadow 0.32s var(--pt-ease), translate 0.26s var(--pt-ease), scale 0.14s ease-out !important;
+}
+html body:not(#_):not(#_s) :is(#load #load-enter:not(:disabled), #btn-play, #vit-visit-site, #db-action, #gta-splash .splash-cta, #gta-menu .gta-menu-btn.primary):hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cta-accent, #7cc4f2) 48%, #13253c), color-mix(in srgb, var(--cta-accent, #7cc4f2) 26%, #0d1a2c)) !important;
+  border-color: color-mix(in srgb, var(--cta-accent, #7cc4f2) 78%, #ffffff) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 16px 36px -12px color-mix(in srgb, var(--cta-accent, #7cc4f2) 78%, transparent) !important;
+  color: #ffffff !important;
+  translate: 0 -1px;
+}
+html body:not(#_):not(#_s) #load #load-enter:disabled { background: rgba(255, 255, 255, 0.06) !important; border-color: rgba(255, 255, 255, 0.08) !important; color: rgba(226, 233, 242, 0.45) !important; box-shadow: none !important; }
+html body:not(#_):not(#_s) :is(#load #load-enter, #btn-play, #vit-visit-site, #db-action, #gta-splash .splash-cta, #gta-menu .gta-menu-btn.primary)::before { display: none !important; }
+
+/* curseurs affinés : piste 3 px + anneau lumineux sombre (plus de gros rond blanc) */
+html body:not(#_):not(#_s) input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(to right, rgba(var(--bs-accent-rgb), 0.85) var(--fill, 0%), rgba(255, 255, 255, 0.11) var(--fill, 0%)) !important;
+}
+html body:not(#_):not(#_s) input[type="range"]::-moz-range-track {
+  height: 3px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.11) !important;
+}
+html body:not(#_):not(#_s) input[type="range"]::-moz-range-progress {
+  height: 3px !important;
+  border-radius: 999px !important;
+  background: rgba(var(--bs-accent-rgb), 0.85) !important;
+}
+html body:not(#_):not(#_s) input[type="range"]::-webkit-slider-thumb {
+  width: 13px !important; height: 13px !important; margin-top: -5px !important;
+  border-radius: 50% !important;
+  background: #0b1420 !important;
+  border: 2px solid color-mix(in srgb, rgb(var(--bs-accent-rgb)) 82%, #ffffff) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--bs-accent-rgb), 0.35) !important;
+}
+html body:not(#_):not(#_s) input[type="range"]::-moz-range-thumb {
+  width: 13px !important; height: 13px !important;
+  border-radius: 50% !important;
+  background: #0b1420 !important;
+  border: 2px solid color-mix(in srgb, rgb(var(--bs-accent-rgb)) 82%, #ffffff) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 10px rgba(var(--bs-accent-rgb), 0.35) !important;
+}
+html body:not(#_):not(#_s) input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(var(--bs-accent-rgb), 0.22) !important;
+}
+
+/* panneaux flottants : verre du portail */
+html body:not(#_):not(#_s) :is(#archeo-card, #tour-card, #profile-box, #spec-drawer, #sonar-box, #zone-map-card, .vit-card, #history-panel, #timeline-dock, #hud-dock .panel, .camera-card, .dock, #load #load-box, #profile-menu) {
+  border-radius: var(--r-panel) !important;
+  background: rgba(11, 16, 24, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: var(--pt-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: var(--pt-blur) !important;
+  -webkit-backdrop-filter: var(--pt-blur) !important;
+}
+html body:not(#_):not(#_s) :is(.lp-choice) {
+  border-radius: 10px !important;
+  transition: translate 0.45s var(--pt-ease), border-color 0.35s var(--pt-ease), background 0.35s var(--pt-ease) !important;
+}
+html body:not(#_):not(#_s) .lp-choice:hover { translate: 0 -2px; }
+
+/* champs de saisie */
+html body:not(#_):not(#_s) :is(input[type="text"], input[type="search"], input[type="number"], input[type="email"], select, textarea) {
+  border-radius: 8px !important;
+}
+
+/* focus clavier : bleu clair du portail */
+html body:not(#_):not(#_s) :is(button, a, .chip, [role="button"]):focus-visible { outline: 2px solid #9fd2f5 !important; }
+
+/* Jeu (jeu.html) : panneaux directionnels du menu → rangées de verre, entrée principale en blanc.
+   Le panneau d'entrée d'agglomération « SANGUINET » reste l'identité du jeu. */
+html body:not(#_):not(#_s) #gta-menu .gta-menu-panel { gap: 10px !important; }
+html body:not(#_):not(#_s) #gta-menu .menu-post { gap: 6px !important; }
+html body:not(#_):not(#_s) #gta-menu .menu-sign {
+  clip-path: none !important; border-radius: 10px !important;
+  background: rgba(11, 16, 24, 0.74) !important; color: #f5f7fa !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  backdrop-filter: saturate(160%) blur(18px) !important; -webkit-backdrop-filter: saturate(160%) blur(18px) !important;
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.7) !important;
+  padding: 12px 40px 12px 16px !important; position: relative;
+  transition: background 0.3s var(--pt-ease), border-color 0.3s var(--pt-ease), translate 0.3s var(--pt-ease) !important;
+}
+html body:not(#_):not(#_s) #gta-menu .menu-sign::after {
+  content: "→" !important; position: absolute; right: 16px; top: 50%; translate: 0 -50%;
+  background: none !important; clip-path: none !important; width: auto !important; height: auto !important;
+  color: rgba(226, 233, 242, 0.5); transition: translate 0.4s var(--pt-ease), color 0.3s;
+}
+html body:not(#_):not(#_s) #gta-menu .menu-sign::before { display: none !important; }
+html body:not(#_):not(#_s) #gta-menu .menu-sign:hover { background: rgba(22, 34, 50, 0.86) !important; border-color: rgba(125, 196, 242, 0.48) !important; translate: 3px 0; }
+html body:not(#_):not(#_s) #gta-menu .menu-sign:hover::after { translate: 4px -50%; color: #fff; }
+html body:not(#_):not(#_s) #gta-menu .menu-sign.primary {
+  background: linear-gradient(135deg, rgba(125, 196, 242, 0.28), rgba(14, 24, 38, 0.88)) !important;
+  color: #f5f9ff !important;
+  border-color: rgba(125, 196, 242, 0.58) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 18px 40px -20px rgba(0, 0, 0, 0.8) !important;
+}
+html body:not(#_):not(#_s) #gta-menu .menu-sign.primary::after { color: #9fd2f5; }
+html body:not(#_):not(#_s) #gta-menu .menu-sign-title { font-size: 15px !important; color: inherit !important; }
+html body:not(#_):not(#_s) #gta-menu .menu-sign-sub { color: inherit !important; opacity: 0.65; }
+
+/* Balade (balade.html) : groupes de la barre du haut posés sur du verre, lisibles sur le ciel */
+html body:not(#_):not(#_s) :is(#topbar, #hud-dock) :is(.seg, .pill) {
+  background: rgba(11, 16, 24, 0.66) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  backdrop-filter: saturate(160%) blur(18px) !important; -webkit-backdrop-filter: saturate(160%) blur(18px) !important;
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.65) !important;
+}
+html body:not(#_):not(#_s) :is(#topbar, #hud-dock) .seg { padding: 3px !important; border-radius: 10px !important; }
+html body:not(#_):not(#_s) :is(#topbar, #hud-dock) .seg button { border-radius: 7px !important; background: transparent !important; border: 1px solid transparent !important; color: rgba(236, 242, 249, 0.78) !important; }
+html body:not(#_):not(#_s) :is(#topbar, #hud-dock) .seg button:hover:not(.active) { background: rgba(125, 196, 242, 0.12) !important; border-color: rgba(125, 196, 242, 0.32) !important; color: #fff !important; }
+html body:not(#_):not(#_s) :is(#topbar, #hud-dock) .seg button.active {
+  background: linear-gradient(180deg, rgba(125, 196, 242, 0.26), rgba(125, 196, 242, 0.12)) !important;
+  border-color: rgba(125, 196, 242, 0.54) !important;
+  color: #f5f9ff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+html body:not(#_):not(#_s) :is(#topbar, #hud-dock) .pill:hover { background: rgba(18, 28, 42, 0.84) !important; border-color: rgba(125, 196, 242, 0.44) !important; color: #fff !important; }
+
+/* Repères sur la carte (refonte 2026-11-30) : étiquette de verre discrète, point de couleur au lieu de l'icône,
+   valeur chiffrée en mono atténuée, tige fine jusqu'au lieu. Survol : légère élévation ; sélection : étiquette blanche.
+   (position toujours pilotée par translate + transform de poiLabel.js : non modifiés ici) */
+html body:not(#_):not(#_s) .poi {
+  min-height: 26px !important; height: 26px !important;
+  padding: 0 10px 0 9px !important; gap: 7px !important;
+  border-radius: 7px !important;
+  background: rgba(9, 13, 20, 0.62) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.75) !important;
+  backdrop-filter: saturate(160%) blur(14px) !important; -webkit-backdrop-filter: saturate(160%) blur(14px) !important;
+  color: rgba(245, 247, 250, 0.92) !important;
+  font-size: 11.5px !important; line-height: 1 !important; letter-spacing: 0.005em !important;
+  clip-path: none !important; corner-shape: round !important;
+  transition: background 0.3s var(--pt-ease), border-color 0.3s var(--pt-ease), color 0.3s var(--pt-ease), box-shadow 0.35s var(--pt-ease) !important;
+}
+/* point de couleur du type de lieu (remplace l'icône ronde) */
+html body:not(#_):not(#_s) .poi .poi-ico {
+  width: 6px !important; height: 6px !important; flex-shrink: 0;
+  border-radius: 50% !important;
+  background: var(--poi-c) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--poi-c) 18%, transparent), 0 0 10px color-mix(in srgb, var(--poi-c) 55%, transparent) !important;
+  color: transparent !important; scale: 1 !important;
+}
+html body:not(#_):not(#_s) .poi .poi-ico svg { display: none !important; }
+html body:not(#_):not(#_s) .poi .poi-meta {
+  border-left: 0 !important; padding-left: 0 !important; margin-left: 0 !important;
+  font-family: "Geist Mono Variable", ui-monospace, monospace !important;
+  font-size: 10.5px !important; letter-spacing: 0 !important;
+  color: rgba(226, 233, 242, 0.48) !important;
+}
+html body:not(#_):not(#_s) .poi .poi-meta::before { content: none !important; }
+html body:not(#_):not(#_s) .poi .poi-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-left: 1px !important; padding: 0 0 0 8px !important;
+  border: 0 !important; border-left: 1px solid rgba(255, 255, 255, 0.14) !important; border-radius: 0 !important;
+  background: none !important;
+  font-family: inherit !important; font-size: 11px !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: color-mix(in srgb, var(--poi-c) 70%, #ffffff) !important;
+}
+html body:not(#_):not(#_s) .poi .poi-tag::after { content: "→"; font-size: 10px; opacity: 0.7; transition: translate 0.35s var(--pt-ease); }
+html body:not(#_):not(#_s) :is(.poi.cafe-game, .poi.musee-hist, .poi[data-kind="archeo"]) { border-color: rgba(255, 255, 255, 0.10) !important; color: rgba(245, 247, 250, 0.92) !important; }
+
+/* tige fine et point d'ancrage */
+html body:not(#_):not(#_s) .poi::after {
+  width: 1px !important;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.06)) !important;
+}
+html body:not(#_):not(#_s) .poi::before {
+  width: 5px !important; height: 5px !important;
+  background: #f5f7fa !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--poi-c) 55%, transparent), 0 0 8px color-mix(in srgb, var(--poi-c) 60%, transparent) !important;
+}
+
+/* survol : l'étiquette s'assombrit, le nom s'éclaire, halo de la couleur du lieu */
+html body:not(#_):not(#_s) .poi:is(:hover, :focus-visible) {
+  background: rgba(16, 22, 32, 0.86) !important;
+  border-color: color-mix(in srgb, var(--poi-c) 45%, rgba(255, 255, 255, 0.18)) !important;
+  color: #ffffff !important;
+  box-shadow: 0 16px 30px -14px rgba(0, 0, 0, 0.85), 0 0 0 3px color-mix(in srgb, var(--poi-c) 12%, transparent) !important;
+}
+html body:not(#_):not(#_s) .poi:is(:hover, :focus-visible) .poi-meta { color: rgba(226, 233, 242, 0.75) !important; }
+html body:not(#_):not(#_s) .poi:is(:hover, :focus-visible) .poi-tag::after { translate: 2px 0; }
+
+/* sélection : étiquette verre lumineux teinté par la couleur du lieu (zéro bloc blanc dur) */
+html body:not(#_):not(#_s) .poi.is-selected {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--poi-c) 30%, rgba(16, 24, 36, 0.90)), rgba(10, 16, 26, 0.92)) !important;
+  color: #ffffff !important;
+  border-color: color-mix(in srgb, var(--poi-c) 68%, rgba(255, 255, 255, 0.25)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 16px 34px -14px rgba(0, 0, 0, 0.85), 0 0 0 3px color-mix(in srgb, var(--poi-c) 22%, transparent) !important;
+}
+html body:not(#_):not(#_s) .poi.is-selected .poi-meta { color: rgba(226, 238, 250, 0.78) !important; }
+html body:not(#_):not(#_s) .poi.is-selected .poi-tag { color: #ffffff !important; border-left-color: rgba(255, 255, 255, 0.22) !important; }
+html body:not(#_):not(#_s) .poi.is-selected::after { background: linear-gradient(to bottom, color-mix(in srgb, var(--poi-c) 80%, #ffffff), rgba(255, 255, 255, 0.1)) !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   12. ÉCRAN DE CHARGEMENT — habillage « Portail » (index.html = référence)
+   Titre en dégradé, cartes teintées par espace (--p-accent), numéro mono,
+   puces sobres. Graisses ≤ 500, rayons modérés.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body:not(#_):not(#_s):not(#_l) #load {
+  background:
+    radial-gradient(70% 55% at 50% -10%, rgba(56, 132, 196, 0.20) 0%, transparent 70%),
+    radial-gradient(60% 50% at 100% 100%, rgba(40, 70, 120, 0.12) 0%, transparent 70%),
+    #05080d !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .it-kicker {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  font-size: 12px !important; letter-spacing: 0.08em !important; text-transform: uppercase !important;
+  color: rgba(226, 233, 242, 0.62) !important; font-weight: 400 !important; gap: 10px !important; padding: 0 !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .it-kicker .it-dot { width: 22px !important; height: 1px !important; border-radius: 0 !important; background: currentColor !important; box-shadow: none !important; animation: none !important; opacity: 0.6; }
+html body:not(#_):not(#_s):not(#_l) #load .it-name {
+  font-weight: 400 !important; letter-spacing: -0.035em !important; line-height: 1.04 !important;
+  font-size: clamp(30px, 4.6vw, 56px) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 45%, rgba(214, 226, 240, 0.72) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent !important; text-shadow: none !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .it-sub { color: rgba(226, 233, 242, 0.62) !important; font-weight: 350 !important; letter-spacing: 0 !important; }
+html body:not(#_):not(#_s):not(#_l) #load #load-box {
+  border-radius: 12px !important;
+  background: rgba(12, 17, 25, 0.62) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8) !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-welcome-kicker { font-size: 12px !important; letter-spacing: 0.06em !important; text-transform: uppercase; color: rgba(226, 233, 242, 0.62) !important; font-weight: 400 !important; }
+html body:not(#_):not(#_s):not(#_l) #load .lp-welcome-grid { counter-reset: lpc; gap: 12px !important; }
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice {
+  --c: var(--p-accent, #38bdf8);
+  counter-increment: lpc; position: relative;
+  border-radius: 10px !important; padding: 18px !important; text-align: left;
+  background:
+    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--c) 14%, transparent) 0%, transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c) 7%, rgba(16, 22, 32, 0.66)), rgba(12, 17, 25, 0.66)) !important;
+  border: 1px solid color-mix(in srgb, var(--c) 14%, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: none !important;
+  transition: translate 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, background 0.3s, box-shadow 0.5s !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice::after {
+  content: "0" counter(lpc); position: absolute; top: 16px; right: 16px;
+  font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 11px; color: rgba(226, 233, 242, 0.38);
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice:hover {
+  translate: 0 -3px;
+  border-color: color-mix(in srgb, var(--c) 30%, rgba(255, 255, 255, 0.08)) !important;
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8) !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice.selected {
+  border-color: color-mix(in srgb, var(--c) 62%, transparent) !important;
+  background:
+    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--c) 22%, transparent) 0%, transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c) 12%, rgba(18, 25, 36, 0.74)), rgba(14, 19, 28, 0.74)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent) !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice-ico {
+  width: 38px !important; height: 38px !important; border-radius: 8px !important;
+  color: color-mix(in srgb, var(--c) 85%, #fff) !important;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, #0d141e), #0b111a) !important;
+  border: 1px solid color-mix(in srgb, var(--c) 30%, rgba(255, 255, 255, 0.08)) !important;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice:hover .lp-choice-ico { transform: scale(1.06) rotate(-4deg); }
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice-title { font-size: 16px !important; font-weight: 400 !important; letter-spacing: -0.015em !important; color: #f5f7fa !important; }
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice-desc { font-size: 12.5px !important; line-height: 1.55 !important; color: rgba(226, 233, 242, 0.62) !important; }
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice-tags span {
+  border-radius: 5px !important; height: 22px !important; padding: 0 8px !important;
+  display: inline-flex !important; align-items: center !important;
+  font-size: 11px !important; font-weight: 400 !important; color: rgba(236, 242, 249, 0.78) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important; background: rgba(255, 255, 255, 0.03) !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load .lp-choice.selected .lp-choice-tags span { border-color: color-mix(in srgb, var(--c) 36%, transparent) !important; background: color-mix(in srgb, var(--c) 10%, transparent) !important; }
+html body:not(#_):not(#_s):not(#_l) #load #load-master-bar { height: 2px !important; background: rgba(255, 255, 255, 0.06) !important; }
+html body:not(#_):not(#_s):not(#_l) #load #load-master-fill { background: linear-gradient(90deg, #7dc4f2, #d8e9f7) !important; box-shadow: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html body:not(#_):not(#_s):not(#_l) #load .lp-choice:hover { translate: none; }
+  html body:not(#_):not(#_s):not(#_l) #load .lp-choice:hover .lp-choice-ico { transform: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   13. HARMONISATION FINALE (audit UI toutes pages, 30/11)
+   Plus de pastilles « gélule » : badges, puces et kickers à rayon sobre.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body:not(#_):not(#_s):not(#_l) :is(#compass) { border-radius: 8px !important; }
+html body:not(#_):not(#_s):not(#_l) :is(.zm-badge, .sc-badge, .zchip, .kicker, .it-kicker, #exp-bar, .lp-welcome-kicker) { border-radius: 6px !important; }
+html body:not(#_):not(#_s):not(#_l) :is(#ui-head, #src, #zone-map-card, #sonar-box, #hud-left, #hub, #hub-console, #lab-right, #sim-bar, #doc-banner, #timeline-dock, #probe-tip, .camera-card, nav.dock, .ar-card, .ar-side, .ar-top, .panel) { border-radius: 12px !important; }
+html body:not(#_):not(#_s):not(#_l) :is(.zchip.active, .sc-badge.st-active) { font-weight: 400 !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   14. MAQUETTES (caton, gourgue, ports, sanguinet) — écran #load « Portail »
+   Fond lagune sombre #05080d, pas de roue tournante cyan, barre fine 2 px.
+   ═══════════════════════════════════════════════════════════════════════════ */
+html body:not(#_):not(#_s):not(#_l) #load:has(> .spinner) {
+  background:
+    radial-gradient(70% 55% at 50% -10%, rgba(56, 132, 196, 0.22) 0%, transparent 70%),
+    radial-gradient(60% 50% at 100% 100%, rgba(40, 70, 120, 0.12) 0%, transparent 70%),
+    #05080d !important;
+  color: rgba(226, 233, 242, 0.72) !important;
+  gap: 14px !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load > .spinner { display: none !important; }
+html body:not(#_):not(#_s):not(#_l) #load #load-bar {
+  width: min(260px, 74vw) !important;
+  height: 2px !important;
+  border-radius: 2px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+html body:not(#_):not(#_s):not(#_l) #load #load-bar > span {
+  background: linear-gradient(90deg, #7dc4f2, #d8e9f7) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   15. MOBILE & ANDROID — safe-area, dvh, cibles tactiles et débordements zéro
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (pointer: coarse) {
+  html body:not(#_):not(#_s) input[type="range"]::-webkit-slider-thumb {
+    width: 17px !important; height: 17px !important; margin-top: -7px !important;
+  }
+  html body:not(#_):not(#_s) input[type="range"]::-moz-range-thumb {
+    width: 17px !important; height: 17px !important;
+  }
+}
+@media (max-width: 640px) {
+  html body:not(#_):not(#_s):not(#_l) #load {
+    height: 100dvh !important;
+    padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)) !important;
+  }
+  html body:not(#_):not(#_s):not(#_l) #src {
+    max-width: calc(100vw - 20px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

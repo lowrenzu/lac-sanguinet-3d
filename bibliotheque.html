@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bibliothèque 3D — Assets de Sanguinet &amp; du Lac</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%239fd2f5' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%239fd2f5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/src/uiFont.css" />
+  <link rel="stylesheet" href="/src/bibliotheque/bibliotheque.css" />
+</head>
+<body>
+  <a class="bib-skip" href="#bib-search">Aller au catalogue des assets</a>
+
+  <div id="bib-viewport" aria-label="Inspecteur 3D à 360 degrés"></div>
+
+  <div id="bib-stage-loading" role="status" aria-live="polite" hidden>
+    <span class="bib-spin" aria-hidden="true"></span>
+    <span id="bib-stage-loading-text">Chargement du modèle 3D…</span>
+  </div>
+
+  <button type="button" class="bib-pill" id="bib-sidebar-expand" aria-label="Afficher le catalogue" hidden>
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+    <span>Catalogue</span>
+  </button>
+
+  <aside id="bib-sidebar" aria-label="Catalogue des assets 3D de Sanguinet">
+    <header class="ap-head">
+      <div class="bib-brand-row">
+        <div class="bib-brand">
+          <span class="bib-kicker">Lac de Cazaux-Sanguinet · V2</span>
+          <span class="bib-title">Bibliothèque d’assets 3D</span>
+        </div>
+        <button type="button" class="bib-icon-btn" id="bib-sidebar-collapse" title="Masquer le catalogue (mode studio plein écran)" aria-label="Masquer le catalogue">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="bib-controls">
+      <div class="bib-search-row">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="bib-search" type="search" spellcheck="false" autocomplete="off" placeholder="Rechercher… (touche /)" aria-label="Rechercher un asset par nom, famille ou calque" />
+        <button type="button" class="bib-clear-btn" id="bib-search-clear" aria-label="Effacer la recherche" hidden>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <span class="bib-mono" id="bib-count" aria-live="polite">0</span>
+      </div>
+
+      <div class="bib-filter-row">
+        <select id="bib-sort" aria-label="Trier les assets">
+          <option value="layer">Tri : Par calque</option>
+          <option value="alpha">Tri : Alphabétique A → Z</option>
+          <option value="size_asc">Tri : Poids croissant</option>
+          <option value="size_desc">Tri : Poids décroissant</option>
+        </select>
+        <button type="button" class="bib-pill" id="bib-fav-only" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg>
+          <span>Favoris</span>
+        </button>
+        <button type="button" class="bib-pill" id="bib-placeable-only" aria-pressed="false">Posables</button>
+      </div>
+
+      <div class="bib-layers" id="bib-layers" role="tablist" aria-label="Filtrer par calque"></div>
+      <div class="bib-families-wrap">
+        <div class="bib-families" id="bib-families" aria-label="Filtrer par famille"></div>
+      </div>
+    </div>
+
+    <div class="bib-grid-wrap" id="bib-grid-wrap">
+      <div class="bib-grid" id="bib-grid" role="list"></div>
+      <div class="bib-empty" id="bib-empty" hidden>
+        <p class="bib-empty-title">Aucun asset ne correspond à ce filtre.</p>
+        <button type="button" class="bib-btn is-primary" id="bib-reset-filters">Réinitialiser les filtres</button>
+        <div class="bib-empty-hints" aria-label="Suggestions rapides">
+          <button type="button" class="bib-layer-btn" data-suggest="eglise">Église</button>
+          <button type="button" class="bib-layer-btn" data-suggest="sherlock">Le Sherlock</button>
+          <button type="button" class="bib-layer-btn" data-suggest="chene">Chêne</button>
+          <button type="button" class="bib-layer-btn" data-suggest="pin">Pin</button>
+          <button type="button" class="bib-layer-btn" data-suggest="pirogue">Pirogue</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="bib-stage-tools" role="toolbar" aria-label="Outils de visualisation 3D">
+    <button type="button" class="bib-pill" id="bib-btn-sky" aria-pressed="false">Ciel Landes</button>
+    <button type="button" class="bib-pill is-active" id="bib-btn-grid" aria-pressed="true">Grille 1 m</button>
+    <button type="button" class="bib-pill is-active" id="bib-btn-rot" aria-pressed="true" title="Rotation automatique (Espace)">Rotation</button>
+    <button type="button" class="bib-pill" id="bib-btn-wire" aria-pressed="false" title="Mode filaire (W)">Filaire</button>
+    <button type="button" class="bib-pill" id="bib-btn-uv" aria-pressed="false" title="Inspecteur UV (U)">Inspecteur UV</button>
+    <button type="button" class="bib-pill" id="bib-btn-reset" title="Recadrer la caméra (R)">Recadrer</button>
+    <div class="bib-lods" id="bib-lods"></div>
+  </div>
+
+  <div id="bib-cam-bar" role="toolbar" aria-label="Vues rapides et zoom caméra">
+    <button type="button" class="bib-pill" data-cam="iso" title="Vue 3/4 avant">3/4</button>
+    <button type="button" class="bib-pill" data-cam="front" title="Vue de face">Face</button>
+    <button type="button" class="bib-pill" data-cam="back" title="Vue arrière">Dos</button>
+    <button type="button" class="bib-pill" data-cam="top" title="Vue de dessus">Dessus</button>
+    <span class="bib-cam-sep" aria-hidden="true"></span>
+    <button type="button" class="bib-icon-btn" id="bib-zoom-out" title="Dézoomer" aria-label="Dézoomer">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 12h14"/></svg>
+    </button>
+    <button type="button" class="bib-icon-btn" id="bib-zoom-in" title="Zoomer" aria-label="Zoomer">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <section id="bib-uv-panel" aria-label="Inspecteur de dépliage UV" hidden>
+    <div class="buv-head">
+      <div class="buv-head-left">
+        <span class="buv-kicker">Inspection UV</span>
+        <span class="buv-badge" id="buv-status">—</span>
+      </div>
+      <button type="button" class="bib-pill buv-close" id="buv-close" title="Fermer l’inspecteur UV (Échap)">Fermer</button>
+    </div>
+    <div class="buv-body">
+      <div class="buv-canvas-col">
+        <canvas id="buv-canvas" width="368" height="368" aria-label="Carte UV 2D de l’asset"></canvas>
+        <div class="buv-legend">
+          <span><i class="buv-sw-norm"></i>Normal</span>
+          <span><i class="buv-sw-flip"></i>Miroir</span>
+        </div>
+      </div>
+      <div class="buv-info-col">
+        <div class="buv-row">
+          <button type="button" class="bib-pill is-active" id="buv-checker-toggle" aria-pressed="true">Damier 3D</button>
+          <div class="buv-seg" id="buv-scale-group" role="group" aria-label="Densité du damier">
+            <button type="button" class="bib-pill is-active" data-scale="1">1×</button>
+            <button type="button" class="bib-pill" data-scale="2">2×</button>
+            <button type="button" class="bib-pill" data-scale="4">4×</button>
+          </div>
+        </div>
+        <div class="buv-row">
+          <div class="buv-seg" id="buv-bg-group" role="group" aria-label="Fond de la carte UV">
+            <button type="button" class="bib-pill is-active" data-bg="texture">Texture</button>
+            <button type="button" class="bib-pill" data-bg="checker">Damier</button>
+            <button type="button" class="bib-pill" data-bg="dark">Sombre</button>
+          </div>
+          <button type="button" class="bib-pill" id="buv-fit-toggle" title="Basculer entre le carré [0..1] et les bornes complètes">0–1</button>
+        </div>
+        <div class="buv-row" id="buv-chan-row">
+          <div class="buv-seg" id="buv-chan-group" role="group" aria-label="Canal UV">
+            <button type="button" class="bib-pill is-active" data-chan="uv">UV0</button>
+            <button type="button" class="bib-pill" data-chan="uv1">UV1</button>
+          </div>
+          <button type="button" class="bib-pill" id="buv-export">PNG UV</button>
+        </div>
+        <div class="buv-metrics">
+          <div class="buv-metric"><span>Couverture UV</span><strong id="buv-cov">—</strong></div>
+          <div class="buv-metric"><span>Hors [0..1]</span><strong id="buv-oob">—</strong></div>
+          <div class="buv-metric"><span>Faces miroirs</span><strong id="buv-flip">—</strong></div>
+          <div class="buv-metric"><span>Étirement</span><strong id="buv-stretch">—</strong></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="bib-inspector" aria-live="polite">
+    <div class="bi-head">
+      <div class="bi-head-text">
+        <div class="bi-meta">
+          <span class="bi-dot" id="bi-dot"></span>
+          <span id="bi-layer">—</span>
+          <span>·</span>
+          <span id="bi-family">—</span>
+        </div>
+        <h1 class="bi-title" id="bi-title">Chargement de la bibliothèque…</h1>
+      </div>
+      <div class="bi-head-actions">
+        <button type="button" class="bib-icon-btn" id="bi-prev" title="Asset précédent (flèche gauche)" aria-label="Asset précédent">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button type="button" class="bib-icon-btn" id="bi-next" title="Asset suivant (flèche droite)" aria-label="Asset suivant">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="bib-pill" id="bi-fav" aria-pressed="false" title="Ajouter / Retirer des favoris">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg>
+          <span>Favori</span>
+        </button>
+      </div>
+    </div>
+
+    <p class="bi-note" id="bi-note" hidden></p>
+
+    <div class="bi-stats">
+      <div class="bi-stat"><span>Dimensions (m)</span><strong id="bi-dim">—</strong></div>
+      <div class="bi-stat"><span>Triangles</span><strong id="bi-tris">—</strong></div>
+      <div class="bi-stat"><span>Meshes / Mat.</span><strong id="bi-mats">—</strong></div>
+      <div class="bi-stat"><span>Poids GLB</span><strong id="bi-kb">—</strong></div>
+    </div>
+
+    <div class="bi-path" id="bi-path" title="Chemin du fichier GLB">—</div>
+
+    <div class="bi-actions">
+      <a class="bib-btn is-primary" id="bi-place-strates" href="./strates.html">Poser dans Strates 3D</a>
+      <a class="bib-btn" id="bi-download" download>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+        <span>Télécharger GLB</span>
+      </a>
+      <button type="button" class="bib-btn" id="bi-copy">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span>Copier chemin</span>
+      </button>
+    </div>
+  </section>
+
+  <div id="bib-toast" role="status" aria-live="polite"></div>
+  <div id="src">Assets Blender HQ · IGN BD TOPO · Relevés Sanguinet · Lac de Cazaux-Sanguinet 3D</div>
+  <script type="module" src="/src/bibliotheque/bibliothequeMain.js"></script>
+</body>
+</html>

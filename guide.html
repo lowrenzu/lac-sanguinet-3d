@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Station de terrain 3D de la vallée de la Gourgue et du lac de Cazaux-Sanguinet : caméras de chapitres, forêt landaise instanciée et relevé topologique filaire au scroll." />
-  <meta name="theme-color" content="#0e1d1c" />
-  <title>Station de Terrain · La Gourgue & Lac de Sanguinet 3D</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1d1c'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23d4a853'%3E✳%3C/text%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#05080d" />
+  <title>Station de Terrain · La Gourgue &amp; Lac de Sanguinet 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071019'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2338bdf8'/%3E%3C/svg%3E" />
 </head>
 <body>
   <canvas id="valley-canvas" aria-hidden="true"></canvas>
@@ -23,7 +23,7 @@
               <a href="#releve" data-chapter="releve">02 Relevé 3D</a>
               <a href="#clairiere" data-chapter="clairiere">03 Clairière</a>
               <a href="#horizon" data-chapter="horizon">04 Horizon</a>
-              <button type="button" id="btn-pause-motion">⏸ Pause</button>
+              <button type="button" id="btn-pause-motion">Pause</button>
             </nav>
           </div>
           <span class="meta">44°29′N · 01°06′O · 20,70 m NGF</span>
@@ -103,13 +103,13 @@
                 <div class="companion-svg-wrap">
                   <!-- Coupe pleine accessible -->
                   <svg viewBox="0 0 360 76" role="img" aria-label="Profil du spécimen sélectionné">
-                    <path id="companion-solid-path" d="M16 52 Q92 22 180 26 Q270 30 344 50 Q282 64 180 65 Q82 64 16 52 Z" fill="rgba(26,42,34,0.12)" stroke="rgba(26,42,34,0.35)" stroke-width="1.2" />
-                    <line x1="12" y1="68" x2="348" y2="68" stroke="rgba(26,42,34,0.22)" stroke-dasharray="3 4" />
+                    <path id="companion-solid-path" d="M16 52 Q92 22 180 26 Q270 30 344 50 Q282 64 180 65 Q82 64 16 52 Z" fill="rgba(125,196,242,0.08)" stroke="rgba(226,233,242,0.32)" stroke-width="1.2" />
+                    <line x1="12" y1="68" x2="348" y2="68" stroke="rgba(255,255,255,0.14)" stroke-dasharray="3 4" />
                   </svg>
                   <!-- Calque filaire synchronisé sur --scan-pos (aria-hidden) -->
                   <svg class="companion-wire" viewBox="0 0 360 76" aria-hidden="true">
-                    <path id="companion-wire-outer" d="M16 52 Q92 22 180 26 Q270 30 344 50 Q282 64 180 65 Q82 64 16 52 Z" fill="none" stroke="#c49a45" stroke-width="1.8" />
-                    <path id="companion-wire-mesh" d="M56 39 L96 61 M96 31 L138 64 M138 27 L180 65 M180 26 L224 64 M224 29 L268 62 M268 35 L312 56 M40 48 L322 48" stroke="#225c4c" stroke-width="0.9" opacity="0.88" />
+                    <path id="companion-wire-outer" d="M16 52 Q92 22 180 26 Q270 30 344 50 Q282 64 180 65 Q82 64 16 52 Z" fill="none" stroke="#f2f5f8" stroke-width="1.6" />
+                    <path id="companion-wire-mesh" d="M56 39 L96 61 M96 31 L138 64 M138 27 L180 65 M180 26 L224 64 M224 29 L268 62 M268 35 L312 56 M40 48 L322 48" stroke="#7dc4f2" stroke-width="1.0" opacity="0.92" />
                   </svg>
                 </div>
               </div>
@@ -212,10 +212,10 @@
         <span class="kicker">Poursuivre l'exploration en 3D</span>
         <h2 class="footer-wordmark" id="footer-title">Sanguinet 3D</h2>
         <div class="footer-links">
-          <a class="rim" href="./index.html">Carte complète du Lac 3D <i>→</i></a>
+          <a class="rim" href="./carte.html">Carte complète du Lac 3D <i>→</i></a>
           <a class="rim" href="./balade.html">Route des Lacs · Parallaxe <i>→</i></a>
           <a class="rim" href="./musee.html">Musée du Lac · 3 800 ans <i>→</i></a>
-          <a class="rim" href="./gourgue.html">Maquette La Gourgue <i>→</i></a>
+          <a class="rim" href="./carte.html#v=3050,-850,4197,2016,2229">La Gourgue sur la carte 3D <i>→</i></a>
           <a class="rim" href="./jeu.html">Sanguinet Drive <i>→</i></a>
         </div>
       </div>
@@ -224,6 +224,7 @@
         <span>FOLIO 04 / 04 · VUE CANOPÉE &amp; HORIZON</span>
         <span>© LAC DE CAZAUX-SANGUINET 3D</span>
       </div>
+      <div id="src">IGN LiDAR HD &amp; BD ORTHO · CRESS Sanguinet</div>
     </div>
   </footer>
 

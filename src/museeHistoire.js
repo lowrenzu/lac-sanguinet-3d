@@ -1,17 +1,53 @@
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (design.md § Texte)
 import './buttonSystem.css';
-import './uiTest.js';
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Sky } from 'three/addons/objects/Sky.js';
-import { calibrateSkyVisuals } from './environment.js';
-import { createArchaeologyLayer, ARCHEO_SITES } from './archaeology.js';
-import { gunzipIfNeeded } from './maquettePerf.js';
-import { createMuseeDuLac, isMuseeDuLacBuilding, MUSEE_LAC_POS } from './museeDuLacBuilding.js';
+requestAnimationFrame(() => import('./uiTest.js'));
 import {
+  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture,
+  CatmullRomCurve3, ClampToEdgeWrapping, Color, ConeGeometry, CylinderGeometry,
+  DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, Group, HemisphereLight,
+  InstancedMesh, LatheGeometry, LineBasicMaterial, LineSegments, LinearMipmapLinearFilter,
+  MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PMREMGenerator,
+  PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Raycaster,
+  RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, SpotLight,
+  TextureLoader, Timer, Vector2, Vector3, WebGLRenderer,
+} from 'three';
+const THREE = {
+  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture,
+  CatmullRomCurve3, ClampToEdgeWrapping, Color, ConeGeometry, CylinderGeometry,
+  DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, Group, HemisphereLight,
+  InstancedMesh, LatheGeometry, LineBasicMaterial, LineSegments, LinearMipmapLinearFilter,
+  MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PMREMGenerator,
+  PerspectiveCamera, PlaneGeometry, PointLight, Points, PointsMaterial, Raycaster,
+  RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, SpotLight,
+  TextureLoader, Timer, Vector2, Vector3, WebGLRenderer,
+};
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { APP_SCOPE } from './appScope.js';
+import {
+  MUSEE_LAC_POS, isMuseeDuLacBuilding,
   isSanguinetCenterBuilding, isCafeDuLacBuilding,
   isPlaceMairieBuilding, isExtraCenterBuilding,
 } from './buildingFilters.js';
+
+const decodeDbs1IfNeeded = bytes => {
+  if (bytes.length < 4 || bytes[0] !== 0x44 || bytes[1] !== 0x42 || bytes[2] !== 0x53 || bytes[3] !== 0x31) return bytes;
+  const payloadLen = bytes.length - 4;
+  const n = payloadLen >>> 1;
+  const out = new Uint8Array(payloadLen);
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    acc = (acc + ((bytes[4 + i] << 8) | bytes[4 + n + i])) & 0xffff;
+    out[i * 2] = acc & 0xff;
+    out[i * 2 + 1] = acc >>> 8;
+  }
+  return out;
+};
+const gunzipIfNeeded = async bytes => {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b || typeof DecompressionStream === 'undefined') return decodeDbs1IfNeeded(bytes);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return decodeDbs1IfNeeded(new Uint8Array(await new Response(stream).arrayBuffer()));
+};
 
 // Métadonnées légères inline pour différer museeVitrine3D.js (~20 Ko) jusqu'à l'ouverture de la vitrine
 const ARTIFACT_META = [
@@ -215,8 +251,8 @@ const SITE_HISTORY = {
   losa:          { founded: -90,   badgeShort: 'Losa',           eraShort: '−75 à +430',   artifactId: 'monnaies' },
 };
 const SITE_ORDER = ['matocq', 'put-blanc', 'la-foret', 'estey-large', 'losa'];
-const SITES_CHRONO = SITE_ORDER.map(id => ({ ...ARCHEO_SITES.find(s => s.id === id), ...SITE_HISTORY[id] }));
-const siteById = new Map(SITES_CHRONO.map(s => [s.id, s]));
+let SITES_CHRONO = [];
+let siteById = new Map();
 
 function formatYear(y) {
   const yr = Math.round(y);
@@ -307,6 +343,11 @@ const [
   zoneMeta, zoneDepthBuf, zoneSdfBuf, zoneReliefBuf,
   gourgueMeta, gourgueDepthBuf,
   wideMeta, orthoWideTex, sangMeta, orthoSangTex, buildingsAll,
+  { Tree },
+  { getBarkTexture, getLeafTexture },
+  { Sky },
+  { calibrateSkyVisuals },
+  { createArchaeologyLayer, ARCHEO_SITES },
 ] = await Promise.all([
   fetchJson('/data/zone.json'),
   fetchBin('/data/zone_depth_u16.bin'),
@@ -319,7 +360,14 @@ const [
   fetchJson('/data/ortho_sanguinet.json'),
   loadTex('/data/ortho_sanguinet.webp'),
   fetchJson('/data/buildings.json').catch(() => []),
+  import('ez-tree-core'),
+  import('./ezTreeTextures.js'),
+  import('three/addons/objects/Sky.js'),
+  import('./environment.js'),
+  import('./archaeology.js'),
 ]);
+SITES_CHRONO = SITE_ORDER.map(id => ({ ...ARCHEO_SITES.find(s => s.id === id), ...SITE_HISTORY[id] }));
+siteById = new Map(SITES_CHRONO.map(s => [s.id, s]));
 
 setLoad(54, 'Sculpture du talweg, du cordon dunaire et des 5 villages…');
 
@@ -386,7 +434,7 @@ for (const s of SITES_CHRONO) {
 
 // ---------- Renderer, Scène, Ciel calibré & Éclairage
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -403,6 +451,7 @@ const cam = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 1.5, 24000
 const ctl = new OrbitControls(cam, renderer.domElement);
 ctl.enableDamping = true;
 ctl.dampingFactor = 0.068;
+ctl.zoomToCursor = true;
 ctl.maxPolarAngle = THREE.MathUtils.degToRad(86);
 ctl.minDistance = 18;
 ctl.maxDistance = 4800;
@@ -448,7 +497,7 @@ let envRT = null;
   skyScene.add(skyClone);
   envRT = pmrem.fromScene(skyScene, 0.04);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.044;
+  scene.environmentIntensity = 0.52;
   skyClone.geometry.dispose();
   skyClone.material.dispose();
   pmrem.dispose();
@@ -466,7 +515,7 @@ const COL_WARM_HEMI = new THREE.Color('#f5c095');
 
 function updateAtmosphere(elevDeg, azDeg, stormFactor, isDive) {
   const phi = THREE.MathUtils.degToRad(90 - elevDeg);
-  const theta = THREE.MathUtils.degToRad(azDeg);
+  const theta = THREE.MathUtils.degToRad(180 - azDeg);
   sunDir.setFromSphericalCoords(1, phi, theta).normalize();
   sunLight.position.copy(sunDir).multiplyScalar(4200);
   sunLight.position.x += 3000;
@@ -526,7 +575,7 @@ const isInsideBlock = (wx, wz, margin = 22) => {
   return Math.abs(u) <= BLOCK_LEN * 0.5 - margin && Math.abs(v) <= BLOCK_WID * 0.5 - margin;
 };
 
-const NU = 380, NV = 172;
+const NU = 240, NV = 110;
 const vCount = (NU + 1) * (NV + 1);
 const tPos = new Float32Array(vCount * 3);
 const tNgf = new Float32Array(vCount);
@@ -637,7 +686,9 @@ const terrainMat = new THREE.ShaderMaterial({
       return s;
     }
 
-    // Palette DEPTH_STOPS conforme à design.md
+    vec3 srgbToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+
+    // Palette DEPTH_STOPS conforme à design.md (convertie en espace de travail linéaire)
     vec3 sampleDepthStops(float d) {
       vec3 c0 = vec3(0.929, 0.878, 0.698); // #ede0b2 (0 m)
       vec3 c1 = vec3(0.710, 0.890, 0.800); // #b5e3cc (~1 m)
@@ -652,7 +703,7 @@ const terrainMat = new THREE.ShaderMaterial({
       col = mix(col, c4, smoothstep(4.0, 7.2, d));
       col = mix(col, c5, smoothstep(7.2, 11.0, d));
       col = mix(col, c6, smoothstep(11.0, 16.0, d));
-      return col;
+      return srgbToLin(col);
     }
 
     void main() {
@@ -675,7 +726,7 @@ const terrainMat = new THREE.ShaderMaterial({
       landCol = mix(landCol, sandRidge, smoothstep(0.08, 0.32, slope) * 0.72);
       landCol *= (0.86 + 0.28 * n2);
       landCol = mix(landCol, drySand * (0.9 + 0.2 * n2), smoothstep(2.2, 0.30, hAbove) * 0.86);
-      landCol = mix(landCol, wetSand, smoothstep(0.55, 0.0, hAbove) * 0.75);
+      landCol = srgbToLin(mix(landCol, wetSand, smoothstep(0.55, 0.0, hAbove) * 0.75));
 
       if (uModernMix > 0.01 && vSdf < 25.0) {
         vec2 wg = (vWorldPos.xz - uWideOrigin) / uWideSize;
@@ -710,24 +761,26 @@ const terrainMat = new THREE.ShaderMaterial({
 
       float iso2 = abs(fract(vNgf * 0.5 + 0.5) - 0.5);
       float isoLine = 1.0 - smoothstep(0.0, 0.032, iso2);
-      albedo = mix(albedo, isSub > 0.5 ? vec3(0.45, 0.88, 1.0) : vec3(0.95, 0.90, 0.78), isoLine * (isSub > 0.5 ? 0.14 : 0.05));
+      albedo = mix(albedo, srgbToLin(isSub > 0.5 ? vec3(0.45, 0.88, 1.0) : vec3(0.95, 0.90, 0.78)), isoLine * (isSub > 0.5 ? 0.14 : 0.05));
       float shoreGlow = 1.0 - smoothstep(0.0, 0.28, abs(hAbove));
-      albedo = mix(albedo, vec3(0.92, 0.96, 0.92), shoreGlow * 0.32 * (1.0 - uDive));
+      albedo = mix(albedo, srgbToLin(vec3(0.92, 0.96, 0.92)), shoreGlow * 0.32 * (1.0 - uDive));
 
-      vec3 sunTint = mix(vec3(1.0, 0.95, 0.88), vec3(0.42, 0.88, 0.92), uDive);
-      vec3 skyTint = mix(vec3(0.56, 0.74, 0.92), vec3(0.14, 0.45, 0.58), uDive);
-      vec3 col = albedo * (skyTint * (0.44 + 0.30 * hemi) + sunTint * ndl * 0.96);
+      vec3 sunTint = srgbToLin(mix(vec3(1.0, 0.95, 0.88), vec3(0.42, 0.88, 0.92), uDive));
+      vec3 skyTint = srgbToLin(mix(vec3(0.56, 0.74, 0.92), vec3(0.14, 0.45, 0.58), uDive));
+      vec3 col = albedo * (skyTint * (0.58 + 0.38 * hemi) + sunTint * ndl * 1.12);
 
       if (uDive > 0.5) {
         float dCam = length(cameraPosition - vWorldPos);
         float torch = exp(-dCam * 0.016) * 0.55;
-        col += albedo * vec3(0.82, 0.96, 1.0) * torch;
+        col += albedo * srgbToLin(vec3(0.82, 0.96, 1.0)) * torch;
       }
 
       float dist = length(cameraPosition - vWorldPos);
       float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
       col = mix(col, uFogColor, clamp(fogF, 0.0, 0.94));
       gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }
   `,
 });
@@ -850,13 +903,15 @@ const gourgueRiver = (() => {
         float bank = sin(vUv.y * 3.14159);
         float flow1 = sin(vUv.x * 4.5 + uTime * 2.6 + sin(vUv.y * 5.0)) * 0.5 + 0.5;
         float flow2 = sin(vUv.x * 10.5 + uTime * 4.1 - vUv.y * 3.5) * 0.5 + 0.5;
-        vec3 deep = vec3(0.05, 0.28, 0.40);
-        vec3 shimmer = vec3(0.24, 0.56, 0.68);
+        vec3 deep = pow(vec3(0.05, 0.28, 0.40), vec3(2.2));
+        vec3 shimmer = pow(vec3(0.24, 0.56, 0.68), vec3(2.2));
         vec3 col = mix(deep, shimmer, flow1 * 0.45 + flow2 * 0.30);
         float glint = pow(flow2, 5.0) * 0.28 * max(uSunDir.y, 0.2);
-        col += vec3(0.88, 0.96, 1.0) * glint;
+        col += pow(vec3(0.88, 0.96, 1.0), vec3(2.2)) * glint;
         float joinFade = smoothstep(-0.25, 0.35, dryMargin);
         gl_FragColor = vec4(col, bank * bank * 0.84 * joinFade);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1040,15 +1095,15 @@ const waterMat = new THREE.ShaderMaterial({
       float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
       float spec = pow(max(dot(N, H), 0.0), 96.0) * 1.25;
       // Palette DEPTH_STOPS (#58c7cb -> #126da8 -> #062b5f)
-      vec3 shallow = vec3(0.345, 0.780, 0.796);
-      vec3 deep = vec3(0.039, 0.282, 0.525);
+      vec3 shallow = pow(vec3(0.345, 0.780, 0.796), vec3(2.2));
+      vec3 deep = pow(vec3(0.039, 0.282, 0.525), vec3(2.2));
       vec3 col = mix(shallow, deep, smoothstep(0.0, 9.5, depth));
-      col = mix(col, mix(vec3(0.55, 0.80, 0.96), uFogColor, 0.55), fresnel * 0.58);
+      col = mix(col, mix(pow(vec3(0.55, 0.80, 0.96), vec3(2.2)), uFogColor, 0.55), fresnel * 0.58);
       col += vec3(1.0, 0.96, 0.88) * spec;
 
       float foamWave = sin(p.x * 0.10 + p.y * 0.09 - uTime * 2.8) * 0.12;
       float foam = smoothstep(0.65 + foamWave + uStorm * 0.30, 0.02, depth);
-      col = mix(col, vec3(0.94, 0.98, 0.99), foam * 0.58);
+      col = mix(col, pow(vec3(0.94, 0.98, 0.99), vec3(2.2)), foam * 0.58);
 
       float alpha = max(mix(0.26, 0.70, smoothstep(0.0, 8.5, depth)), foam * 0.52);
       alpha *= mix(1.0, 0.28, uXray) * smoothstep(-0.05, 0.16, depth);
@@ -1057,6 +1112,8 @@ const waterMat = new THREE.ShaderMaterial({
       float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
       col = mix(col, uFogColor, clamp(fogF, 0.0, 0.88));
       gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }
   `,
 });
@@ -1269,7 +1326,6 @@ const sanguinetModernGroup = new THREE.Group();
 sanguinetModernGroup.visible = false;
 scene.add(sanguinetModernGroup);
 
-const museeBuilding = createMuseeDuLac(sanguinetModernGroup, { sampleGroundYAt: sampleTerrainMeshY, maxAniso });
 const museeHalo = new THREE.Mesh(
   new THREE.RingGeometry(13.5, 15.2, 48),
   new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true })
@@ -1320,6 +1376,7 @@ function loadModernSanguinetDecor() {
         { createSanguinetCenter },
         { createCafeDuLac },
         { createPlaceMairieHD },
+        { createMuseeDuLac },
         roadsData,
         buildingTints,
       ] = await Promise.all([
@@ -1328,10 +1385,12 @@ function loadModernSanguinetDecor() {
         import('./sanguinetCenter.js'),
         import('./cafeDuLac.js'),
         import('./placeMairieHD.js'),
+        import('./museeDuLacBuilding.js'),
         fetchJson('/data/roads_cycleways.json').catch(() => null),
         fetchJson('/data/building_tints.json').catch(() => null),
       ]);
       if (isPageDisposed) return null;
+      const museeBuilding = createMuseeDuLac(sanguinetModernGroup, { sampleGroundYAt: sampleTerrainMeshY, maxAniso });
 
       const blockBuildings = Array.isArray(buildingsAll)
         ? buildingsAll.filter(b => b && b.length >= 4 && isInsideBlock(b[0] * 0.1, b[1] * 0.1, 24) && sampleSdfAt(b[0] * 0.1, b[1] * 0.1) < -3)
@@ -1403,13 +1462,14 @@ function loadModernSanguinetDecor() {
         maxAniso,
       });
 
-      modernDecorRefs = { ignBldgs, roads, sangCenter, cafe, placeMairie };
+      modernDecorRefs = { ignBldgs, roads, sangCenter, cafe, placeMairie, museeBuilding };
       if (isPageDisposed) {
         ignBldgs?.dispose?.();
         roads?.dispose?.();
         sangCenter?.dispose?.();
         cafe?.dispose?.();
         placeMairie?.dispose?.();
+        museeBuilding?.dispose?.();
         modernDecorRefs = null;
       }
       return modernDecorRefs;
@@ -1421,23 +1481,49 @@ function loadModernSanguinetDecor() {
   return modernDecorPromise;
 }
 
-// ---------- Pinède landaise réaliste (pins maritimes parasols -> souches noyées sous le lac)
-function buildPineCrownGeo() {
-  const c1 = new THREE.ConeGeometry(3.2, 2.2, 7);
-  c1.translate(0, 0.2, 0);
-  const c2 = new THREE.ConeGeometry(2.3, 1.8, 7);
-  c2.translate(0, 1.35, 0);
-  const g1 = c1.toNonIndexed(), g2 = c2.toNonIndexed();
-  const n1 = g1.attributes.position.count, n2 = g2.attributes.position.count;
-  const pos = new Float32Array((n1 + n2) * 3);
-  const nrm = new Float32Array((n1 + n2) * 3);
-  pos.set(g1.attributes.position.array, 0); pos.set(g2.attributes.position.array, n1 * 3);
-  nrm.set(g1.attributes.normal.array, 0); nrm.set(g2.attributes.normal.array, n1 * 3);
-  c1.dispose(); c2.dispose(); g1.dispose(); g2.dispose();
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  return out;
+// ---------- Pinède landaise réaliste EZ-Tree (pins maritimes -> souches noyées sous le lac)
+function buildEzPineProto() {
+  const t = new Tree();
+  t.loadFromJson({
+    seed: 44166,
+    type: 'deciduous',
+    bark: { type: 'pine', tint: 0xd8c3b2, flatShading: false, textured: true, textureScale: { x: 1, y: 2 } },
+    branch: {
+      levels: 1,
+      angle: { 1: 68, 2: 48 },
+      children: { 0: 5, 1: 0 },
+      force: { direction: { x: 0, y: 1, z: 0 }, strength: 0.015 },
+      gnarliness: { 0: 0.04, 1: 0.07 },
+      length: { 0: 36, 1: 12 },
+      radius: { 0: 1.15, 1: 0.56 },
+      sections: { 0: 4, 1: 2 },
+      segments: { 0: 5, 1: 3 },
+      start: { 1: 0.62 },
+      taper: { 0: 0.52, 1: 0.68 },
+      twist: { 0: 0.04, 1: 0.05 },
+    },
+    leaves: { type: 'pine', billboard: 'double', angle: 28, count: 4, start: 0.12, size: 8.8, sizeVariance: 0.35, tint: 0x99b88a, alphaTest: 0.36 },
+    trellis: { enabled: false },
+  });
+  const bGeo = t.branchesMesh.geometry.clone();
+  const lGeo = t.leavesMesh.geometry.clone();
+  t.branchesMesh.geometry.dispose();
+  t.leavesMesh.geometry.dispose();
+  bGeo.computeBoundingBox();
+  lGeo.computeBoundingBox();
+  const bb = bGeo.boundingBox.clone().union(lGeo.boundingBox);
+  const h = Math.max(0.01, bb.max.y - bb.min.y);
+  const rx = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x), Math.abs(bb.min.z), Math.abs(bb.max.z), 0.01);
+  for (const g of [bGeo, lGeo]) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      p.setXYZ(i, p.getX(i) / rx, (p.getY(i) - bb.min.y) / h, p.getZ(i) / rx);
+    }
+    p.needsUpdate = true;
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  }
+  return { trunkGeo: bGeo, crownGeo: lGeo };
 }
 
 {
@@ -1461,11 +1547,11 @@ function buildPineCrownGeo() {
   const pineCoords = [];
   let seed = 1337;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  for (let i = 0; i < 1650 && pineCoords.length < 1350; i++) {
+  for (let i = 0; i < 2400 && pineCoords.length < 1200; i++) {
     const u = (rnd() - 0.5) * (BLOCK_LEN - 140), v = (rnd() - 0.5) * (BLOCK_WID - 140);
     const [wx, wz] = localToWorld(u, v);
     const ngf = evalGroundNgf(wx, wz);
-    if (ngf < 7.5) continue;
+    if (ngf < 6.2) continue;
     let skip = false;
     for (const s of SITES_CHRONO) if (Math.hypot(wx - s.x, wz - s.z) < 75) { skip = true; break; }
     if (!skip) {
@@ -1473,41 +1559,74 @@ function buildPineCrownGeo() {
     }
     if (!skip && bldgHash.has(`${Math.floor(wx / bldgCellSize)},${Math.floor(wz / bldgCellSize)}`)) skip = true;
     if (skip) continue;
-    pineCoords.push({ x: wx, z: wz, y: sampleTerrainMeshY(wx, wz), ngf, h: 10 + rnd() * 8, r: 0.78 + rnd() * 0.52, rot: rnd() * Math.PI * 2 });
+    pineCoords.push({ x: wx, z: wz, y: sampleTerrainMeshY(wx, wz), ngf, h: 10 + rnd() * 8, r: 0.78 + rnd() * 0.52, rot: rnd() * Math.PI * 2, tone: rnd() });
   }
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.26, 0.52, 1, 6), new THREE.MeshStandardMaterial({ color: '#583d28', roughness: 0.95 }), pineCoords.length);
-  const crowns = new THREE.InstancedMesh(buildPineCrownGeo(), new THREE.MeshStandardMaterial({ color: '#274925', roughness: 0.92 }), pineCoords.length);
-  scene.add(trunks, crowns);
+  const ezPine = buildEzPineProto();
+  const stumpGeo = new THREE.CylinderGeometry(0.22, 0.42, 1.0, 6);
+  stumpGeo.translate(0, 0.5, 0);
+  const pineBarkMat = new THREE.MeshStandardMaterial({ map: getBarkTexture('pine', 'color', { x: 1, y: 2 }), color: '#d4b8a4', roughness: 0.94 });
+  const pineFolMat = new THREE.MeshStandardMaterial({ map: getLeafTexture('pine'), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.86 });
+  import('./foliageTreeUpgrade.js').then(m => m.upgradeTreeSets({ pine: { trunkGeo: ezPine.trunkGeo, crownGeo: ezPine.crownGeo, trunkMat: pineBarkMat, crownMat: pineFolMat } })).catch(() => {});
+  const trunks = new THREE.InstancedMesh(ezPine.trunkGeo, pineBarkMat, pineCoords.length);
+  const crowns = new THREE.InstancedMesh(ezPine.crownGeo, pineFolMat, pineCoords.length);
+  const stumps = new THREE.InstancedMesh(stumpGeo, pineBarkMat, pineCoords.length);
+  const PINE_PALETTE = [
+    new THREE.Color('#7a9984'),
+    new THREE.Color('#8da67d'),
+    new THREE.Color('#aab87a'),
+    new THREE.Color('#b8bf7a'),
+  ];
+  const pCol = new THREE.Color();
+  for (let idx = 0; idx < pineCoords.length; idx++) {
+    const f = pineCoords[idx].tone * (PINE_PALETTE.length - 1);
+    const i0 = Math.floor(f), i1 = Math.min(PINE_PALETTE.length - 1, i0 + 1);
+    pCol.copy(PINE_PALETTE[i0]).lerp(PINE_PALETTE[i1], f - i0).multiplyScalar(0.9 + ((idx * 0.381966) % 1) * 0.18);
+    crowns.setColorAt(idx, pCol);
+  }
+  if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+  scene.add(trunks, crowns, stumps);
   let pinesSphereReady = false;
   const pineDummy = new THREE.Object3D();
   scene.userData.updatePines = curNgf => {
     for (let idx = 0; idx < pineCoords.length; idx++) {
       const p = pineCoords[idx];
-      // Vivant au sec -> perd sa couronne en devenant souche noyée (~1,5 m) une fois sous 0,3 m d'eau
+      // Vivant au sec -> souche noyée (~1,6 m) une fois submergé
       const crownAlive = smooth(p.ngf + 0.55, p.ngf - 0.20, curNgf);
-      const trunkH = THREE.MathUtils.lerp(1.5, p.h, smooth(p.ngf + 1.2, p.ngf - 0.1, curNgf));
+      const sx = p.r * 3.4;
       pineDummy.rotation.set(0, p.rot, 0);
-      pineDummy.position.set(p.x, p.y + trunkH * 0.5, p.z);
-      pineDummy.scale.set(p.r, trunkH, p.r);
-      pineDummy.updateMatrix();
-      trunks.setMatrixAt(idx, pineDummy.matrix);
-
-      if (crownAlive > 0.02) {
-        pineDummy.position.set(p.x, p.y + p.h * 0.78, p.z);
-        pineDummy.scale.set(p.r * 1.15 * crownAlive, p.r * 0.95 * crownAlive, p.r * 1.15 * crownAlive);
+      if (crownAlive > 0.04) {
+        const sy = p.h * (0.45 + 0.55 * crownAlive);
+        pineDummy.position.set(p.x, p.y - 0.35, p.z);
+        pineDummy.scale.set(sx, sy, sx);
+        pineDummy.updateMatrix();
+        trunks.setMatrixAt(idx, pineDummy.matrix);
+        pineDummy.scale.set(sx * crownAlive, sy * crownAlive, sx * crownAlive);
+        pineDummy.updateMatrix();
+        crowns.setMatrixAt(idx, pineDummy.matrix);
+        pineDummy.position.set(p.x, p.y - 200, p.z);
+        pineDummy.scale.set(0.001, 0.001, 0.001);
+        pineDummy.updateMatrix();
+        stumps.setMatrixAt(idx, pineDummy.matrix);
       } else {
         pineDummy.position.set(p.x, p.y - 200, p.z);
         pineDummy.scale.set(0.001, 0.001, 0.001);
+        pineDummy.updateMatrix();
+        trunks.setMatrixAt(idx, pineDummy.matrix);
+        crowns.setMatrixAt(idx, pineDummy.matrix);
+        pineDummy.position.set(p.x, p.y - 0.1, p.z);
+        pineDummy.scale.set(p.r, 1.6, p.r);
+        pineDummy.updateMatrix();
+        stumps.setMatrixAt(idx, pineDummy.matrix);
       }
-      pineDummy.updateMatrix();
-      crowns.setMatrixAt(idx, pineDummy.matrix);
     }
     trunks.instanceMatrix.needsUpdate = true;
     crowns.instanceMatrix.needsUpdate = true;
+    stumps.instanceMatrix.needsUpdate = true;
     if (!pinesSphereReady) {
       pinesSphereReady = true;
       trunks.computeBoundingSphere();
       crowns.computeBoundingSphere();
+      stumps.computeBoundingSphere();
     }
   };
 }
@@ -1572,7 +1691,7 @@ const sailFleet = [];
 }
 
 const birds = [];
-{
+if (APP_SCOPE.birds) {
   const wingGeo = new THREE.PlaneGeometry(5.2, 1.7);
   const birdMat = new THREE.MeshBasicMaterial({ color: '#f8fafc', side: THREE.DoubleSide });
   for (let i = 0; i < 12; i++) {
@@ -2026,12 +2145,12 @@ function startPlay() {
   camFollow = true;
   $('btn-camfollow').classList.add('active');
   btnPlay.classList.add('playing');
-  btnPlay.textContent = '⏸ Pause';
+  btnPlay.textContent = 'Pause';
 }
 function stopPlay() {
   isPlaying = false;
   btnPlay.classList.remove('playing');
-  btnPlay.textContent = '▶ Lancer le récit';
+  btnPlay.textContent = 'Lancer le récit';
 }
 
 btnPlay.onclick = () => (isPlaying ? stopPlay() : startPlay());
@@ -2356,16 +2475,17 @@ renderer.setAnimationLoop(animate);
 window.addEventListener('pagehide', () => {
   isPageDisposed = true;
   renderer.setAnimationLoop(null);
+  ctl.dispose();
   timer.dispose();
   showcaseInstance?.dispose?.();
   archeo.dispose?.();
-  museeBuilding.dispose?.();
   if (modernDecorRefs) {
     modernDecorRefs.ignBldgs?.dispose?.();
     modernDecorRefs.roads?.dispose?.();
     modernDecorRefs.sangCenter?.dispose?.();
     modernDecorRefs.cafe?.dispose?.();
     modernDecorRefs.placeMairie?.dispose?.();
+    modernDecorRefs.museeBuilding?.dispose?.();
     modernDecorRefs = null;
   }
   terrainGeo.dispose(); terrainMat.dispose();

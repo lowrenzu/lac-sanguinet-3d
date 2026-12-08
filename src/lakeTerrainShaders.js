@@ -1,6 +1,7 @@
 // Shaders du terrain principal, de l'horizon terrestre et de la surface d'eau du lac (extraits de src/main.js).
 // Chaque fabrique reçoit explicitement ses textures/métadonnées et renvoie { uniforms, material }.
 import * as THREE from 'three';
+import { getWaterNormalTexture } from './waterNormalMap.js';
 
 /**
  * 4 bandes rectangulaires propres autour du terrain principal (zéro diagonale parasite Earcut).
@@ -30,7 +31,7 @@ export function buildSurroundGroundGeo({ xmin, zmin, W, D }) {
  * Matériau de l'horizon terrestre (forêt des Landes + océan Atlantique à l'ouest + orthophotos IGN + onde d'intro).
  */
 export function createGroundMaterial({
-  photoFlags, morphShared, landNoise,
+  photoFlags, morphShared, landNoise, grassDetailTex,
   orthoWideTex, wideMeta,
   orthoSangTex, sangMeta,
   orthoSouthTex, southMeta,
@@ -40,6 +41,8 @@ export function createGroundMaterial({
     ...photoFlags,
     ...morphShared,
     uNoise: { value: landNoise },
+    uGrassDetail: { value: grassDetailTex },
+    uHasGrassDetail: { value: 0 },
     uOrthoWide: { value: orthoWideTex },
     uWideOrigin: { value: new THREE.Vector2(wideMeta.x0, wideMeta.z0) },
     uWideSize: { value: new THREE.Vector2(wideMeta.W, wideMeta.D) },
@@ -54,7 +57,8 @@ export function createGroundMaterial({
     uNorthSize: { value: new THREE.Vector2(northMeta.W, northMeta.D) },
     uPhotoLand: { value: 0.0 },
   };
-  const groundMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.94, metalness: 0, side: THREE.FrontSide });
+  const groundMat = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.FrontSide });
+  groundMat.customProgramCacheKey = () => 'landes-surround-ground-v2';
   groundMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, groundU);
     sh.vertexShader = sh.vertexShader
@@ -63,9 +67,9 @@ export function createGroundMaterial({
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vW;
-uniform sampler2D uNoise, uOrthoWide, uOrthoSanguinet, uOrthoSouth, uOrthoNorth;
+uniform sampler2D uNoise, uGrassDetail, uOrthoWide, uOrthoSanguinet, uOrthoSouth, uOrthoNorth;
 uniform vec2 uWideOrigin, uWideSize, uSangOrigin, uSangSize, uSouthOrigin, uSouthSize, uNorthOrigin, uNorthSize;
-uniform float uPhotoLand;
+uniform float uPhotoLand, uHasGrassDetail;
 uniform float uHasSang, uHasSouth, uHasNorth, uMorph, uMorphRadius;
 vec3 srgbG(vec3 c) { return pow(c, vec3(2.2)); }`)
       .replace('#include <map_fragment>', `
@@ -85,13 +89,33 @@ vec3 srgbG(vec3 c) { return pow(c, vec3(2.2)); }`)
         gcol = mix(gcol, clearing, smoothstep(0.68, 0.90, n1 * 0.58 + n2 * 0.42) * 0.52);
         gcol *= 0.90 + 0.20 * n3;
 
+        // Sol PBR lawn_meadow continu sur l'est de Sanguinet (au-delà du bord x=5232 de la grille lac)
+        float camDistSang = length(cameraPosition - vW);
+        float sangOuterMask = smoothstep(2700.0, 2820.0, vW.x) * (1.0 - smoothstep(5620.0, 5780.0, vW.x))
+                            * smoothstep(-1980.0, -1860.0, vW.z) * (1.0 - smoothstep(1450.0, 1600.0, vW.z));
+        if (uHasGrassDetail > 0.5 && sangOuterMask > 0.005 && camDistSang < 1250.0) {
+          float grassCloseG = (1.0 - smoothstep(420.0, 1250.0, camDistSang)) * sangOuterMask;
+          vec3 gA = texture2D(uGrassDetail, vW.xz / 6.0).rgb;
+          vec3 gB = texture2D(uGrassDetail, (R * vW.xz) / 15.9 + vec2(0.37, 0.19)).rgb;
+          float blendW = 0.5 + 0.35 * sin(vW.x * 0.095 + vW.z * 0.068) * cos(vW.z * 0.082 - vW.x * 0.044);
+          vec3 colW = mix(gA, gB, clamp(blendW, 0.15, 0.85));
+          float macro = 0.5 + 0.5 * (0.62 * sin(vW.x * 0.042 + sin(vW.z * 0.029) * 1.4) + 0.38 * cos(vW.z * 0.051 - vW.x * 0.024));
+          colW *= mix(vec3(0.88, 0.94, 0.84), vec3(1.16, 1.13, 0.96), smoothstep(0.18, 0.82, macro));
+          float mFineG = texture2D(uNoise, R2 * vW.xz / 2.8 + 0.61).r;
+          float lawnCellG = texture2D(uNoise, R * vW.xz / 46.0 + 0.21).r;
+          vec3 qMeadowG = colW * srgbG(vec3(0.812, 0.878, 0.635)) * (0.94 + 0.12 * mFineG) * mix(vec3(0.94, 0.98, 0.92), vec3(1.07, 1.03, 0.93), lawnCellG);
+          gcol = mix(gcol, qMeadowG, grassCloseG * 0.95);
+        }
+
         // West of the Atlantic coastline (~x = -9050 m), transition horizon fallback to natural Atlantic Ocean water (not green forest)
         float oceanCoastX = -9050.0 + vW.z * 0.055;
         float oceanMask = smoothstep(oceanCoastX + 350.0, oceanCoastX - 450.0, vW.x);
         float oceanOffshore = smoothstep(oceanCoastX - 1500.0, oceanCoastX - 24000.0, vW.x);
         vec3 oceanNear = mix(srgbG(vec3(0.08, 0.22, 0.35)), srgbG(vec3(0.05, 0.17, 0.29)), smoothstep(0.0, 1.0, n1 * 0.6 + n2 * 0.4));
-        vec3 oceanFar  = srgbG(vec3(0.16, 0.33, 0.48));
-        vec3 oceanDeep = mix(oceanNear, oceanFar, oceanOffshore * 0.65) * (0.95 + 0.10 * n3 * (1.0 - oceanOffshore));
+        vec3 oceanFar  = srgbG(vec3(0.22, 0.42, 0.58));
+        float grazingOcean = pow(1.0 - clamp((cameraPosition.y - vW.y) / max(length(cameraPosition - vW), 1.0), 0.0, 1.0), 3.0);
+        vec3 oceanDeep = mix(oceanNear, oceanFar, oceanOffshore * 0.72) * (0.95 + 0.10 * n3 * (1.0 - oceanOffshore));
+        oceanDeep = mix(oceanDeep, srgbG(vec3(0.50, 0.68, 0.84)), grazingOcean * 0.55);
         gcol = mix(gcol, oceanDeep, oceanMask);
 
         vec2 wg = (vW.xz - uWideOrigin) / uWideSize;
@@ -100,7 +124,7 @@ vec3 srgbG(vec3 c) { return pow(c, vec3(2.2)); }`)
           min(vW.z - uWideOrigin.y, uWideOrigin.y + uWideSize.y - vW.z)
         );
         float edgeWarp = (n1 - 0.5) * 700.0 + (n2 - 0.5) * 200.0;
-        float wideFade = smoothstep(100.0, 1800.0, edgeDist + edgeWarp) * uPhotoLand;
+        float wideFade = smoothstep(100.0, 1800.0, edgeDist + edgeWarp) * uPhotoLand * (1.0 - sangOuterMask);
         vec3 widePhoto = gcol;
         float microFactorG = 1.0;
         if (wideFade > 0.003) {
@@ -148,10 +172,49 @@ vec3 srgbG(vec3 c) { return pow(c, vec3(2.2)); }`)
         }
         diffuseColor.rgb = mix(gcol, widePhoto * microFactorG, wideFade);
       `)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uPortalLake > 0.002) {
+  float lakeCovP = smoothstep(0.03, 0.58, m) * smoothstep(0.02, 0.95, rawDep);
+  if (lakeCovP > 0.005) {
+    float kDepP = clamp(rawDep / 22.0, 0.0, 1.0);
+    float ca1P = catonVnoise(vW.xz / 340.0 + vec2(0.35, -0.12) * uTime);
+    float ca2P = catonVnoise(vW.xz / 520.0 + vec2(-0.20, 0.18) * uTime);
+    float causticP = 0.86 + ca1P * ca2P * 0.55 * (1.0 - kDepP * 0.60);
+    float nSwP = texture2D(uNoise, vW.xz / 1400.0).r;
+    float hDistP = length(vW.xz - vec2(3950.0, -880.0)) * 0.72 + (22.0 - rawDep) * 95.0 + (nSwP - 0.5) * 420.0;
+    float waveFrontP = fract(uTime / 9.5) * 16200.0 - 1200.0;
+    float swellP = exp(-abs(hDistP - waveFrontP) / 700.0) * 0.28;
+    vec3 shColP = catonSrgb(vec3(0.306, 0.627, 0.831));
+    vec3 dpColP = catonSrgb(vec3(0.024, 0.133, 0.290));
+    vec3 crColP = catonSrgb(vec3(0.808, 0.918, 1.0));
+    vec3 bodyP = mix(mix(shColP, dpColP, pow(kDepP, 0.80)) * causticP * 0.56, crColP * 0.68, clamp(swellP, 0.0, 1.0));
+    float fwDP = max(fwidth(rawDep), 0.014);
+    float iso2P  = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 2.0) / fwDP);
+    float iso5P  = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 5.0) / fwDP);
+    float iso10P = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 10.0) / fwDP);
+    float iso15P = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 15.0) / fwDP);
+    float iso19P = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 19.0) / fwDP);
+    float shoreLineP = (1.0 - smoothstep(0.45, 1.75, abs(sd - 1.4) / max(fwidth(sd), 0.25))) * 0.58;
+    float isoStrokeP = clamp(max(max(shoreLineP, max(iso2P * 0.52, iso5P * 0.60)), max(iso10P * 0.68, max(iso15P * 0.74, iso19P * 0.80))), 0.0, 1.0);
+    bodyP = mix(bodyP, catonSrgb(vec3(0.624, 0.824, 0.961)), isoStrokeP);
+    vec2 relPitP = normalize(vW.xz - vec2(-1150.0, -380.0));
+    vec2 relBayP = normalize(vW.xz - vec2(-350.0, -450.0));
+    float c2P  = pow(max(dot(relBayP, vec2(cos(uTime * 0.37 + 0.4), sin(uTime * 0.37 + 0.4))), 0.0), 34.0);
+    float c5P  = pow(max(dot(relBayP, vec2(cos(uTime * -0.31 + 2.1), sin(uTime * -0.31 + 2.1))), 0.0), 30.0);
+    float c10P = pow(max(dot(relPitP, vec2(cos(uTime * 0.27 + 4.0), sin(uTime * 0.27 + 4.0))), 0.0), 26.0);
+    float c15P = pow(max(dot(relPitP, vec2(cos(uTime * -0.24 + 1.2), sin(uTime * -0.24 + 1.2))), 0.0), 22.0);
+    float c19P = pow(max(dot(relPitP, vec2(cos(uTime * 0.21 + 3.3), sin(uTime * 0.21 + 3.3))), 0.0), 18.0);
+    float cometP = clamp(iso2P * c2P + iso5P * c5P + iso10P * c10P + iso15P * c15P + iso19P * c19P, 0.0, 1.0);
+    bodyP += catonSrgb(vec3(0.90, 0.96, 1.0)) * cometP * 0.85;
+    totalEmissiveRadiance += bodyP * lakeCovP * uPortalLake;
+  }
+}
+`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
         #ifdef USE_FOG
           float farDistG = length(cameraPosition - vW);
-          float farDistFade = smoothstep(20000.0, 86000.0, farDistG);
+          float farOceanG = smoothstep(-8700.0, -9500.0, vW.x);
+          float farDistFade = smoothstep(mix(20000.0, 14000.0, farOceanG), mix(86000.0, 58000.0, farOceanG), farDistG);
           float farBoxFade = smoothstep(76000.0, 122000.0, max(abs(vW.x), abs(vW.z)));
           float horizonFadeG = clamp(max(farDistFade * farDistFade * (3.0 - 2.0 * farDistFade), farBoxFade), 0.0, 1.0);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, horizonFadeG);
@@ -180,7 +243,7 @@ vec3 srgbG(vec3 c) { return pow(c, vec3(2.2)); }`)
  */
 export function createLakebedMaterial({
   photoFlags, morphShared,
-  dataTex, gourgueTex, biomeTex, maskTex, rampTex, landNoise,
+  dataTex, gourgueTex, biomeTex, maskTex, rampTex, landNoise, grassDetailTex,
   xmin, zmin, W, D, uNVec, gourgueMeta, DMAX,
   orthoTex, orthoWideTex, orthoSangTex, orthoPortsTex, orthoSouthTex, orthoNorthTex,
   wideMeta, sangMeta, portsMeta, southMeta, northMeta,
@@ -200,6 +263,7 @@ export function createLakebedMaterial({
     uOrtho: { value: orthoTex }, uOrthoWide: { value: orthoWideTex },
     uOrthoSanguinet: { value: orthoSangTex }, uOrthoPorts: { value: orthoPortsTex },
     uOrthoSouth: { value: orthoSouthTex }, uOrthoNorth: { value: orthoNorthTex },
+    uGrassDetail: { value: grassDetailTex }, uHasGrassDetail: { value: 0 },
     uWideOrigin: { value: new THREE.Vector2(wideMeta.x0, wideMeta.z0) },
     uWideSize: { value: new THREE.Vector2(wideMeta.W, wideMeta.D) },
     uSangOrigin: { value: new THREE.Vector2(sangMeta.x0, sangMeta.z0) },
@@ -219,11 +283,12 @@ export function createLakebedMaterial({
     uSunCol: { value: new THREE.Color('#fff6e8') },
     // Ouverture (src/introSequence.js) : relief géologique du fond découvert et exagération supplémentaire calculée sur le GPU
     // (le recalcul CPU des 1,19 M sommets coûte ~10 ms par image). Valent 0 hors de l'intro.
-    uIntroDry: { value: 0 }, uExagBoost: { value: 0 },
+    uIntroDry: { value: 0 }, uExagBoost: { value: 0 }, uPortalLake: { value: 0 },
   };
 
-  const bedMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.0, side: THREE.FrontSide });
+  const bedMat = new THREE.MeshPhongMaterial({ color: '#ffffff', specular: '#18242e', shininess: 20, side: THREE.FrontSide });
   bedMat.forceSinglePass = true;
+  bedMat.customProgramCacheKey = () => 'lakebed-bathy-hybrid-v2';
   bedMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -233,9 +298,9 @@ export function createLakebedMaterial({
       .replace('#include <common>', `#include <common>
 varying vec3 vW;
 varying vec3 vWN;
-uniform sampler2D uData, uDataGourgue, uBiome, uMask, uRamp, uNoise, uOrtho, uOrthoWide, uOrthoSanguinet, uOrthoPorts, uOrthoSouth, uOrthoNorth;
-uniform float uHasOrtho, uHasSang, uHasPorts, uHasSouth, uHasNorth;
-uniform float uPhotoLand, uPhotoWater, uMode, uNatMix, uHybMix, uExag, uCell, uTime, uCaustics, uWaterDelta, uLakeOnly, uWire, uDry, uMorph, uMorphRadius, uFillGlow, uIntroDry;
+uniform sampler2D uData, uDataGourgue, uBiome, uMask, uNoise, uOrtho, uOrthoWide, uOrthoSanguinet, uOrthoPorts, uOrthoSouth, uOrthoNorth, uGrassDetail;
+uniform float uHasOrtho, uHasSang, uHasPorts, uHasSouth, uHasNorth, uHasGrassDetail;
+uniform float uPhotoLand, uPhotoWater, uMode, uNatMix, uHybMix, uExag, uCell, uTime, uCaustics, uWaterDelta, uLakeOnly, uWire, uDry, uMorph, uMorphRadius, uFillGlow, uIntroDry, uPortalLake;
 uniform vec2 uOrigin, uSize, uN, uWideOrigin, uWideSize, uSangOrigin, uSangSize, uPortsOrigin, uPortsSize, uSouthOrigin, uSouthSize, uNorthOrigin, uNorthSize, uGourgueOrigin, uGourgueSize, uGourgueN;
 uniform float uDMax, uLines, uDebug, uAbsorb;
 uniform vec3 uSunDir, uSunCol, uZoneMask;
@@ -324,6 +389,18 @@ float evalZoneAlpha(vec2 wxz, float noise) {
 }
 
 vec3 srgb(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 evalDepthRamp(float depVal) {
+  float d = clamp(depVal * (22.0 / max(uDMax, 0.001)), 0.0, 22.0);
+  vec3 c = vec3(0.9294, 0.8784, 0.6980);
+  if (d < 0.7)       c = mix(vec3(0.9294, 0.8784, 0.6980), vec3(0.7098, 0.8902, 0.8000), d / 0.7);
+  else if (d < 1.6)  c = mix(vec3(0.7098, 0.8902, 0.8000), vec3(0.3451, 0.7804, 0.7961), (d - 0.7) / 0.9);
+  else if (d < 3.0)  c = mix(vec3(0.3451, 0.7804, 0.7961), vec3(0.1333, 0.6039, 0.7608), (d - 1.6) / 1.4);
+  else if (d < 5.5)  c = mix(vec3(0.1333, 0.6039, 0.7608), vec3(0.0706, 0.4275, 0.6588), (d - 3.0) / 2.5);
+  else if (d < 9.0)  c = mix(vec3(0.0706, 0.4275, 0.6588), vec3(0.0392, 0.2824, 0.5255), (d - 5.5) / 3.5);
+  else if (d < 14.0) c = mix(vec3(0.0392, 0.2824, 0.5255), vec3(0.0235, 0.1686, 0.3725), (d - 9.0) / 5.0);
+  else               c = mix(vec3(0.0235, 0.1686, 0.3725), vec3(0.0118, 0.0706, 0.1725), (d - 14.0) / 8.0);
+  return srgb(c);
+}
 float isoline(float v, float period, float halfWidthPx) {
   float w = max(fwidth(v) / period, 1e-6);
   float distPx = abs(fract(v / period + 0.5) - 0.5) / w;
@@ -341,8 +418,27 @@ float wireGrid(vec2 p, float stepM, float halfPx) {
 vec2 g = (vW.xz - uOrigin) / uSize;
 vec2 dUv = (g * (uN - 1.0) + 0.5) / uN;
 vec2 dl = texture2D(uData, dUv).rg;
-float sd = dl.g, ld = max(-sd, 0.0);
+float sd = dl.g;
 float m = texture2D(uMask, g).r;
+float bvWaterBoost = 0.0;
+if (vW.x > 4830.0 && vW.x < 5022.0 && vW.z > -812.0 && vW.z < -718.0) {
+  vec2 dRelBv = vW.xz - vec2(4940.0, -786.0);
+  float tDkBv = dot(dRelBv, vec2(0.75156, 0.65967));
+  float sDkBv = dot(dRelBv, vec2(-0.65967, 0.75156));
+  float basinS = mix(-5.0, -22.0, smoothstep(20.0, 45.0, tDkBv)); // bassin du port : en eau jusqu'au ponton
+  float dikeWaterFix = smoothstep(-18.0, -11.0, tDkBv) * (1.0 - smoothstep(78.0, 84.0, tDkBv))
+                     * smoothstep(basinS - 5.0, basinS, sDkBv) * (1.0 - smoothstep(17.0, 25.0, sDkBv));
+  vec2 eSw = (vW.xz - vec2(4878.0, -756.0)) / vec2(44.0, 30.0);
+  float swSpitFix = (1.0 - smoothstep(0.68, 1.0, length(eSw))) * (1.0 - smoothstep(-733.0, -722.0, vW.z));
+  float fixW = clamp(max(dikeWaterFix, swSpitFix), 0.0, 1.0);
+  sd = mix(sd, max(sd, 3.2), fixW);
+  m = mix(m, 1.0, fixW);
+  float dikeTargetDep = mix(0.36, 1.35, smoothstep(basinS - 2.0, 5.0, sDkBv));
+  float dikeDepFade = smoothstep(-22.0, -11.0, tDkBv) * (1.0 - smoothstep(72.0, 84.0, tDkBv))
+                    * smoothstep(basinS - 5.0, basinS + 3.0, sDkBv) * (1.0 - smoothstep(13.0, 26.0, sDkBv));
+  bvWaterBoost = max(dikeDepFade * dikeTargetDep, swSpitFix * 0.45);
+}
+float ld = max(-sd, 0.0);
 
 mat2 R = mat2(0.8, -0.6, 0.6, 0.8);
 mat2 R2 = mat2(-0.5299, 0.8480, -0.8480, -0.5299);
@@ -377,7 +473,7 @@ vec3 wcGeoI = vec3(0.0);
 if (sd > -1.8) {
   float rawDepFast = sampleDepthFast(vW.xz);
   // B-spline cubique C2 (4 taps) de près (< 2 400 m), bilinéaire matériel (1 tap) à grande distance
-  rawDep = camDist < 2400.0 ? sampleDepthHi(vW.xz) : rawDepFast;
+  rawDep = max(camDist < 2400.0 ? sampleDepthHi(vW.xz) : rawDepFast, bvWaterBoost);
   dep = max(rawDep + uWaterDelta, 0.0);
 
   float ggEdge = min(min(vW.x - uGourgueOrigin.x, uGourgueOrigin.x + uGourgueSize.x - vW.x), min(vW.z - uGourgueOrigin.y, uGourgueOrigin.y + uGourgueSize.y - vW.z));
@@ -413,7 +509,7 @@ if (sd > -1.8) {
   float fineGrain = mix(0.5, n3, closeF);
   float grain = (0.95 + 0.10 * fineGrain) * (1.0 + (sandRip - 0.5) * 0.032 * rippleBand);
 
-  vec3 wcBathy = texture2D(uRamp, vec2(clamp(dep / uDMax, 0.0, 1.0), 0.5)).rgb;
+  vec3 wcBathy = evalDepthRamp(dep);
   vec3 natSand = srgb(vec3(0.68, 0.58, 0.40));
   vec3 natMid  = srgb(vec3(0.14, 0.25, 0.28));
   vec3 natDeep = srgb(vec3(0.04, 0.09, 0.16));
@@ -435,7 +531,7 @@ if (sd > -1.8) {
   // sinon la cuvette asséchée se lit comme un aplat beige. Sable clair des hauts-fonds, talus ocre, vase sombre de la fosse.
   // (appliqué après le bloc « terres émergées » des ères, qui sinon repeint tout le fond selon la hauteur au-dessus de l'eau)
   if (uIntroDry > 0.001) {
-    exposedI = smoothstep(0.02, 0.35, rawDep) * smoothstep(0.0, 0.45, -(rawDep + uWaterDelta)) * uIntroDry;
+    exposedI = smoothstep(-0.05, 0.14, rawDep) * smoothstep(-0.18, 0.55, -(rawDep + uWaterDelta)) * uIntroDry;
     if (exposedI > 0.001) {
       // Vallée engloutie : sable clair des hauts-fonds, prairie olive des pentes, tourbe sombre du talweg et de la fosse
       float gMacro = ng1 * 0.62 + ng2 * 0.38;
@@ -444,9 +540,9 @@ if (sd > -1.8) {
       vec3 gChannel = mix(srgb(vec3(0.30, 0.27, 0.19)), srgb(vec3(0.17, 0.15, 0.12)), smoothstep(12.0, 20.5, rawDep));
       wcGeoI = mix(gShallow, gSlope, smoothstep(0.8, 5.5, rawDep));
       wcGeoI = mix(wcGeoI, gChannel, smoothstep(7.0, 16.0, rawDep)) * (0.95 + 0.10 * fineGrain);
-      // Liseré humide juste au-dessus de la ligne d'eau qui monte
-      float wetBand = 1.0 - smoothstep(0.0, 1.6, -(rawDep + uWaterDelta));
-      wcGeoI *= 1.0 - 0.30 * wetBand;
+      // Liseré humide très doux juste au-dessus du niveau d'eau (évite l'ombre noire en biseau)
+      float wetBandI = (1.0 - smoothstep(0.0, 0.95, -(rawDep + uWaterDelta))) * smoothstep(0.0, 0.25, rawDep);
+      wcGeoI *= 1.0 - 0.14 * wetBandI;
     }
   }
 
@@ -490,7 +586,7 @@ if (sd < 2.2) {
   // 2. Sous-bois pinède chaleureux (aiguilles de pin, sable doré & fougères rousses)
   vec3 needleHumus = mix(srgb(vec3(0.40, 0.36, 0.24)), srgb(vec3(0.47, 0.39, 0.25)), n2 * 0.58 + n3 * 0.42);
   // 3. Bourg & quartiers résidentiels : pelouses ensoleillées, cours sablées & variation parcellaire douce
-  float parcelVar = texture2D(uNoise, floor(vW.xz / 22.0) * 0.13 + 0.27).r;
+  float parcelVar = smoothstep(0.18, 0.82, n2 * 0.58 + n3 * 0.42);
   vec3 gardenGreen = mix(srgb(vec3(0.42, 0.55, 0.29)), srgb(vec3(0.50, 0.61, 0.34)), parcelVar);
   vec3 sandyYard   = srgb(vec3(0.68, 0.63, 0.50));
   vec3 villageLawn = mix(gardenGreen, sandyYard, smoothstep(0.48, 0.86, n2 * 0.45 + n3 * 0.35 + parcelVar * 0.20) * 0.62);
@@ -499,28 +595,50 @@ if (sd < 2.2) {
   forestDetail = mix(forestDetail, villageLawn, smoothstep(0.05, 0.85, urbanLawn) * 0.85);
   forestDetail *= 0.94 + 0.14 * n3;
 
-  // Micro-texture procédurale multi-échelles (9,5 m + 2,8 m) visible de près quand la photo IGN du sol est désactivée
-  float noPhotoClose = (1.0 - smoothstep(260.0, 1250.0, camDist)) * (1.0 - uPhotoLand);
+  // Emprise complète de Sanguinet (bourg, quartiers, ports, Caton, Conservatoire) : sol PBR haute netteté
+  // harmonisé avec createWorldPbrGroundMaterial (rue_cafe_eglise.glb) -> zéro couture rectangulaire !
+  float sangHdMask = smoothstep(2700.0, 2820.0, vW.x) * (1.0 - smoothstep(5620.0, 5780.0, vW.x))
+                   * smoothstep(-1980.0, -1860.0, vW.z) * (1.0 - smoothstep(1450.0, 1600.0, vW.z));
+  float effPhotoForDetail = uPhotoLand * (1.0 - sangHdMask);
+
+  // Micro-texture procédurale multi-échelles sur la terre (hors photo satellite)
+  float noPhotoClose = (1.0 - smoothstep(420.0, 1650.0, camDist)) * (1.0 - effPhotoForDetail);
+  float mFine2 = 0.5;
   if (noPhotoClose > 0.005) {
     float mFine1 = texture2D(uNoise, R * vW.xz / 9.5 + 0.23).r;
-    float mFine2 = texture2D(uNoise, R2 * vW.xz / 2.8 + 0.61).r;
+    mFine2 = texture2D(uNoise, R2 * vW.xz / 2.8 + 0.61).r;
     float microTex = (0.91 + 0.18 * mFine1) * (0.94 + 0.12 * mFine2);
     // Légère modulation topographique des dunes / coteaux
     float landHill = clamp(dot(normalize(vWN), sDir) * 0.5 + 0.5, 0.0, 1.0);
-    forestDetail *= mix(1.0, microTex * mix(0.90, 1.10, landHill), noPhotoClose);
+    forestDetail *= mix(1.0, microTex * mix(0.92, 1.08, landHill), noPhotoClose);
   }
 
   float terrEdgeD = min(min(vW.x - uOrigin.x, uOrigin.x + uSize.x - vW.x), min(vW.z - uOrigin.y, uOrigin.y + uSize.y - vW.z));
-  vec3 forest = mix(gMatch, forestDetail, smoothstep(25.0, 280.0, terrEdgeD));
+  float edgeFadeGrass = smoothstep(25.0, 280.0, terrEdgeD);
+  vec3 forest = mix(gMatch, forestDetail, edgeFadeGrass);
 
-  // 4. Transition naturelle 3 zones : plage de sable fin doré -> bande dunaire à oyats -> pinède
-  float beachW = 10.0 + 20.0 * n2;
-  vec3 sand = srgb(vec3(0.89, 0.83, 0.66)) * (0.94 + 0.11 * n3);
-  vec3 duneGrass = mix(srgb(vec3(0.68, 0.68, 0.45)), srgb(vec3(0.55, 0.60, 0.36)), n3);
-  float toDune = smoothstep(beachW * 0.48, beachW * 0.92, ld);
-  float toForest = smoothstep(beachW * 0.88, beachW * 1.65, ld);
-  lc = mix(sand, duneGrass, toDune);
-  lc = mix(lc, forest, toForest);
+  // Applique le sol PBR lawn_meadow APRÈS le fondu de bordure terrEdgeD pour couvrir 100 % du bourg (x=4950..5232 inclus !)
+  if (noPhotoClose > 0.005 && uHasGrassDetail > 0.5 && camDist < 1250.0) {
+    float grassClose = (1.0 - smoothstep(420.0, 1250.0, camDist)) * (1.0 - effPhotoForDetail);
+    mat2 gRot = mat2(0.8, -0.6, 0.6, 0.8);
+    vec3 gA = texture2D(uGrassDetail, vW.xz / 6.0).rgb;
+    vec3 gB = texture2D(uGrassDetail, (gRot * vW.xz) / 15.9 + vec2(0.37, 0.19)).rgb;
+    float blendW = 0.5 + 0.35 * sin(vW.x * 0.095 + vW.z * 0.068) * cos(vW.z * 0.082 - vW.x * 0.044);
+    vec3 colW = mix(gA, gB, clamp(blendW, 0.15, 0.85));
+    float macro = 0.5 + 0.5 * (0.62 * sin(vW.x * 0.042 + sin(vW.z * 0.029) * 1.4) + 0.38 * cos(vW.z * 0.051 - vW.x * 0.024));
+    colW *= mix(vec3(0.88, 0.94, 0.84), vec3(1.16, 1.13, 0.96), smoothstep(0.18, 0.82, macro));
+    vec3 qMeadow = colW * srgb(vec3(0.812, 0.878, 0.635));
+    float lawnCell = texture2D(uNoise, R * vW.xz / 46.0 + 0.21).r;
+    qMeadow *= mix(vec3(0.94, 0.98, 0.92), vec3(1.07, 1.03, 0.93), lawnCell * smoothstep(0.05, 0.5, sangHdMask));
+    qMeadow = mix(qMeadow, qMeadow * vec3(0.88, 0.82, 0.68), pineHumus * 0.36 * (1.0 - urbanLawn) * edgeFadeGrass);
+    float fineBlade = 0.94 + 0.12 * mFine2;
+    forest = mix(forest, qMeadow * fineBlade, grassClose * mix(edgeFadeGrass * 0.68, 0.95, sangHdMask));
+  }
+
+  // 4. Berge naturelle douce : lisière herbeuse / humus landais au contact de l'eau (les plages de sable doré sont appliquées sur les vraies plages ci-dessous)
+  vec3 bankMoss = mix(srgb(vec3(0.44, 0.48, 0.30)), srgb(vec3(0.35, 0.43, 0.25)), n3);
+  float toForest = smoothstep(2.0, 16.0 + 10.0 * n2, ld);
+  lc = mix(bankMoss, forest, toForest);
 }
 
 // Échantillonnage conditionnel des dalles orthophotos :
@@ -586,7 +704,31 @@ if (closeF > 0.01 && sd < 15.0) {
   float nMicro = texture2D(uNoise, R * R * vW.xz / 3.2 + 0.19).r;
   closeGrain = mix(1.0, (0.93 + 0.14 * nCanopy) * (0.95 + 0.10 * nMicro), closeF);
 }
-if (sd < 2.2) lc = mix(lc, photoLand * closeGrain, uPhotoLand);
+vec3 photoGroundCol = photoLand * closeGrain;
+if (sd < -1.8 && camDist < 220.0 && uPhotoLand > 0.01) {
+  float closeLand = (1.0 - smoothstep(45.0, 220.0, camDist)) * smoothstep(-1.8, -7.5, sd) * uPhotoLand;
+  float streetFade = (1.0 - smoothstep(24.0, 165.0, camDist)) * smoothstep(-1.8, -7.5, sd);
+  float pLum = dot(photoLand, vec3(0.299, 0.587, 0.114));
+  float darkLift = (1.0 - smoothstep(0.03, 0.22, pLum)) * closeLand;
+  vec3 humusCol = srgb(vec3(0.36, 0.44, 0.26));
+  photoGroundCol = mix(photoGroundCol, max(photoGroundCol, humusCol * 0.92), darkLift * 0.72);
+  vec3 streetBase = lc;
+  if (uHasGrassDetail > 0.5) {
+    vec3 gMacro = texture2D(uGrassDetail, vW.xz / 9.5).rgb;
+    vec3 gFine = texture2D(uGrassDetail, R * vW.xz / 2.6 + 0.31).rgb;
+    vec3 gTex = mix(gMacro, gFine, 0.45);
+    float gLum = max(dot(gTex, vec3(0.299, 0.587, 0.114)), 0.12);
+    vec3 gNorm = clamp(gTex / gLum, vec3(0.68), vec3(1.36));
+    streetBase = mix(lc, lc * gNorm * vec3(0.96, 1.04, 0.92) + (gTex - humusCol) * 0.24, 0.85);
+    photoGroundCol = mix(photoGroundCol, streetBase, streetFade * 0.84);
+  } else {
+    photoGroundCol = mix(photoGroundCol, streetBase, streetFade * 0.65);
+  }
+}
+float sangHdMaskPhoto = smoothstep(2700.0, 2820.0, vW.x) * (1.0 - smoothstep(5460.0, 5580.0, vW.x))
+                      * smoothstep(-1980.0, -1860.0, vW.z) * (1.0 - smoothstep(1320.0, 1440.0, vW.z));
+float effPhotoLand = uPhotoLand * (1.0 - sangHdMaskPhoto);
+if (sd < 2.2) lc = mix(lc, photoGroundCol, effPhotoLand);
 
 // Caton-quality procedural golden Landes beach sand, ripples, quartz sparkle & white swash foam
 // applied cleanly across ALL lake beaches & shorelines (plus mossy forest floor inside Caton block)
@@ -605,9 +747,13 @@ if (catonMask > 0.001 || (sd > -52.0 && sd < 18.0)) {
                     * smoothstep(-1590.0, -1535.0, vW.z) * (1.0 - smoothstep(-1265.0, -1215.0, vW.z));
   float isCovesC = smoothstep(4235.0, 4285.0, vW.x) * (1.0 - smoothstep(4525.0, 4565.0, vW.x))
                  * smoothstep(-1598.0, -1555.0, vW.z);
+  float isBvEastBeach = smoothstep(5002.0, 5010.0, vW.x) * (1.0 - smoothstep(5055.0, 5080.0, vW.x))
+                      * smoothstep(-870.0, -830.0, vW.z) * (1.0 - smoothstep(-738.0, -724.0, vW.z));
+  float isBvSwBeach   = smoothstep(4780.0, 4810.0, vW.x) * (1.0 - smoothstep(4904.0, 4916.0, vW.x))
+                      * smoothstep(-775.0, -745.0, vW.z) * (1.0 - smoothstep(-692.0, -678.0, vW.z));
   float isPortBeach = max(
     max(
-      smoothstep(4860.0, 4900.0, vW.x) * (1.0 - smoothstep(5040.0, 5080.0, vW.x)) * smoothstep(-870.0, -830.0, vW.z) * (1.0 - smoothstep(-735.0, -700.0, vW.z)),
+      max(isBvEastBeach, isBvSwBeach),
       smoothstep(3950.0, 4000.0, vW.x) * (1.0 - smoothstep(4300.0, 4350.0, vW.x)) * smoothstep(-770.0, -730.0, vW.z) * (1.0 - smoothstep(-470.0, -430.0, vW.z))
     ),
     smoothstep(2650.0, 2700.0, vW.x) * (1.0 - smoothstep(3100.0, 3150.0, vW.x)) * smoothstep(-275.0, -235.0, vW.z) * (1.0 - smoothstep(-35.0, 5.0, vW.z))
@@ -627,14 +773,24 @@ if (catonMask > 0.001 || (sd > -52.0 && sd < 18.0)) {
   float sparkleC = step(0.985, nMicroC) * (1.0 - smoothstep(35.0, 160.0, camDist)) * smoothstep(2.5, 6.0, ld);
   sandColC += vec3(0.18, 0.17, 0.14) * sparkleC;
 
-  // Quand la photo IGN (terre) est active, ne peindre en sable clair QUE les vraies plages claires de l'orthophoto
-  // (préserve les rives boisées, pointes marécageuses à aulnes/roseaux, cales béton et berges herbeuses !)
+  // Ne peindre en sable clair QUE les vraies plages (Caton, Beaurivage, Pavillon, Estey, Cazaux, Navarrosse/Ispe
+  // ou plages claires détectées sur l'ortho) : évite le ruban blanc uniforme en biseau sur les rives boisées !
+  float isCazauxBeach = smoothstep(-2400.0, -2300.0, vW.x) * (1.0 - smoothstep(-500.0, -400.0, vW.x))
+                      * smoothstep(-5250.0, -5150.0, vW.z) * (1.0 - smoothstep(-4150.0, -4050.0, vW.z));
+  float isSouthBeach  = smoothstep(-3650.0, -3550.0, vW.x) * (1.0 - smoothstep(-450.0, -350.0, vW.x))
+                      * smoothstep(3350.0, 3450.0, vW.z) * (1.0 - smoothstep(5150.0, 5250.0, vW.z));
+  float knownBeach = max(max(isCrescentC, max(isCovesC, isPortBeach)), max(isCazauxBeach, isSouthBeach));
   float pLumS = dot(photoLand, vec3(0.34, 0.46, 0.20));
   float pGreenS = clamp((photoLand.g - max(photoLand.r, photoLand.b) * 0.93) * 9.0, 0.0, 1.0);
   float realBeachMask = smoothstep(0.28, 0.52, pLumS) * (1.0 - pGreenS);
-  float sandAllow = mix(1.0, realBeachMask * 0.65, uPhotoLand);
-  float shoreSandBelt = (1.0 - smoothstep(shoreBeachW * 0.42, shoreBeachW, ld)) * (1.0 - uDry * 0.35) * sandAllow;
-  lc = mix(lc, sandColC, shoreSandBelt * 0.92);
+  float orthoBeach = uHasOrtho > 0.5 ? realBeachMask * 0.78 : 0.0;
+  float gourgueEastLim = mix(4998.0, 5005.5, smoothstep(-750.0, -740.0, vW.z));
+  float noSandGourgue = smoothstep(4908.0, 4918.0, vW.x) * (1.0 - smoothstep(gourgueEastLim, gourgueEastLim + 5.0, vW.x))
+                      * smoothstep(-804.0, -792.0, vW.z) * (1.0 - smoothstep(-696.0, -684.0, vW.z));
+  float sandAllow = mix(clamp(max(knownBeach, orthoBeach), 0.0, 1.0), realBeachMask * 0.65, uPhotoLand) * (1.0 - noSandGourgue);
+  float dryHideSand = (1.0 - uDry * 0.65) * (1.0 - uIntroDry * 0.82);
+  float shoreSandBelt = (1.0 - smoothstep(shoreBeachW * 0.40, shoreBeachW, ld)) * dryHideSand * sandAllow;
+  lc = mix(lc, sandColC, shoreSandBelt * 0.88);
 
   if (catonMask > 0.001) {
     vec3 mossColC = mix(catonSrgb(vec3(0.22, 0.30, 0.17)), catonSrgb(vec3(0.35, 0.40, 0.24)), nMacroC * 0.6 + nMidC * 0.4);
@@ -642,34 +798,19 @@ if (catonMask > 0.001 || (sd > -52.0 && sd < 18.0)) {
     vec3 forestFloorC = mix(mossColC, needleColC, smoothstep(0.45, 0.85, nMacroC * 0.7 + nMidC * 0.3) * 0.55);
     forestFloorC *= 0.92 + 0.16 * nGrainC;
     vec3 procCatonLand = mix(sandColC, forestFloorC, smoothstep(beachWC * 0.58, beachWC, ld));
-    lc = mix(lc, procCatonLand, catonMask * (1.0 - uPhotoLand * 0.88));
+    lc = mix(lc, procCatonLand, catonMask * (1.0 - uPhotoLand * 0.88) * (1.0 - uIntroDry * 0.82));
   }
   float modernWaterPresent = 1.0 - smoothstep(0.04, 0.28, -uWaterDelta);
   catonFoam = exp(-abs(sd) * 1.15) * (0.55 + 0.45 * nFineC) * (1.0 - uDry) * modernWaterPresent * 0.24;
 }
 
-// Digue de Beau-Rivage : emprise exacte relevée sur ortho_ports.jpg (axe 4988,-736 -> 4928,-781, largeur réelle ~8,6 m)
-float dikeLawn = 0.0;
-if (vW.x > 4918.0 && vW.x < 4998.0 && vW.z > -792.0 && vW.z < -728.0) {
-  float dd = dikeSegDist(vW.xz, vec2(4988.0, -736.0), vec2(4928.0, -781.0));
-  dikeLawn = 1.0 - smoothstep(3.9, 4.7, dd);
-  float tuftD = catonVnoise(vW.xz * 3.2);
-  float nMidD = catonVnoise(vW.xz * 0.24);
-  float nFineD = catonVnoise(vW.xz * 1.45);
-  vec3 grassD = mix(catonSrgb(vec3(0.18, 0.26, 0.12)), catonSrgb(vec3(0.27, 0.35, 0.16)), nMidD * 0.6 + tuftD * 0.4);
-  grassD *= 0.88 + 0.24 * catonVnoise(vW.xz * 6.8);
-  grassD = mix(grassD, catonSrgb(vec3(0.32, 0.26, 0.17)), smoothstep(0.6, 0.9, nFineD) * 0.36);
-  grassD = mix(grassD, catonSrgb(vec3(0.28, 0.23, 0.15)), smoothstep(3.5, 4.6, dd) * 0.72);
-  grassD = mix(grassD * 1.18, mix(grassD * 1.15, photoLand, 0.42), uPhotoLand);
-  lc = mix(lc, grassD, dikeLawn);
-  catonFoam *= 1.0 - dikeLawn;
-}
+// Le Port de Beau-Rivage et sa digue sont modélisés en 3D (port_beaurivage_port.glb) : aucun rectangle peint sur le fond.
 
-float wetBand = (1.0 - smoothstep(0.0, 4.2, ld)) * (1.0 - m) * (1.0 - uDry) * (1.0 - smoothstep(0.05, 0.32, -uWaterDelta));
-// Sable mouillé au bord de l'eau : plus sombre et humide comme sur une vraie plage atlantique/landaise
-lc *= mix(1.0, 0.78, wetBand * 0.78);
+float wetBand = (1.0 - smoothstep(0.0, 2.6, ld)) * (1.0 - m) * (1.0 - uDry) * (1.0 - uIntroDry) * (1.0 - smoothstep(0.05, 0.32, -uWaterDelta));
+// Sable mouillé doux au bord de l'eau (sans arête sombre en biseau sur les berges boisées)
+lc *= mix(1.0, 0.88, wetBand * 0.68);
 // Occlusion ambiante de contact au pied de chaque bâtiment (ancre les maisons au sol à toute altitude)
-lc *= mix(1.0, 0.62, bldgAO * smoothstep(2.0, 10.0, ld));
+lc *= mix(1.0, 0.52, bldgAO * smoothstep(2.0, 8.0, ld));
 
 vec3 wcBlended = wc;
 if (sd > -1.8) {
@@ -744,8 +885,9 @@ if (sd > -1.8) {
   }
 
   // Wet sand, emerged dunes & protohistoric Gourgue valley terraces when lowering lake level (« Remonter les eaux »)
+  float holoIntro = clamp(max(uIntroDry * uWire, uPortalLake), 0.0, 1.0);
   float subLevel = rawDep + uWaterDelta;
-  float emergedBar = (1.0 - smoothstep(-0.08, 0.18, subLevel)) * smoothstep(0.0, 0.04, -uWaterDelta);
+  float emergedBar = (1.0 - smoothstep(-0.08, 0.18, subLevel)) * smoothstep(0.0, 0.04, -uWaterDelta) * (1.0 - holoIntro);
   if (emergedBar > 0.002) {
     float emH = max(-subLevel, 0.0);
     float emMacro = ng1 * 0.62 + ng2 * 0.38;
@@ -758,16 +900,18 @@ if (sd > -1.8) {
     emCol *= mix(1.0, reliefShade, 0.88);
     wc = mix(wc, emCol, emergedBar * 0.96);
   }
-  if (exposedI > 0.001) wc = mix(wc, wcGeoI * mix(1.0, reliefShade, 0.88), exposedI);
+  float exposedVis = exposedI * (1.0 - holoIntro);
+  if (exposedVis > 0.001) wc = mix(wc, wcGeoI * mix(1.0, reliefShade, 0.88), exposedVis);
 
-  // Liseré lumineux d'écume et d'isobathes accompagnant la vraie montée physique des eaux (-21 m -> 20,70 m NGF)
+  // Clapot discret et courbes de niveau fines accompagnant la montée physique des eaux (zéro bordure biseautée blanche)
   if (uFillGlow > 0.002 && rawDep > 0.06) {
-    float swashLine = exp(-abs(subLevel - 0.04) / 0.22) * smoothstep(-1.5, 4.0, sd);
-    float leadContour = exp(-max(-subLevel, 0.0) / 1.8) * step(subLevel, 0.05) * (
-      isoline(rawDep, 1.0, 0.45) * 0.45 + isoline(rawDep, 5.0, 0.65) * 0.85
+    float swashBreak = smoothstep(0.28, 0.82, n2 * 0.55 + n3 * 0.45);
+    float swashLine = exp(-abs(subLevel - 0.05) / 0.26) * smoothstep(-1.5, 4.0, sd) * swashBreak;
+    float leadContour = exp(-max(-subLevel, 0.0) / 2.2) * step(subLevel, 0.05) * (
+      isoline(rawDep, 1.0, 0.40) * 0.28 + isoline(rawDep, 5.0, 0.58) * 0.55
     );
-    wc = mix(wc, srgb(vec3(0.84, 0.96, 0.99)), swashLine * uFillGlow * 0.58);
-    wc += srgb(vec3(0.98, 0.84, 0.48)) * leadContour * uFillGlow * 0.42;
+    wc = mix(wc, srgb(vec3(0.76, 0.90, 0.95)), clamp(swashLine * uFillGlow * 0.24, 0.0, 0.28));
+    wc += srgb(vec3(0.95, 0.82, 0.50)) * clamp(leadContour * uFillGlow * 0.24, 0.0, 0.30);
   }
 
   float shoreNoise = (n2 * 0.65 + n3 * 0.35 - 0.5) * 4.5;
@@ -778,8 +922,8 @@ if (sd > -1.8) {
   wcBlended = mix(wcBlended, wcBlended * vec3(1.03, 1.01, 0.97), beachGlow * 0.32 * (1.0 - isNat * 0.5));
 }
 
-// Crisp Caton-style shoreline transition everywhere around the lake
-float a = smoothstep(-1.4, 1.4, sd) * (1.0 - dikeLawn);
+// Transition douce rivage -> fond du lac sans découpe dure
+float a = smoothstep(-2.0, 2.4, sd);
 vec3 col = mix(lc, wcBlended, a);
 col = mix(col, catonSrgb(vec3(0.92, 0.96, 0.98)), catonFoam);
 
@@ -798,20 +942,25 @@ if (uWire > 0.001 || uMorph < 0.999) {
     wireAmt = clamp(max(wFine * 0.28, wMajor * 0.55), 0.0, 1.0);   // discreet overlay
     // Lines carry the depth colour (terrain ramp, lightened) instead of a uniform cyan
     float wireDep = max(dep, rawDep * max(uDry, uLakeOnly));
-    vec3 wireRamp = texture2D(uRamp, vec2(clamp(wireDep / uDMax, 0.0, 1.0), 0.5)).rgb;
+    vec3 wireRamp = evalDepthRamp(wireDep);
     wireRamp = wireRamp / max(max(wireRamp.r, max(wireRamp.g, wireRamp.b)), 0.2) * 0.80;  // keep hue, bright but not clipped by bloom
     wireCol = mix(wireRamp, vec3(0.95, 0.98, 1.0), mix(0.05, 0.18, wMajor));
   }
 }
 float zAlpha = evalZoneAlpha(vW.xz, n1);
 
-if (uLakeOnly > 0.5) {
-  float basinDep = max(dep, rawDep);
-  float edgeAlpha = smoothstep(0.04, 0.62, m) * smoothstep(0.03, 1.15, basinDep) * zAlpha;
+float basinDep = max(dep, rawDep);
+float edgeAlpha = smoothstep(0.04, 0.62, m) * smoothstep(0.03, 1.15, basinDep) * zAlpha;
+float holoWire = clamp(uIntroDry * uWire, 0.0, 1.0);
+if (uLakeOnly > 0.995) {
   if (edgeAlpha < 0.01) discard;
-  vec3 lakeCol = mix(wc * mix(1.0, 0.88, uWire), wireCol, wireAmt * 0.95);
-  float rimGlow = (1.0 - smoothstep(0.04, 0.45, edgeAlpha)) * 0.30;
-  vec3 finalCol = lakeCol + vec3(0.22, 0.68, 0.92) * rimGlow;
+  float isoWire = (isoline(rawDep, 1.0, 0.42) * 0.26 + isoline(rawDep, 5.0, 0.62) * 0.56) * holoWire;
+  float wireStrength = clamp(wireAmt * 0.95 + isoWire, 0.0, 1.0);
+  vec3 darkBed = vec3(0.007, 0.018, 0.036) + evalDepthRamp(rawDep) * 0.12;
+  vec3 baseBed = mix(wc * mix(1.0, 0.88, uWire), darkBed, holoWire);
+  vec3 lakeCol = mix(baseBed, wireCol * mix(1.0, 1.28, holoWire), wireStrength);
+  float rimGlow = (1.0 - smoothstep(0.04, 0.48, edgeAlpha)) * mix(0.30, 0.55, holoWire);
+  vec3 finalCol = (lakeCol + vec3(0.22, 0.68, 0.92) * rimGlow) * (1.0 - uPortalLake * 0.92);
   if (!gl_FrontFacing) finalCol = finalCol * 1.45 + vec3(0.02, 0.07, 0.12);
   diffuseColor.rgb = finalCol;
   diffuseColor.a = mix(
@@ -822,15 +971,20 @@ if (uLakeOnly > 0.5) {
 } else {
   // Outside selected sub-zone (Baie / Vallée), softly fade back to natural satellite photo
   vec3 mapCol = mix(mix(photo * closeGrain, col, 0.22), col, zAlpha);
+  if (uLakeOnly > 0.002) {
+    float landProg = 1.0 - uLakeOnly;
+    float landOutDist = max(-sd, 0.0);
+    float frontRadius = landProg * landProg * 11500.0 + (n1 - 0.5) * 340.0 + (n2 - 0.5) * 120.0;
+    if (edgeAlpha < 0.01 && landOutDist > frontRadius) discard;
+    float frontGlow = exp(-abs(landOutDist - frontRadius) / 95.0) * smoothstep(0.01, 0.95, landProg) * (1.0 - m);
+    mapCol += vec3(0.30, 0.72, 0.96) * frontGlow * 0.48;
+  }
   float wireLake = smoothstep(0.25, 0.75, m) * zAlpha;
   mapCol *= mix(1.0, 0.90, uWire * wireLake);   // slight dim under the grid so lines read
-  diffuseColor.rgb = mix(mapCol, wireCol, wireAmt * wireLake * 0.88);
+  diffuseColor.rgb = mix(mapCol, wireCol, wireAmt * wireLake * 0.88) * (1.0 - uPortalLake * wireLake * 0.88);
   diffuseColor.a = 1.0;
 }
 if (uDebug > 0.5) diffuseColor.rgb = uDebug < 1.5 ? vec3(m) : (uDebug < 2.5 ? vec3(dep / uDMax) : wc);
-`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.16, wetBand * 0.92);
 `)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 // Micro-relief de proximité (< 160 m) : rides de sable éolien sur les plages + micro-grain sous-bois
@@ -859,6 +1013,44 @@ if (basinFlatN > 0.001) {
   normal = normalize(mix(normal, upViewN, basinFlatN));
 }
 `)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (uPortalLake > 0.002) {
+  float lakeCovP = smoothstep(0.03, 0.58, m) * smoothstep(0.02, 0.95, rawDep);
+  if (lakeCovP > 0.005) {
+    float kDepP = clamp(rawDep / 22.0, 0.0, 1.0);
+    float ca1P = catonVnoise(vW.xz / 340.0 + vec2(0.35, -0.12) * uTime);
+    float ca2P = catonVnoise(vW.xz / 520.0 + vec2(-0.20, 0.18) * uTime);
+    float causticP = 0.86 + ca1P * ca2P * 0.55 * (1.0 - kDepP * 0.60);
+    float nSwP = texture2D(uNoise, vW.xz / 1400.0).r;
+    float hDistP = length(vW.xz - vec2(3950.0, -880.0)) * 0.72 + (22.0 - rawDep) * 95.0 + (nSwP - 0.5) * 420.0;
+    float waveFrontP = fract(uTime / 9.5) * 16200.0 - 1200.0;
+    float swellP = exp(-abs(hDistP - waveFrontP) / 700.0) * 0.28;
+    vec3 shColP = catonSrgb(vec3(0.306, 0.627, 0.831));
+    vec3 dpColP = catonSrgb(vec3(0.024, 0.133, 0.290));
+    vec3 crColP = catonSrgb(vec3(0.808, 0.918, 1.0));
+    vec3 bodyP = mix(mix(shColP, dpColP, pow(kDepP, 0.80)) * causticP * 0.56, crColP * 0.68, clamp(swellP, 0.0, 1.0));
+    float fwDP = max(fwidth(rawDep), 0.014);
+    float iso2P  = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 2.0) / fwDP);
+    float iso5P  = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 5.0) / fwDP);
+    float iso10P = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 10.0) / fwDP);
+    float iso15P = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 15.0) / fwDP);
+    float iso19P = 1.0 - smoothstep(0.45, 1.65, abs(rawDep - 19.0) / fwDP);
+    float shoreLineP = (1.0 - smoothstep(0.45, 1.75, abs(sd - 1.4) / max(fwidth(sd), 0.25))) * 0.58;
+    float isoStrokeP = clamp(max(max(shoreLineP, max(iso2P * 0.52, iso5P * 0.60)), max(iso10P * 0.68, max(iso15P * 0.74, iso19P * 0.80))), 0.0, 1.0);
+    bodyP = mix(bodyP, catonSrgb(vec3(0.624, 0.824, 0.961)), isoStrokeP);
+    vec2 relPitP = normalize(vW.xz - vec2(-1150.0, -380.0));
+    vec2 relBayP = normalize(vW.xz - vec2(-350.0, -450.0));
+    float c2P  = pow(max(dot(relBayP, vec2(cos(uTime * 0.37 + 0.4), sin(uTime * 0.37 + 0.4))), 0.0), 34.0);
+    float c5P  = pow(max(dot(relBayP, vec2(cos(uTime * -0.31 + 2.1), sin(uTime * -0.31 + 2.1))), 0.0), 30.0);
+    float c10P = pow(max(dot(relPitP, vec2(cos(uTime * 0.27 + 4.0), sin(uTime * 0.27 + 4.0))), 0.0), 26.0);
+    float c15P = pow(max(dot(relPitP, vec2(cos(uTime * -0.24 + 1.2), sin(uTime * -0.24 + 1.2))), 0.0), 22.0);
+    float c19P = pow(max(dot(relPitP, vec2(cos(uTime * 0.21 + 3.3), sin(uTime * 0.21 + 3.3))), 0.0), 18.0);
+    float cometP = clamp(iso2P * c2P + iso5P * c5P + iso10P * c10P + iso15P * c15P + iso19P * c19P, 0.0, 1.0);
+    bodyP += catonSrgb(vec3(0.90, 0.96, 1.0)) * cometP * 0.85;
+    totalEmissiveRadiance += bodyP * lakeCovP * uPortalLake;
+  }
+}
+`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
 if (uMorph < 0.999 && uLakeOnly < 0.5) {
   // Onde continue sans couture (exactement la même équation que groundMat !) appliquée APRÈS éclairage/tonemapping/fog :
@@ -873,7 +1065,7 @@ if (uMorph < 0.999 && uLakeOnly < 0.5) {
   float mFine = wireGrid(vW.xz, wStep, 0.12) * (1.0 - smoothstep(0.10, 1.0, wFade));
   float mMajor = wireGrid(vW.xz, wStep * 10.0, 0.28);
   float mWireAmt = clamp(max(mFine * 0.28, mMajor * 0.52), 0.0, 1.0);
-  vec3 mRamp = texture2D(uRamp, vec2(clamp(rawDep / uDMax, 0.0, 1.0), 0.5)).rgb;
+  vec3 mRamp = evalDepthRamp(rawDep);
   mRamp = mRamp / max(max(mRamp.r, max(mRamp.g, mRamp.b)), 0.20) * 0.82;
   vec3 mWireCol = mix(mRamp, vec3(0.95, 0.98, 1.0), mix(0.05, 0.16, mMajor));
 
@@ -908,85 +1100,21 @@ if (uMorph < 0.999 && uLakeOnly < 0.5) {
   return { uniforms, bedMat };
 }
 
-let _waterNormalTex = null;
-
 /**
- * Génère une normal map d'eau océanique 256×256 parfaitement tuilable (harmoniques périodiques de type Gerstner).
- * Encodage linéaire direct RGB = (nx, ny_up, nz) * 0.5 + 0.5, sans fetch réseau.
- */
-function getWaterNormalTexture() {
-  if (_waterNormalTex) return _waterNormalTex;
-  const N = 256;
-  const data = new Uint8Array(N * N * 4);
-  // 18 harmoniques périodiques à vecteurs d'onde entiers (kx, kz) -> raccord 100 % sans couture
-  const waves = [
-    // Houles moyennes croisées
-    [ 2,  1, 0.24, 0.4], [-1,  3, 0.21, 1.7], [ 3, -2, 0.19, 2.9], [-3, -1, 0.17, 4.1],
-    // Clapot de vent
-    [ 5,  2, 0.13, 0.8], [-4,  5, 0.12, 2.2], [ 6, -4, 0.11, 3.6], [-6, -3, 0.10, 5.0],
-    [ 2,  7, 0.09, 1.3], [-7,  2, 0.085, 4.5], [ 8,  5, 0.075, 2.6], [-5, -8, 0.07, 0.2],
-    // Rides capillaires fines
-    [11,  4, 0.055, 1.9], [-9, 10, 0.05, 3.3], [13, -7, 0.045, 4.8], [-12, -9, 0.04, 0.7],
-    [16,  9, 0.032, 2.4], [-15, 13, 0.028, 5.4],
-  ];
-  const TAU = Math.PI * 2;
-  const invN = TAU / N;
-  const slopeScale = 0.28;
-
-  for (let y = 0; y < N; y++) {
-    const v = y * invN;
-    for (let x = 0; x < N; x++) {
-      const u = x * invN;
-      let dhdu = 0;
-      let dhdv = 0;
-      for (let i = 0; i < waves.length; i++) {
-        const w = waves[i];
-        const kx = w[0], kz = w[1], amp = w[2], ph = w[3];
-        const theta = kx * u + kz * v + ph;
-        // Légère asymétrie trochoïdale (crêtes plus nettes, creux plus doux)
-        const c = Math.cos(theta + 0.28 * Math.sin(theta));
-        const d = amp * c;
-        dhdu += d * kx;
-        dhdv += d * kz;
-      }
-      const nx = -dhdu * slopeScale;
-      const nz = -dhdv * slopeScale;
-      const ny = 1.0;
-      const invLen = 1.0 / Math.hypot(nx, ny, nz);
-      const idx = (y * N + x) * 4;
-      data[idx]     = Math.round((nx * invLen * 0.5 + 0.5) * 255);
-      data[idx + 1] = Math.round((ny * invLen * 0.5 + 0.5) * 255);
-      data[idx + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
-      data[idx + 3] = 255;
-    }
-  }
-
-  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.needsUpdate = true;
-  _waterNormalTex = tex;
-  return tex;
-}
-
-/**
- * Shader de la surface d'eau du lac : normal map océanique multi-échelles, Fresnel de Schlick,
- * reflet ciel/horizon, scintillement solaire GGX bi-lobe, transparence bathymétrique et écume de rivage.
+ * Shader de la surface d'eau du lac : normal map 512² anisotrope multi-échelles + risées de vent,
+ * Fresnel physique sans voile laiteux, scintillement solaire GGX bi-lobe, transparence bathymétrique et écume douce.
  */
 export function createLakeWaterMaterial({
   morphShared, landNoise, dataTex, gourgueTex, maskTex,
-  xmin, zmin, W, D, uNVec, gourgueMeta, waterDelta,
+  xmin, zmin, W, D, uNVec, gourgueMeta, waterDelta, maxAnisotropy = 8,
 }) {
-  const waterNormalTex = getWaterNormalTexture();
+  const waterNormalTex = getWaterNormalTexture(maxAnisotropy);
   const waterU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uTime: { value: 0 },
     uSun: { value: new THREE.Vector3(0.4, 0.7, 0.5) },
     uSunCol: { value: new THREE.Color('#fff6e8') },
     uFoam: { value: 1 }, uClear: { value: 0.84 }, uWaterDelta: { value: waterDelta }, uLakeOnly: { value: 0 }, uFade: { value: 1 }, uCinema: { value: 0 },
+    uWave: { value: 1 }, // intensité des vagues (menu « Eau du lac » : Calme 0,45 · Normal 1 · Agité 1,8)
     uSkyH: { value: new THREE.Color('#d4e7f4') },
     uSkyZ: { value: new THREE.Color('#3d7ec4') },
     uTint: { value: new THREE.Color('#074458') },
@@ -1001,7 +1129,7 @@ export function createLakeWaterMaterial({
     uGourgueOrigin: { value: new THREE.Vector2(gourgueMeta.xmin, gourgueMeta.zmin) },
     uGourgueSize: { value: new THREE.Vector2((gourgueMeta.nx - 1) * gourgueMeta.cell, (gourgueMeta.nz - 1) * gourgueMeta.cell) },
     uGourgueN: { value: new THREE.Vector2(gourgueMeta.nx, gourgueMeta.nz) },
-    uEnvMap: { value: null },
+    uDikeCutout: { value: 0 }, // la digue est un volume plein (src/beaurivageDike.js) : plus de trou dans l'eau
     ...morphShared,
   });
 
@@ -1011,10 +1139,16 @@ export function createLakeWaterMaterial({
 #include <common>
 #include <fog_pars_vertex>
 varying vec3 vW;
+varying vec3 vOrthoViewDir;
+varying float vCamDepth;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vW = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
+  vCamDepth = -mvPosition.z;
+  vOrthoViewDir = projectionMatrix[3][3] > 0.5
+    ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))
+    : vec3(0.0);
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
@@ -1022,10 +1156,15 @@ void main() {
 #include <common>
 #include <fog_pars_fragment>
 varying vec3 vW;
-uniform float uTime, uFoam, uClear, uWaterDelta, uLakeOnly, uFade, uCinema, uMorph, uMorphRadius, uFillGlow;
+varying vec3 vOrthoViewDir;
+varying float vCamDepth;
+uniform float uTime, uFoam, uClear, uWaterDelta, uLakeOnly, uFade, uCinema, uMorph, uMorphRadius, uFillGlow, uDikeCutout;
+uniform float uWave;
 uniform sampler2D uNoise, uWaterNormal, uData, uDataGourgue, uMask;
 uniform vec3 uSun, uSunCol, uSkyH, uSkyZ, uTint, uZoneMask;
 uniform vec2 uOrigin, uSize, uN, uGourgueOrigin, uGourgueSize, uGourgueN;
+
+vec3 srgbW(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 
 void main() {
   vec2 g = (vW.xz - uOrigin) / uSize;
@@ -1038,8 +1177,26 @@ void main() {
     float dHiW = max(texture2D(uDataGourgue, (ggUvW * (uGourgueN - 1.0) + 0.5) / uGourgueN).r, 0.0);
     rawDepW = mix(rawDepW, dHiW, smoothstep(0.0, 120.0, ggEdgeW));
   }
+  float s = dl.g;
+  if (vW.x > 4830.0 && vW.x < 5022.0 && vW.z > -812.0 && vW.z < -718.0) {
+    vec2 dRelBv = vW.xz - vec2(4940.0, -786.0);
+    float tDkBv = dot(dRelBv, vec2(0.75156, 0.65967));
+    float sDkBv = dot(dRelBv, vec2(-0.65967, 0.75156));
+    float basinS = mix(-5.0, -22.0, smoothstep(20.0, 45.0, tDkBv)); // bassin du port : en eau jusqu'au ponton
+    float dikeWaterFix = smoothstep(-18.0, -11.0, tDkBv) * (1.0 - smoothstep(78.0, 84.0, tDkBv))
+                       * smoothstep(basinS - 5.0, basinS, sDkBv) * (1.0 - smoothstep(17.0, 25.0, sDkBv));
+    vec2 eSw = (vW.xz - vec2(4878.0, -756.0)) / vec2(44.0, 30.0);
+    float swSpitFix = (1.0 - smoothstep(0.68, 1.0, length(eSw))) * (1.0 - smoothstep(-733.0, -722.0, vW.z));
+    float fixW = clamp(max(dikeWaterFix, swSpitFix), 0.0, 1.0);
+    s = mix(s, max(s, 3.2), fixW);
+    mask = mix(mask, 1.0, fixW);
+    float dikeTargetDep = mix(0.36, 1.35, smoothstep(basinS - 2.0, 5.0, sDkBv));
+    float dikeDepFade = smoothstep(-22.0, -11.0, tDkBv) * (1.0 - smoothstep(72.0, 84.0, tDkBv))
+                      * smoothstep(basinS - 5.0, basinS + 3.0, sDkBv) * (1.0 - smoothstep(13.0, 26.0, sDkBv));
+    rawDepW = max(rawDepW, max(dikeDepFade * dikeTargetDep, swSpitFix * 0.45));
+  }
   float subLevelW = rawDepW + uWaterDelta;
-  float dep = max(subLevelW, 0.0), s = dl.g;
+  float dep = max(subLevelW, 0.0);
 
   float shoreAlpha = smoothstep(-0.35, 2.4, s) * smoothstep(0.15, 0.85, mask);
   if (uZoneMask.x < 0.999 && uLakeOnly > 0.5) {
@@ -1049,73 +1206,125 @@ void main() {
     float mValW = 1.0 - smoothstep(0.76, 1.0, length(vCw));
     shoreAlpha *= clamp(max(uZoneMask.x, max(uZoneMask.y * mBayW, uZoneMask.z * mValW)), 0.0, 1.0);
   }
-  if (vW.x > 4918.0 && vW.x < 4998.0 && vW.z > -792.0 && vW.z < -728.0) {
-    vec2 abD = vec2(4928.0 - 4988.0, -781.0 - (-736.0));
-    float tD = clamp(dot(vW.xz - vec2(4988.0, -736.0), abD) / dot(abD, abD), 0.0, 1.0);
-    float dD = length(vW.xz - vec2(4988.0, -736.0) - abD * tD);
-    shoreAlpha *= smoothstep(3.9, 4.8, dD);
+  if (uDikeCutout > 0.01 && vW.x > 4928.0 && vW.x < 4992.0 && vW.z > -795.0 && vW.z < -734.0) {
+    vec2 dRelW = vW.xz - vec2(4940.0, -786.0);
+    float tDkW = dot(dRelW, vec2(0.75156, 0.65967));
+    float sDkW = dot(dRelW, vec2(-0.65967, 0.75156));
+    float sWaterLim = mix(3.35, 7.25, smoothstep(-7.5, 5.5, tDkW));
+    float inStem = smoothstep(-8.95, -8.65, tDkW) * (1.0 - smoothstep(52.5, 54.5, tDkW))
+                 * smoothstep(-0.12, 0.10, sDkW) * (1.0 - smoothstep(sWaterLim - 0.35, sWaterLim + 0.15, sDkW));
+    float tBackH = -0.12 + (sDkW + 0.17) * 0.339;
+    float tFrontH = -8.76 - (sDkW + 0.17) * 0.169;
+    float sOuterH = -5.56 + (-1.95 - tDkW) * 0.168;
+    float inHead = smoothstep(tFrontH, tFrontH + 0.25, tDkW) * (1.0 - smoothstep(tBackH - 0.25, tBackH, tDkW))
+                 * smoothstep(sOuterH, sOuterH + 0.25, sDkW) * (1.0 - smoothstep(-0.25, 0.05, sDkW));
+    shoreAlpha *= 1.0 - clamp(max(inStem, inHead), 0.0, 1.0) * uDikeCutout;
   }
-  if (uWaterDelta < -0.005) shoreAlpha *= smoothstep(-0.05, 0.16, rawDepW + uWaterDelta);
+  if (uWaterDelta < -0.005) shoreAlpha *= smoothstep(-0.02, 0.72, subLevelW);
   if (shoreAlpha < 0.004 && mask < 0.25) discard;
 
+  bool isOrthoCam = dot(vOrthoViewDir, vOrthoViewDir) > 0.25;
   vec3 toCam = cameraPosition - vW;
-  float dist = length(toCam);
-  vec3 V = toCam / dist;
+  float dist = isOrthoCam ? max(vCamDepth, 1.0) : max(length(toCam), 1e-3);
+  vec3 V = isOrthoCam ? normalize(vOrthoViewDir) : (toCam / dist);
   vec2 p = vW.xz;
 
-  // Vagues océaniques multi-échelles (style Three.js webgl_shaders_ocean) :
-  // 2 couches croisées houle + clapot + 1 couche fine capillaire de proximité
-  float att = 1.0 / (1.0 + dist / 8500.0);
-  float shoreCalm = smoothstep(0.4, 14.0, s);
-  float farFade = 1.0 - smoothstep(2600.0, 7500.0, dist);
-  float windShelter = shoreCalm * farFade;
+  // Clapot multi-échelles vivant sur toute la surface du lac (zéro zone morte huileuse et zéro moiré périodique au large)
+  float att = 1.0 / (1.0 + dist / 9500.0);
+  float shoreCalm = smoothstep(0.18, 2.8, dep) * smoothstep(0.3, 9.0, s);
+  float midFade = mix(0.42, 1.0, 1.0 - smoothstep(1800.0, 7200.0, dist));
+  float windGustA = texture2D(uNoise, p / 1150.0 + vec2(0.0020, -0.0013) * uTime).r;
+  float windGustB = texture2D(uNoise, p / 480.0 + vec2(-0.0015, 0.0019) * uTime + 0.37).r;
+  float windGust = 0.78 + 0.44 * (windGustA * 0.65 + windGustB * 0.35);
+  float windShelter = shoreCalm * midFade * windGust;
   vec3 N = vec3(0.0, 1.0, 0.0);
   if (windShelter > 0.004) {
     mat2 wRot1 = mat2(0.82, -0.57, 0.57, 0.82);
-    vec2 uv1 = p / 88.0 + vec2(0.011, 0.008) * uTime;
-    vec2 uv2 = (wRot1 * p) / 31.0 + vec2(-0.016, 0.013) * uTime;
+    mat2 wRot2 = mat2(0.45, 0.89, -0.89, 0.45);
+    mat2 wRot3 = mat2(-0.66, 0.75, -0.75, -0.66);
+    // Léger gauchissement organique (domain warp) qui brise tout motif périodique de tuile à 4–10 km
+    vec2 pWarp = p + vec2(windGustA - 0.5, windGustB - 0.5) * 42.0;
+    float farMix = smoothstep(1400.0, 4800.0, dist);
+    vec2 uv1 = pWarp / 62.0 + vec2(0.013, 0.009) * uTime;
+    vec2 uv2 = (wRot1 * pWarp) / 23.0 + vec2(-0.019, 0.015) * uTime;
     vec3 n1 = texture2D(uWaterNormal, uv1).rgb * 2.0 - 1.0;
     vec3 n2 = texture2D(uWaterNormal, uv2).rgb * 2.0 - 1.0;
-    vec2 slope = n1.xz * 0.50 + n2.xz * 0.36;
+    // Double couche macro à rapports incommensurables (195 m & 337 m) : texture d'eau naturelle jusqu'à l'horizon sans stries
+    vec2 uvMacroA = (wRot2 * pWarp) / 195.0 + vec2(0.0048, 0.0036) * uTime;
+    vec2 uvMacroB = (wRot3 * pWarp) / 337.0 + vec2(-0.0032, 0.0044) * uTime;
+    vec3 nMacroA = texture2D(uWaterNormal, uvMacroA).rgb * 2.0 - 1.0;
+    vec3 nMacroB = texture2D(uWaterNormal, uvMacroB).rgb * 2.0 - 1.0;
+    vec2 slope = n1.xz * mix(0.48, 0.22, farMix)
+               + n2.xz * mix(0.42, 0.14, farMix)
+               + (nMacroA.xz * 0.24 + nMacroB.xz * 0.22) * farMix;
 
-    float nearDetail = 1.0 - smoothstep(350.0, 1500.0, dist);
+    float nearDetail = 1.0 - smoothstep(450.0, 2600.0, dist);
     if (nearDetail > 0.01) {
-      mat2 wRot2 = mat2(0.45, 0.89, -0.89, 0.45);
-      vec2 uv3 = (wRot2 * p) / 11.5 + vec2(0.022, -0.019) * uTime;
+      vec2 uv3 = (wRot2 * p) / 9.2 + vec2(0.025, -0.021) * uTime;
       vec3 n3 = texture2D(uWaterNormal, uv3).rgb * 2.0 - 1.0;
-      slope += n3.xz * (0.24 * nearDetail);
+      slope += n3.xz * (0.28 * nearDetail);
     }
 
-    float waveAmp = 0.24 * windShelter;
+    float waveAmp = 0.34 * windShelter * uWave;
     N = normalize(vec3(slope.x * waveAmp, 1.0, slope.y * waveAmp));
   }
 
   float cosT = max(dot(N, V), 0.0);
   float F = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
 
-  // Reflet ciel azimutal + halo solaire Mie à l'horizon
+  // Reflet ciel naturel : azur lumineux au zénith, horizon adouci (évite le voile gris-argenté huileux)
   vec3 Rv = reflect(-V, N);
   Rv.y = max(Rv.y, 0.0);
-  vec3 skyc = mix(uSkyH, uSkyZ, pow(clamp(Rv.y, 0.0, 1.0), 0.52));
+  vec3 skyHorizon = mix(uSkyH * vec3(0.84, 0.93, 1.02), uSkyZ, 0.22);
+  vec3 skyc = mix(skyHorizon, uSkyZ, pow(clamp(Rv.y, 0.0, 1.0), 0.42));
+  vec2 cloudUv = Rv.xz / (Rv.y + 0.18) * 0.055 + vec2(0.0018, 0.0011) * uTime;
+  float cN = texture2D(uNoise, cloudUv).r * 0.65 + texture2D(uNoise, cloudUv * 2.3 + 0.31).r * 0.35;
+  float cloudMask = smoothstep(0.54, 0.80, cN) * smoothstep(0.04, 0.30, Rv.y);
+  skyc = mix(skyc, mix(skyHorizon, vec3(0.92, 0.96, 1.0), 0.55), cloudMask * 0.22);
   float sunAlign = max(dot(normalize(Rv), uSun), 0.0);
-  float sunHalo = pow(sunAlign, 5.0);
-  skyc += uSunCol * sunHalo * 0.18 * (1.0 - smoothstep(0.0, 0.38, Rv.y));
+  float sunHalo = pow(sunAlign, 6.0);
+  skyc += uSunCol * sunHalo * 0.16 * (1.0 - smoothstep(0.0, 0.38, Rv.y));
 
-  // Scintillement solaire GGX bi-lobe (éclats vifs sur crêtes + traînée dorée sur le lac)
+  // Scintillement solaire GGX bi-lobe en linéaire HDR + anti-scintillement dérivatif fwidth(N)
   vec3 Hvec = normalize(V + uSun);
   float NoH = max(dot(N, Hvec), 0.0);
   float cinBoost = mix(1.0, 1.75, uCinema);
-  float sharpGlint = pow(NoH, 420.0) * 1.55 * cinBoost;
-  float broadSheen = pow(NoH, 44.0) * 0.22 * mix(1.0, 1.45, uCinema);
+  float nVar = clamp(dot(fwidth(N), vec3(1.0)) * 2.4, 0.0, 0.65);
+  float sharpExp = mix(340.0, 95.0, nVar);
+  float sharpAmp = mix(1.45, 0.72, nVar);
+  float sharpGlint = pow(NoH, sharpExp) * sharpAmp * cinBoost;
+  float broadSheen = pow(NoH, 72.0) * 0.13 * mix(1.0, 1.35, uCinema);
   float rawGlint = (sharpGlint + broadSheen) * mix(1.0, 0.58, uClear);
   float glintAmp = rawGlint / (1.0 + rawGlint * 0.30);
-  vec3 sunGlintCol = mix(uSunCol, vec3(1.0, 0.94, 0.78), mix(0.48, 0.65, uCinema)) * glintAmp;
+  vec3 sunGlintCol = mix(uSunCol, srgbW(vec3(1.0, 0.94, 0.78)), mix(0.48, 0.65, uCinema)) * glintAmp;
 
-  // Teinte de la colonne d'eau selon la profondeur + diffusion turquoise dans les crêtes face au soleil
-  vec3 shallowTint = mix(vec3(0.05, 0.38, 0.44), vec3(0.03, 0.56, 0.58), uCinema);
-  vec3 bodyCol = mix(shallowTint, uTint, smoothstep(0.4, 5.0, dep));
+  // Absorption spectrale Beer-Lambert (hauts-fonds sablonneux -> turquoise émeraude -> bleu-vert profond)
+  // + diffusion turquoise dans les crêtes face au soleil
+  vec3 beerT = exp(-vec3(0.42, 0.14, 0.11) * dep);
+  vec3 sandShallow = srgbW(vec3(0.28, 0.54, 0.52));
+  vec3 shallowTint = mix(srgbW(vec3(0.07, 0.42, 0.48)), srgbW(vec3(0.05, 0.58, 0.60)), uCinema);
+  vec3 bodyCol = mix(uTint, mix(shallowTint, sandShallow, beerT.r * 0.48), clamp(beerT.g, 0.0, 1.0));
   float sss = pow(max(dot(V, -uSun), 0.0), 3.0) * max(1.0 - N.y, 0.0) * mix(2.2, 4.2, uCinema) * (1.0 - smoothstep(0.0, 6.0, dep) * 0.45);
-  bodyCol += mix(vec3(0.04, 0.24, 0.26), vec3(0.05, 0.42, 0.40), uCinema) * sss;
+  bodyCol += mix(srgbW(vec3(0.06, 0.28, 0.30)), srgbW(vec3(0.07, 0.44, 0.42)), uCinema) * sss;
+
+  // Caustiques solaires animées à micro-dispersion chromatique sur les hauts-fonds sablonneux (< 3,4 m)
+  if (dep > 0.06 && dep < 3.4 && dist < 950.0) {
+    float caustDepth = smoothstep(0.06, 0.42, dep) * (1.0 - smoothstep(1.15, 3.35, dep));
+    float caustDist = 1.0 - smoothstep(260.0, 920.0, dist);
+    vec2 cUv1 = p / 5.4 + vec2(0.018, 0.013) * uTime;
+    vec2 cUv2 = (mat2(0.72, -0.69, 0.69, 0.72) * p) / 4.1 + vec2(-0.015, 0.019) * uTime;
+    vec2 refrOff = N.xz * 0.045;
+    float c1 = texture2D(uWaterNormal, cUv1).r;
+    float c2 = texture2D(uWaterNormal, cUv2).g;
+    float c1R = texture2D(uWaterNormal, cUv1 + refrOff).r;
+    float c1B = texture2D(uWaterNormal, cUv1 - refrOff).r;
+    float webR = pow(clamp(1.0 - abs(c1R - c2) * 3.1, 0.0, 1.0), 4.0);
+    float webG = pow(clamp(1.0 - abs(c1 - c2) * 3.1, 0.0, 1.0), 4.0);
+    float webB = pow(clamp(1.0 - abs(c1B - c2) * 3.1, 0.0, 1.0), 4.0);
+    float sunVis = smoothstep(0.08, 0.42, uSun.y);
+    vec3 caustRgb = vec3(webR * 0.62, webG * 0.90, webB * 0.94);
+    bodyCol += uSunCol * srgbW(caustRgb) * caustDepth * caustDist * sunVis * mix(0.22, 0.48, uClear);
+  }
 
   // Panache naturel d'eau sombre (tanins) de la rivière La Gourgue dans sa petite baie (est de la digue de Beaurivage)
   // avec dégradé organique vers l'eau turquoise du lac à la sortie de la baie
@@ -1135,16 +1344,19 @@ void main() {
     float exitGrad = 1.0 - smoothstep(46.0, 128.0, uG + plumeWarp);
     float backMask = smoothstep(-32.0, -4.0, uG);
     gourgueBay = clamp(dikeMask * southMask * exitGrad * backMask, 0.0, 1.0);
-    vec3 gourgueCol = vec3(0.036, 0.118, 0.172);
+    vec3 gourgueCol = srgbW(vec3(0.05, 0.15, 0.21));
     bodyCol = mix(bodyCol, gourgueCol, gourgueBay * 0.94);
   }
 
-  vec3 col = mix(bodyCol, skyc, clamp(F * 1.38, 0.0, 0.94)) + sunGlintCol;
+  // Micro-rugosité de crête & modulation des risées de vent : empêche l'aspect nappe d'huile laiteuse au large
+  float windShade = 0.92 + 0.14 * clamp((windGust - 0.78) / 0.44, 0.0, 1.0);
+  float reflWeight = clamp(F * mix(0.86, 0.62, smoothstep(2200.0, 8800.0, dist)), 0.0, 0.72);
+  vec3 col = mix(bodyCol * windShade, skyc, reflWeight) + sunGlintCol;
 
-  // Opacity: 0% clarity -> dense 88% water surface, 100% clarity -> crystal-clear 2%
-  float depthOp = smoothstep(0.0, 1.6, dep);
-  float baseOp = mix(0.88, 0.02, uClear);
-  float a = clamp(baseOp * depthOp + F * mix(1.22, 0.38, uClear) + glintAmp * mix(0.68, 0.36, uClear), 0.0, 0.96);
+  // Opacity: volume d'eau turquoise/saphir lisible sans voile argenté opaque à angle rasant
+  float depthOp = smoothstep(0.0, 1.8, dep);
+  float baseOp = mix(0.86, 0.14, uClear);
+  float a = clamp(baseOp * depthOp + F * mix(0.82, 0.28, uClear) + glintAmp * mix(0.62, 0.34, uClear), 0.0, 0.94);
   if (gourgueBay > 0.001) {
     float bayOp = gourgueBay * 0.82 * smoothstep(0.0, 0.42, dep);
     a = max(a, bayOp);
@@ -1162,19 +1374,29 @@ void main() {
     float recededEdge = (1.0 - smoothstep(0.04, 0.52, dep)) * smoothstep(-0.02, 0.14, rawDepW + uWaterDelta) * step(0.18, -uWaterDelta);
     float edgeLace = max(modernEdge, recededEdge) * foamNoise;
     foam = clamp(edgeLace * (0.48 + 0.24 * swash), 0.0, 1.0) * uFoam * 0.42 * att;
-    col = mix(col, vec3(0.96, 0.98, 0.99), foam * 0.88);
+    col = mix(col, srgbW(vec3(0.95, 0.98, 0.99)), foam * 0.88);
     a = max(a, foam * 0.76);
   }
 
   a *= shoreAlpha;
-  if (uMorph < 0.999) {
-    float wn1W = texture2D(uNoise, p / 1400.0).r;
-    float wn2W = texture2D(uNoise, p / 340.0 + 0.37).r;
-    float rWaveW = length(p - vec2(1200.0, -650.0)) + (wn1W - 0.5) * 620.0 + (wn2W - 0.5) * 190.0;
-    float wReveal = clamp(max(smoothstep(uMorphRadius + 380.0, uMorphRadius - 380.0, rWaveW), smoothstep(0.88, 1.0, uMorph)), 0.0, 1.0);
-    float riseSwash = exp(-abs(subLevelW - 0.08) / 0.24) * step(-0.04, subLevelW) * uFillGlow * shoreAlpha;
-    col = mix(col, vec3(0.92, 0.98, 1.0), riseSwash * 0.72);
-    a = max(a, riseSwash * 0.42) * wReveal;
+  if (uMorph < 0.999 || uFillGlow > 0.002) {
+    float wReveal = 1.0;
+    if (uMorph < 0.999) {
+      float wn1W = texture2D(uNoise, p / 1400.0).r;
+      float wn2W = texture2D(uNoise, p / 340.0 + 0.37).r;
+      float rWaveW = length(p - vec2(1200.0, -650.0)) + (wn1W - 0.5) * 620.0 + (wn2W - 0.5) * 190.0;
+      wReveal = clamp(max(smoothstep(uMorphRadius + 380.0, uMorphRadius - 380.0, rWaveW), smoothstep(0.88, 1.0, uMorph)), 0.0, 1.0);
+    }
+    // Fine dentelle d'écume naturelle brisée par bruit pendant la crue (zéro biseau blanc continu)
+    if (uFillGlow > 0.002 && subLevelW > -0.02 && subLevelW < 0.85) {
+      float rN1 = texture2D(uNoise, p / 14.0 + vec2(0.014, -0.009) * uTime).r;
+      float rN2 = texture2D(uNoise, p / 38.0).r;
+      float laceBreak = smoothstep(0.42, 0.80, rN1 * 0.62 + rN2 * 0.38);
+      float riseSwash = exp(-abs(subLevelW - 0.14) / 0.28) * smoothstep(-0.02, 0.14, subLevelW) * laceBreak * uFillGlow * shoreAlpha;
+      col = mix(col, srgbW(vec3(0.88, 0.96, 0.99)), riseSwash * 0.34);
+      a = max(a, riseSwash * 0.22);
+    }
+    a *= wReveal;
   }
 
   // Les pontons, quais et bateaux des 6 ports sont modélisés en 3D : on ne repeint plus ceux de la photo aérienne
@@ -1183,6 +1405,8 @@ void main() {
   if (a < 0.004) discard;
 
   gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
   #include <fog_fragment>
 }`,
   });

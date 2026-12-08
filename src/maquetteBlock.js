@@ -286,6 +286,7 @@ export function createMaquetteCutawayShell({
       varying vec3 vW;
       varying float vDepth;
       varying float vSdf;
+      vec3 srgbToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
       void main() {
         float dep = vDepth + uWaterDelta;
         if (vSdf < ${sdfCut.toFixed(2)} || dep <= ${depCut.toFixed(2)} || uAlpha <= 0.01) discard;
@@ -296,15 +297,17 @@ export function createMaquetteCutawayShell({
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), ${fresnelPow.toFixed(1)});
         vec3 H = normalize(normalize(uSunDir) + V);
         float spec = pow(max(dot(N, H), 0.0), 96.0) * 0.65;
-        vec3 shallowCol = ${shallowCol};
-        vec3 deepCol = ${deepCol};
-        ${hasNat ? 'shallowCol = mix(shallowCol, vec3(0.22, 0.46, 0.48), uNat); deepCol = mix(deepCol, vec3(0.05, 0.18, 0.30), uNat);' : ''}
+        vec3 shallowCol = srgbToLin(${shallowCol});
+        vec3 deepCol = srgbToLin(${deepCol});
+        ${hasNat ? 'shallowCol = mix(shallowCol, srgbToLin(vec3(0.22, 0.46, 0.48)), uNat); deepCol = mix(deepCol, srgbToLin(vec3(0.05, 0.18, 0.30)), uNat);' : ''}
         vec3 col = mix(shallowCol, deepCol, smoothstep(${colDepLo.toFixed(2)}, ${colDepHi.toFixed(1)}, dep));
-        col = mix(col, ${skyCol}, fresnel * 0.55) + vec3(1.0, 0.97, 0.90) * spec;
+        col = mix(col, srgbToLin(${skyCol}), fresnel * 0.55) + srgbToLin(vec3(1.0, 0.97, 0.90)) * spec;
         float shoreFade = smoothstep(${sdfCut.toFixed(2)}, ${shoreSdfHi.toFixed(1)}, vSdf) * smoothstep(${depCut.toFixed(2)}, ${shoreDepHi.toFixed(2)}, dep);
         float a = clamp((${alphaBase.toFixed(2)} + 0.42 * smoothstep(0.0, ${alphaDepHi.toFixed(1)}, dep) + fresnel * ${alphaFresnel.toFixed(2)}) * uAlpha, 0.0, ${alphaMax.toFixed(2)}) * shoreFade;
         ${hasNat ? 'a *= mix(1.0, 0.35, uNat);' : ''}
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -369,25 +372,28 @@ export function createMaquetteCutawayShell({
       uniform float uAlpha, uWaterY, uExag, uDMax;
       uniform sampler2D uRamp;
       varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+      vec3 srgbToLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
       void main() {
         if (uAlpha <= 0.01) discard;
         vec3 V = normalize(cameraPosition - vW);
         vec3 N = gl_FrontFacing ? vN : -vN;
         float fresnel = pow(1.0 - abs(dot(N, V)), 2.2);
         float d = max((uWaterY - vW.y) / max(uExag, 0.1), 0.0);
-        vec3 col = pow(texture2D(uRamp, vec2(clamp(d / uDMax, 0.0, 1.0), 0.5)).rgb, vec3(1.0 / 2.2));
-        col = mix(col, vec3(0.34, 0.82, 0.90), 0.18);
+        vec3 col = texture2D(uRamp, vec2(clamp(d / uDMax, 0.0, 1.0), 0.5)).rgb;
+        col = mix(col, srgbToLin(vec3(0.34, 0.82, 0.90)), 0.18);
         float fd = max(fwidth(d), 1e-4);
         float m1 = 1.0 - smoothstep(0.6, 1.6, abs(fract(d + 0.5) - 0.5) / fd);
         float m5 = 1.0 - smoothstep(0.8, 2.0, abs(fract(d / 5.0 + 0.5) - 0.5) * 5.0 / fd);
         float ticks = max(m1 * 0.45, m5 * 0.8) * step(0.4, d) * (1.0 - smoothstep(0.3, 0.7, fd));
-        col = mix(col, vec3(0.92, 0.98, 1.0), ticks);
+        col = mix(col, srgbToLin(vec3(0.92, 0.98, 1.0)), ticks);
         float meniscus = smoothstep(0.955, 1.0, vUv.y);
-        col = mix(col, ${meniscusCol}, meniscus * 0.85 + fresnel * 0.35);
+        col = mix(col, srgbToLin(${meniscusCol}), meniscus * 0.85 + fresnel * 0.35);
         float sideGlow = smoothstep(0.992, 1.0, abs(vUv.x * 2.0 - 1.0)) * 0.35;
-        col += vec3(0.45, 0.82, 0.98) * sideGlow;
+        col += srgbToLin(vec3(0.45, 0.82, 0.98)) * sideGlow;
         float a = clamp((${wallAlphaBase.toFixed(2)} + 0.34 * fresnel + meniscus * 0.32 + sideGlow + ticks * 0.35) * uAlpha, 0.0, ${wallAlphaMax.toFixed(2)});
         gl_FragColor = vec4(col, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });

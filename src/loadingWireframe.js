@@ -2,7 +2,6 @@
 // à 75 m suréchantillonnée Catmull-Rom à 25 m avec la paléovallée de la Gourgue, isobathes gravées, grille métrique
 // logarithmique, anneau azimutal discret et pré-onde hydrologique raccordée image-par-image à src/main.js).
 import * as THREE from 'three';
-import { animate, motionValue, mapValue } from 'motion';
 
 export const GRID_MIN_X = -5300;
 export const GRID_MIN_Z = -5700;
@@ -301,9 +300,10 @@ export function createShorelineContour(y = 3) {
   for (let i = 0; i < WIRE_SHORE_PTS.length; i += 2) {
     pts.push(new THREE.Vector3(WIRE_SHORE_PTS[i], y, WIRE_SHORE_PTS[i + 1]));
   }
+  if (pts.length > 1) pts.push(pts[0].clone());
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
   const mat = new THREE.LineBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.88, depthWrite: false });
-  const line = new THREE.LineLoop(geo, mat);
+  const line = new THREE.Line(geo, mat);
   return { line, geo, mat };
 }
 
@@ -594,17 +594,38 @@ export function mountLoadingWireframe({ focusBox = null } = {}) {
   const reducedMotion = new URLSearchParams(location.search).get('reduced') === '1'
     || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const motionCtrls = [];
+  const runWaapi = (el, keyframes, opts) => {
+    if (!el || typeof el.animate !== 'function') return;
+    try {
+      const a = el.animate(keyframes, opts);
+      motionCtrls.push({ stop() { a.cancel(); } });
+    } catch {}
+  };
   if (!reducedMotion) {
-    const enterSeq = [];
     const kicker = loadEl.querySelector('.lsh-kicker');
     const title = loadEl.querySelector('.lsh-title');
     const sub = loadEl.querySelector('.lsh-sub');
     const hudBox = loadEl.querySelector('#load-box, .load-hud');
-    if (kicker) enterSeq.push([kicker, { opacity: [0, 1], y: [-12, 0] }, { duration: 0.42, ease: [0.22, 1, 0.36, 1] }]);
-    if (title) enterSeq.push([title, { opacity: [0, 1], y: [-16, 0] }, { duration: 0.52, at: '-0.24', ease: [0.22, 1, 0.36, 1] }]);
-    if (sub) enterSeq.push([sub, { opacity: [0, 1], y: [-10, 0] }, { duration: 0.42, at: '-0.28', ease: [0.22, 1, 0.36, 1] }]);
-    if (hudBox) enterSeq.push([hudBox, { opacity: [0, 1], y: [24, 0], scale: [0.96, 1] }, { duration: 0.48, at: '-0.22', ease: [0.22, 1, 0.36, 1] }]);
-    if (enterSeq.length) motionCtrls.push(animate(enterSeq));
+    const easeOutExpo = 'cubic-bezier(0.22, 1, 0.36, 1)';
+    let curEnd = 0;
+    if (kicker) {
+      runWaapi(kicker, [{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 420, delay: 0, easing: easeOutExpo, fill: 'both' });
+      curEnd = 420;
+    }
+    if (title) {
+      const d = Math.max(0, curEnd - 240);
+      runWaapi(title, [{ opacity: 0, transform: 'translateY(-16px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 520, delay: d, easing: easeOutExpo, fill: 'both' });
+      curEnd = d + 520;
+    }
+    if (sub) {
+      const d = Math.max(0, curEnd - 280);
+      runWaapi(sub, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 420, delay: d, easing: easeOutExpo, fill: 'both' });
+      curEnd = d + 420;
+    }
+    if (hudBox) {
+      const d = Math.max(0, curEnd - 220);
+      runWaapi(hudBox, [{ opacity: 0, transform: 'translateY(24px) scale(0.96)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 480, delay: d, easing: easeOutExpo, fill: 'both' });
+    }
   }
 
   let renderer;
@@ -820,11 +841,6 @@ export function mountLoadingWireframe({ focusBox = null } = {}) {
   const t0 = performance.now();
   const target = new THREE.Vector3(-80, -120, -120);
 
-  const exitMV = motionValue(0);
-  const ringOpacityMV = mapValue(exitMV, [0, 1], [0.13, 0]);
-  const plumbOpacityMV = mapValue(exitMV, [0, 1], [0.34, 0]);
-  const focusOpacityMV = mapValue(exitMV, [0, 1], [0.85, 0.34]);
-
   const renderFrame = now => {
     if (disposed || frozen) return;
     rafId = requestAnimationFrame(renderFrame);
@@ -838,7 +854,6 @@ export function mountLoadingWireframe({ focusBox = null } = {}) {
     const exitK = exitStart ? Math.min((now - exitStart) / 240, 1) : 0;
     const exitSmooth = exitK * exitK * (3 - 2 * exitK);
     uniforms.uExit.value = exitSmooth;
-    exitMV.set(exitSmooth);
 
     const introK = reducedMotion ? 1 : Math.min(sec / 1.15, 1);
     const introEase = 1 - Math.pow(1 - introK, 3);
@@ -850,9 +865,9 @@ export function mountLoadingWireframe({ focusBox = null } = {}) {
     uniforms.uExag.value = exag;
 
     plumbLine.scale.y = exag / TARGET_EXAG;
-    ringMat.opacity = ringOpacityMV.get() * introEase;
-    plumbMat.opacity = plumbOpacityMV.get() * introEase;
-    if (focusMat) focusMat.opacity = focusOpacityMV.get();
+    ringMat.opacity = 0.13 * (1 - exitSmooth) * introEase;
+    plumbMat.opacity = 0.34 * (1 - exitSmooth) * introEase;
+    if (focusMat) focusMat.opacity = 0.85 - 0.51 * exitSmooth;
 
     userYaw += (targetYaw - userYaw) * 0.065;
     userPitch += (targetPitch - userPitch) * 0.065;
@@ -922,16 +937,29 @@ export function mountLoadingWireframe({ focusBox = null } = {}) {
       if (!exitStart) {
         exitStart = performance.now();
         if (!reducedMotion) {
-          const exitSeq = [];
           const hudBox = loadEl.querySelector('#load-box, .load-hud');
           const sub = loadEl.querySelector('.lsh-sub');
           const title = loadEl.querySelector('.lsh-title');
           const kicker = loadEl.querySelector('.lsh-kicker');
-          if (hudBox) exitSeq.push([hudBox, { opacity: 0, y: 18, scale: 0.97 }, { duration: 0.24, ease: [0.4, 0, 1, 1] }]);
-          if (sub) exitSeq.push([sub, { opacity: 0, y: -8 }, { duration: 0.18, at: '<' }]);
-          if (title) exitSeq.push([title, { opacity: 0, y: -14 }, { duration: 0.22, at: '-0.12', ease: [0.4, 0, 1, 1] }]);
-          if (kicker) exitSeq.push([kicker, { opacity: 0, y: -10 }, { duration: 0.18, at: '-0.14' }]);
-          if (exitSeq.length) motionCtrls.push(animate(exitSeq));
+          const easeIn = 'cubic-bezier(0.4, 0, 1, 1)';
+          let prevStart = 0, prevEnd = 0;
+          if (hudBox) {
+            runWaapi(hudBox, [{ opacity: 1, transform: 'translateY(0) scale(1)' }, { opacity: 0, transform: 'translateY(18px) scale(0.97)' }], { duration: 240, delay: 0, easing: easeIn, fill: 'forwards' });
+            prevStart = 0; prevEnd = 240;
+          }
+          if (sub) {
+            runWaapi(sub, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 180, delay: prevStart, easing: 'ease', fill: 'forwards' });
+            prevEnd = prevStart + 180;
+          }
+          if (title) {
+            const d = Math.max(0, prevEnd - 120);
+            runWaapi(title, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 220, delay: d, easing: easeIn, fill: 'forwards' });
+            prevEnd = d + 220;
+          }
+          if (kicker) {
+            const d = Math.max(0, prevEnd - 140);
+            runWaapi(kicker, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: 180, delay: d, easing: 'ease', fill: 'forwards' });
+          }
         }
       }
       loadEl.classList.add('exiting');

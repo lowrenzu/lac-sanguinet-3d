@@ -1,14 +1,28 @@
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
+import { createSculptedHelicopter, createSculptedBicycle } from './hub/sculptedSandboxVehicles.js';
 
 const mats = new Map();
 const mat = color => {
   if (!mats.has(color)) mats.set(color, new T.MeshStandardMaterial({ color, roughness: .48, metalness: .18 }));
   return mats.get(color);
 };
+const boxGeos = new Map();
+const getBoxGeo = (w, h, d) => {
+  const k = `${w}_${h}_${d}`;
+  let g = boxGeos.get(k);
+  if (!g) { g = new T.BoxGeometry(w, h, d); boxGeos.set(k, g); }
+  return g;
+};
+const wheelGeos = new Map();
+const getWheelGeo = r => {
+  const k = String(r);
+  let g = wheelGeos.get(k);
+  if (!g) { g = new T.TorusGeometry(r, .09, 6, 16); wheelGeos.set(k, g); }
+  return g;
+};
 function box(g, size, pos, color) {
-  const m = new T.Mesh(new T.BoxGeometry(...size), mat(color));
+  const m = new T.Mesh(getBoxGeo(size[0], size[1], size[2]), mat(color));
   m.position.set(...pos); m.castShadow = true; g.add(m); return m;
 }
 function rod(g, a, b, r, color) {
@@ -32,7 +46,9 @@ export const GARAGE_CARS = [
   { id: 'golfcart',   label: 'Voiturette Garia',      file: './models/car_golf_cart.glb',          len: 2.42, maxMul: 0.52, accelMul: 0.88, audio: 'electric', facePlusZ: false },
 ];
 
+let _sharedWakeTex = null;
 function makeWakeTexture() {
+  if (_sharedWakeTex) return _sharedWakeTex;
   const W = 128, H = 256;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
@@ -49,74 +65,80 @@ function makeWakeTexture() {
   }
   const tex = new T.CanvasTexture(cv);
   tex.colorSpace = T.SRGBColorSpace;
+  tex.userData.shared = true;
+  _sharedWakeTex = tex;
   return tex;
 }
 
+let _sharedContactShadowTex = null;
 function makeCarContactShadowTexture() {
+  if (_sharedContactShadowTex) return _sharedContactShadowTex;
   const W = 256, H = 256;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, W, H);
 
   // Outer soft ambient occlusion skirt
-  const outer = ctx.createRadialGradient(W / 2, H / 2, W * 0.12, W / 2, H / 2, W * 0.49);
-  outer.addColorStop(0.0, 'rgba(2, 5, 11, 0.84)');
-  outer.addColorStop(0.58, 'rgba(2, 5, 11, 0.46)');
+  const outer = ctx.createRadialGradient(W / 2, H / 2, W * 0.14, W / 2, H / 2, W * 0.49);
+  outer.addColorStop(0.0, 'rgba(1, 3, 8, 0.90)');
+  outer.addColorStop(0.55, 'rgba(2, 5, 11, 0.54)');
   outer.addColorStop(1.0, 'rgba(2, 5, 11, 0.0)');
   ctx.fillStyle = outer;
   ctx.fillRect(0, 0, W, H);
 
   // Deep chassis underbody core
-  const padX = W * 0.17, padY = H * 0.11;
+  const padX = W * 0.14, padY = H * 0.09;
   const rw = W - padX * 2, rh = H - padY * 2;
   ctx.save();
-  ctx.filter = 'blur(10px)';
-  ctx.fillStyle = 'rgba(1, 3, 8, 0.94)';
+  ctx.filter = 'blur(8px)';
+  ctx.fillStyle = 'rgba(0, 2, 6, 0.96)';
   ctx.beginPath();
-  ctx.roundRect(padX, padY, rw, rh, 30);
+  ctx.roundRect(padX, padY, rw, rh, 26);
   ctx.fill();
 
   // 4 dense tire contact footprints
-  ctx.filter = 'blur(5px)';
-  ctx.fillStyle = 'rgba(0, 1, 4, 0.97)';
+  ctx.filter = 'blur(4px)';
+  ctx.fillStyle = 'rgba(0, 1, 4, 0.99)';
   const wheels = [
-    [W * 0.22, H * 0.24], [W * 0.78, H * 0.24],
-    [W * 0.22, H * 0.76], [W * 0.78, H * 0.76],
+    [W * 0.20, H * 0.22], [W * 0.80, H * 0.22],
+    [W * 0.20, H * 0.78], [W * 0.80, H * 0.78],
   ];
   for (const [wx, wy] of wheels) {
     ctx.beginPath();
-    ctx.ellipse(wx, wy, 16, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(wx, wy, 17, 27, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
   const tex = new T.CanvasTexture(cv);
   tex.colorSpace = T.SRGBColorSpace;
+  tex.userData.shared = true;
+  _sharedContactShadowTex = tex;
   return tex;
 }
 
-function makeSoftBlobTexture(rgbaInner, rgbaMid, rgbaOuter) {
+let _sharedSoftBlobTex = null;
+function getSharedSoftBlobTex() {
+  if (_sharedSoftBlobTex) return _sharedSoftBlobTex;
   const N = 128;
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const ctx = cv.getContext('2d');
   const g = ctx.createRadialGradient(N / 2, N / 2, N * 0.04, N / 2, N / 2, N * 0.48);
-  g.addColorStop(0, rgbaInner);
-  if (rgbaOuter) {
-    g.addColorStop(0.38, rgbaMid);
-    g.addColorStop(1, rgbaOuter);
-  } else {
-    g.addColorStop(1, rgbaMid);
-  }
+  g.addColorStop(0, 'rgba(255,255,255,0.96)');
+  g.addColorStop(0.38, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, N, N);
   const tex = new T.CanvasTexture(cv);
   tex.colorSpace = T.SRGBColorSpace;
+  tex.userData.shared = true;
+  _sharedSoftBlobTex = tex;
   return tex;
 }
 
-// Upgrade standard car paint & glass to true automotive MeshPhysicalMaterial (clearcoat lacquer + crisp reflections)
-function upgradeToPhysical(m, overrides) {
-  const pm = new T.MeshPhysicalMaterial({
+// Calibre la peinture & les vitrages automobiles en MeshStandardMaterial optimisé (0 shader Physical/clearcoat)
+function upgradeToStandard(m, overrides) {
+  const sm = new T.MeshStandardMaterial({
     name: m.name,
     color: m.color.clone(),
     map: m.map,
@@ -136,8 +158,8 @@ function upgradeToPhysical(m, overrides) {
     side: m.side,
     ...overrides,
   });
-  pm.userData = { ...m.userData };
-  return pm;
+  sm.userData = { ...m.userData };
+  return sm;
 }
 
 function calibratePBR(obj) {
@@ -167,24 +189,18 @@ function calibratePBR(obj) {
 
       let out = m;
       if (isGlass) {
-        out = upgradeToPhysical(m, {
+        out = upgradeToStandard(m, {
           transparent: true,
           opacity: Math.min(m.opacity < 0.92 ? m.opacity : 0.34, 0.40),
           roughness: 0.12,
-          metalness: 0.08,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.10,
-          reflectivity: 0.95,
+          metalness: 0.12,
           envMapIntensity: 1.8,
           depthWrite: false,
         });
       } else if (isBodyPaint) {
-        out = upgradeToPhysical(m, {
-          roughness: Math.max(0.16, Math.min(m.roughness, 0.26)),
-          metalness: Math.max(m.metalness, 0.56),
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.10,
-          reflectivity: 0.96,
+        out = upgradeToStandard(m, {
+          roughness: Math.max(0.16, Math.min(m.roughness, 0.24)),
+          metalness: Math.max(m.metalness, 0.58),
           envMapIntensity: 1.65,
         });
         out.userData._isBodyPaint = true;
@@ -239,7 +255,7 @@ function calibratePBR(obj) {
   });
 }
 
-const sharedLoader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+const sharedLoader = createSharedGltfLoader();
 const modelCache = new Map();
 
 export function paintVehicleGLB(obj, hex) {
@@ -263,7 +279,6 @@ export function paintVehicleGLB(obj, hex) {
         cloned.color.set(hex);
         cloned.roughness = 0.20;
         cloned.metalness = 0.62;
-        if ('clearcoat' in cloned) { cloned.clearcoat = 1.0; cloned.clearcoatRoughness = 0.10; }
       } else {
         cloned.color.copy(cloned.userData._origColor);
       }
@@ -280,8 +295,8 @@ function createDriverAvatar() {
   const shirtMat = new T.MeshStandardMaterial({ color: '#06b6d4', roughness: 0.72, metalness: 0.04 });
   const collarMat = new T.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.75, metalness: 0.02 });
   const hairMat = new T.MeshStandardMaterial({ color: '#2b1d14', roughness: 0.82, metalness: 0.05 });
-  const shadesMat = new T.MeshPhysicalMaterial({
-    color: '#090d14', roughness: 0.14, metalness: 0.55, clearcoat: 1.0, clearcoatRoughness: 0.12, envMapIntensity: 1.6,
+  const shadesMat = new T.MeshStandardMaterial({
+    color: '#090d14', roughness: 0.14, metalness: 0.62, envMapIntensity: 1.6,
   });
 
   // Buste + col de chemise Vice City
@@ -307,9 +322,10 @@ function createDriverAvatar() {
   hairTop.rotation.x = -0.18;
   const hairBack = new T.Mesh(new T.BoxGeometry(0.17, 0.10, 0.10), hairMat);
   hairBack.position.set(0, 0.01, -0.055);
-  const shadesL = new T.Mesh(new T.BoxGeometry(0.056, 0.034, 0.024), shadesMat);
+  const shadesGeo = getBoxGeo(0.056, 0.034, 0.024);
+  const shadesL = new T.Mesh(shadesGeo, shadesMat);
   shadesL.position.set(-0.038, 0.015, 0.096);
-  const shadesR = new T.Mesh(new T.BoxGeometry(0.056, 0.034, 0.024), shadesMat);
+  const shadesR = new T.Mesh(shadesGeo, shadesMat);
   shadesR.position.set(0.038, 0.015, 0.096);
   const bridge = new T.Mesh(new T.BoxGeometry(0.03, 0.01, 0.018), shadesMat);
   bridge.position.set(0, 0.022, 0.098);
@@ -367,7 +383,7 @@ export function loadNormalizedGLB(file, targetLen, yOffset = 0, facePlusZ = true
 export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
   const g = new T.Group(); g.userData.wheels = [];
   const wheel = (x, y, z, r, axis = 'x') => {
-    const m = new T.Mesh(new T.TorusGeometry(r, .09, 6, 16), mat('#252c30'));
+    const m = new T.Mesh(getWheelGeo(r), mat('#252c30'));
     m.position.set(x, y, z); if (axis === 'x') m.rotation.y = Math.PI / 2;
     g.add(m); g.userData.wheels.push(m);
   };
@@ -387,34 +403,23 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
     susp.add(fallback);
 
     if (isPlayer) {
-      // Ombre de contact AO haute définition sous le châssis + 4 empreintes de pneus
+      // Ombre de contact AO haute définition au-dessus du bitume (renderOrder > rubans routiers)
       const contactShadowMat = new T.MeshBasicMaterial({
         map: makeCarContactShadowTexture(),
         transparent: true,
-        opacity: 0.94,
+        opacity: 0.96,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
       });
       const contactShadow = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI * 0.5), contactShadowMat);
       contactShadow.scale.set(2.55, 1, 5.35);
-      contactShadow.position.set(0, 0.025, 0);
-      contactShadow.renderOrder = 2;
+      contactShadow.position.set(0, 0.014, 0);
+      contactShadow.renderOrder = 10;
       g.add(contactShadow);
 
-      // Lumières intérieures de l'habitacle (plafonnier chaud + lueur tableau de bord cyan)
-      const cabinLight = new T.PointLight('#ffd294', 2.6, 4.0, 1.4);
-      cabinLight.position.set(0, 1.08, -0.08);
-      cabinLight.castShadow = false;
-      susp.add(cabinLight);
-
-      const dashLight = new T.PointLight('#67e8f9', 1.25, 2.3, 1.6);
-      dashLight.position.set(0.24, 0.88, 0.58);
-      dashLight.castShadow = false;
-      susp.add(dashLight);
-
-      // Plafonnier lumineux + écran planche de bord
+      // Lueur intérieure de l'habitacle sans PointLight (plafonnier chaud + écran planche de bord cyan)
       const domeBulbMat = new T.MeshBasicMaterial({
         color: '#ffe8c2', transparent: true, opacity: 0.78, depthWrite: false,
       });
@@ -431,14 +436,11 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       dashScreen.rotation.y = Math.PI;
       susp.add(dashScreen);
 
-      // Halos optiques additifs (feux arrière / frein, phares avant, feux de recul, flammes turbo)
-      const redGlowTex = makeSoftBlobTexture('rgba(255,220,210,0.95)', 'rgba(255,28,38,0.65)', 'rgba(255,0,16,0)');
-      const warmGlowTex = makeSoftBlobTexture('rgba(255,252,238,0.95)', 'rgba(255,232,170,0.52)', 'rgba(255,210,120,0)');
-      const revGlowTex = makeSoftBlobTexture('rgba(255,255,255,0.95)', 'rgba(210,235,255,0.45)', 'rgba(200,225,255,0)');
-      const flameTex = makeSoftBlobTexture('rgba(255,250,220,0.95)', 'rgba(56,189,248,0.72)', 'rgba(249,115,22,0)');
+      // Halos optiques additifs (1 seule texture blob blanche partagée, teintée par SpriteMaterial.color)
+      const softBlobTex = getSharedSoftBlobTex();
 
       const tailHaloMat = new T.SpriteMaterial({
-        map: redGlowTex, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending,
+        map: softBlobTex, color: '#ff2430', transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending,
       });
       const tailHaloL = new T.Sprite(tailHaloMat);
       const tailHaloR = new T.Sprite(tailHaloMat);
@@ -446,13 +448,17 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       tailHaloR.scale.set(0.75, 0.42, 1);
       susp.add(tailHaloL, tailHaloR);
 
-      // Reflet rouge subtil des feux stop sur le bitume derrière la voiture
-      const brakeBounceLight = new T.PointLight('#ff2233', 0, 5.2, 1.6);
-      brakeBounceLight.castShadow = false;
-      susp.add(brakeBounceLight);
+      // Reflet rouge additif des feux stop sur le bitume derrière la voiture (remplace le PointLight sans recompiler de shader)
+      const brakeBounceMat = new T.MeshBasicMaterial({
+        map: softBlobTex, color: '#ff2233', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
+      });
+      const brakeBounceMesh = new T.Mesh(new T.PlaneGeometry(2.6, 2.2).rotateX(-Math.PI * 0.5), brakeBounceMat);
+      brakeBounceMesh.position.set(0, 0.05, -2.8);
+      brakeBounceMesh.renderOrder = 11;
+      g.add(brakeBounceMesh);
 
       const headHaloMat = new T.SpriteMaterial({
-        map: warmGlowTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
+        map: softBlobTex, color: '#fff2cc', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
       });
       const headHaloL = new T.Sprite(headHaloMat);
       const headHaloR = new T.Sprite(headHaloMat);
@@ -461,7 +467,7 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       susp.add(headHaloL, headHaloR);
 
       const revHaloMat = new T.SpriteMaterial({
-        map: revGlowTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
+        map: softBlobTex, color: '#d8eeff', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
       });
       const revHaloL = new T.Sprite(revHaloMat);
       const revHaloR = new T.Sprite(revHaloMat);
@@ -471,7 +477,7 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
 
       // Flammes d'échappement turbo / rétrogradage
       const flameMat = new T.SpriteMaterial({
-        map: flameTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
+        map: softBlobTex, color: '#7dd3fc', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
       });
       const flameL = new T.Sprite(flameMat);
       const flameR = new T.Sprite(flameMat);
@@ -481,11 +487,11 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
 
       // Faisceau doux au sol (complément des 2 SpotLight 3D)
       const beamMat = new T.MeshBasicMaterial({
-        map: makeSoftBlobTexture('rgba(255,244,210,0.34)', 'rgba(255,244,210,0)'),
-        transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
+        map: softBlobTex, color: '#fff4d2', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending,
       });
       const beamMesh = new T.Mesh(new T.PlaneGeometry(7.2, 20.0).rotateX(-Math.PI * 0.5), beamMat);
       beamMesh.position.set(0, 0.06, 11.4);
+      beamMesh.renderOrder = 11;
       g.add(beamMesh);
 
       let activeModel = null;
@@ -493,11 +499,19 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       let paintHex = null;
       let loadToken = 0;
       let interiorLevel = 1.2;
+      let baseShadowOpacity = 0.96;
+      let currentAirY = 0;
       let lightsOn = false;
       let brakingOn = false;
       let reversingOn = false;
       let flameEnergy = 0;
       let curSize = { w: 1.95, h: 1.45, l: 4.55 };
+
+      const syncContactShadow = () => {
+        contactShadow.position.y = 0.014 - currentAirY;
+        const airFade = Math.max(0.18, 1.0 - Math.max(0, currentAirY) * 0.22);
+        contactShadowMat.opacity = baseShadowOpacity * airFade;
+      };
 
       const syncLampVisuals = () => {
         const nightBoost = interiorLevel > 1.5 ? 1.0 : 0.65;
@@ -505,7 +519,7 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
         const s = brakingOn ? 1.05 : (lightsOn ? 0.72 : 0.48);
         tailHaloL.scale.set(s, s * 0.56, 1);
         tailHaloR.scale.set(s, s * 0.56, 1);
-        brakeBounceLight.intensity = brakingOn ? 4.2 : (lightsOn ? 1.2 * nightBoost : 0);
+        brakeBounceMat.opacity = brakingOn ? 0.38 : (lightsOn ? 0.12 * nightBoost : 0);
         headHaloMat.opacity = lightsOn ? (interiorLevel > 1.5 ? 0.88 : 0.55) : 0;
         revHaloMat.opacity = reversingOn ? 0.85 : 0;
 
@@ -522,11 +536,10 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       };
 
       const applyInteriorTo = (obj, lvl) => {
-        cabinLight.intensity = 2.6 * lvl;
-        dashLight.intensity = 1.25 * lvl;
         domeBulbMat.opacity = T.MathUtils.clamp(0.35 + lvl * 0.35, 0.18, 0.92);
         dashScreenMat.opacity = T.MathUtils.clamp(0.3 + lvl * 0.35, 0.15, 0.9);
-        contactShadowMat.opacity = lvl > 1.8 ? 0.82 : 0.95;
+        baseShadowOpacity = lvl > 1.8 ? 0.84 : 0.96;
+        syncContactShadow();
         if (obj) {
           obj.traverse(o => {
             if (!o.isMesh) return;
@@ -544,10 +557,8 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       const fitAccessoriesToCar = sz => {
         curSize = { w: sz?.w || 1.95, h: sz?.h || 1.45, l: sz?.l || 4.55 };
         const { w, h, l } = curSize;
-        contactShadow.scale.set(w * 1.34, 1, l * 1.18);
-        cabinLight.position.set(0, h * 0.70, -l * 0.03);
+        contactShadow.scale.set(w * 1.28, 1, l * 1.16);
         domeBulb.position.set(0, h * 0.78, -l * 0.03);
-        dashLight.position.set(w * 0.15, h * 0.54, l * 0.14);
         dashScreen.position.set(w * 0.12, h * 0.56, l * 0.16);
 
         const rearZ = -l * 0.51;
@@ -556,7 +567,7 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
         const headY = h * 0.46;
         tailHaloL.position.set(-w * 0.34, tailY, rearZ);
         tailHaloR.position.set(w * 0.34, tailY, rearZ);
-        brakeBounceLight.position.set(0, h * 0.36, rearZ - 0.55);
+        brakeBounceMesh.position.set(0, 0.05, rearZ - 0.55);
         revHaloL.position.set(-w * 0.22, tailY * 0.94, rearZ);
         revHaloR.position.set(w * 0.22, tailY * 0.94, rearZ);
         headHaloL.position.set(-w * 0.34, headY, frontZ);
@@ -577,7 +588,7 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
         const spec = GARAGE_CARS[carIdx];
         const tok = ++loadToken;
         driverAvatar.visible = false;
-        loadNormalizedGLB(spec.file, spec.len, 0.035, spec.facePlusZ !== false).then(model => {
+        loadNormalizedGLB(spec.file, spec.len, 0.0, spec.facePlusZ !== false).then(model => {
           if (tok !== loadToken) return;
           if (activeModel) susp.remove(activeModel);
           activeModel = model;
@@ -630,6 +641,10 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       };
       g.userData.getCarIndex = () => carIdx;
       g.userData.getCarSize = () => curSize;
+      g.userData.setAirHeight = airY => {
+        currentAirY = Math.max(0, Number(airY) || 0);
+        syncContactShadow();
+      };
       g.userData.setHeadlights = on => {
         lightsOn = !!on;
         beamMat.opacity = lightsOn ? 0.72 : 0;
@@ -690,15 +705,9 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
       };
     }
   } else if (kind === 'cycle') {
-    wheel(0, .4, -.75, .36); wheel(0, .4, .75, .36);
-    for (const [a, b] of [[[0, .4, -.75], [0, .95, -.2]], [[0, .95, -.2], [0, .4, 0]], [[0, .4, 0], [0, .4, -.75]], [[0, .4, 0], [0, 1.05, .5]], [[0, .95, -.2], [0, 1.05, .5]], [[0, 1.05, .5], [0, .4, .75]]]) rod(g, a, b, .035, color);
-    box(g, [.25, .1, .35], [0, 1.05, -.2], '#282e30'); rod(g, [-.35, 1.2, .5], [.35, 1.2, .5], .035, '#333c40');
-    box(g, [.42, .55, .28], [0, 1.45, -.1], '#d9a75b'); box(g, [.3, .3, .3], [0, 1.9, .08], '#e8c6a6');
+    return createSculptedBicycle(color);
   } else if (kind === 'fly') {
-    const body = new T.Mesh(new T.SphereGeometry(1, 20, 12), mat('#426971')); body.scale.set(1.5, 1.2, 2.7); body.position.y = 2; g.add(body);
-    box(g, [2, 1.15, 1.3], [0, 2.2, 1.6], '#28434b'); rod(g, [0, 2, -1], [0, 2.9, -7], .24, '#dde4d7'); box(g, [.12, 1.6, 1], [0, 3.3, -6.7], '#dde4d7');
-    for (const x of [-1.3, 1.3]) { rod(g, [x, .45, -2], [x, .45, 2], .09, '#39454a'); rod(g, [x, .45, 0], [x * .65, 1.5, 0], .08, '#39454a'); }
-    const rotor = new T.Group(); rotor.position.y = 3.6; box(rotor, [11, .06, .2], [0, 0, 0], '#293a3d'); box(rotor, [.2, .06, 11], [0, 0, 0], '#293a3d'); g.add(rotor); g.userData.rotor = rotor;
+    return createSculptedHelicopter(createDriverAvatar);
   } else if (kind === 'boat') {
     const hullGrp = new T.Group();
     g.add(hullGrp);
@@ -706,7 +715,7 @@ export function vehicle(kind, color = '#e2b66b', isPlayer = false) {
     box(hullGrp, [1.9, .16, 4], [0, .55, 0], '#b9956c'); box(hullGrp, [1.5, .55, .2], [0, .9, .3], '#405d65'); box(hullGrp, [.6, .65, .5], [0, .5, -2.6], '#333c40');
 
     if (isPlayer) {
-      const wakeMat = new T.MeshBasicMaterial({ map: makeWakeTexture(), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+      const wakeMat = new T.MeshBasicMaterial({ map: makeWakeTexture(), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
       const wake = new T.Mesh(new T.PlaneGeometry(5.2, 15.0).rotateX(-Math.PI * 0.5).rotateY(Math.PI), wakeMat);
       wake.position.set(0, 0.06, -9.8);
       wake.renderOrder = 3;

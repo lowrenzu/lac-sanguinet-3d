@@ -1,0 +1,5 @@
+Cible : Pavillon octogonal de Caton (pavillon_octogonal_caton)
+Zone  : caton (X=4640.0, Z=-1410.0)
+Cotes : 8.5 x 5.2 x 8.5 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 du pavillon octogonal de la plage de Caton

@@ -1,0 +1,5 @@
+Cible : Pharmacie de Sanguinet (pharmacie_sanguinet)
+Zone  : bourg (X=4095.0, Z=-72.0)
+Cotes : 13.0 x 8.0 x 10.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Façade 3/4 avec croix et enseigne pharmacie

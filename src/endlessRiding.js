@@ -6,12 +6,15 @@
  * 4. Trajectoire fermée lisse de 140 s : x = 1.2*(1 - cos a), z = 12*sin a (continuité C1 à 140 s).
  * 5. Caméras Poursuite (Chase), Latérale Parallaxe 10:1 (Side) et Basse + contact roues vérifié à y = 0.
  */
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (design.md § Texte)
 import './buttonSystem.css';
 import './uiTest.js';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Tree } from 'ez-tree-core';
+import { getBarkTexture, getLeafTexture } from './ezTreeTextures.js';
+import { createSharedGltfLoader, loadLandmarks } from './landmarks.js';
 
 const ROAD_PERIOD = 80;
 const VISTA_PERIOD = 140;
@@ -229,7 +232,7 @@ const canvas = document.getElementById('ride-canvas');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -267,19 +270,27 @@ const skyMat = new THREE.ShaderMaterial({
       vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.22, h));
       col = mix(col, uTop, smoothstep(0.20, 0.72, h));
       float sun = pow(max(dot(normalize(vDir), uSunDir), 0.0), 28.0);
-      col += vec3(1.0, 0.88, 0.65) * sun * 0.75;
+      col += pow(vec3(1.0, 0.88, 0.65), vec3(2.2)) * sun * 0.75;
       gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }
   `,
 });
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(520, 32, 20), skyMat));
+
+const pmremGen = new THREE.PMREMGenerator(renderer);
+pmremGen.compileEquirectangularShader();
+const envScene = new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 14), skyMat));
+let envRT = null;
 
 const hemi = new THREE.HemisphereLight(AMBIANCES.golden.hemiSky, AMBIANCES.golden.hemiGround, AMBIANCES.golden.hemiInt);
 scene.add(hemi);
 
 const sunLight = new THREE.DirectionalLight(AMBIANCES.golden.sunCol, AMBIANCES.golden.sunInt);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 260;
 sunLight.shadow.camera.left = -45;
@@ -347,14 +358,16 @@ const lakeMat = new THREE.ShaderMaterial({
       float w2 = cos(vW.x * 0.34 - uTime * 0.9 + vW.z * 0.18);
       vec3 N = normalize(vec3((w1 + w2) * 0.025, 1.0, (w1 - w2) * 0.025));
       float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-      vec3 deep = vec3(0.05, 0.18, 0.25);
+      vec3 deep = pow(vec3(0.05, 0.18, 0.25), vec3(2.2));
       vec3 col = mix(deep, uSkyHoriz * 0.82, clamp(fres * 0.85, 0.12, 0.86));
       vec3 H = normalize(uSunDir + V);
-      col += vec3(1.0, 0.88, 0.65) * pow(max(dot(N, H), 0.0), 110.0) * 1.1;
+      col += pow(vec3(1.0, 0.88, 0.65), vec3(2.2)) * pow(max(dot(N, H), 0.0), 110.0) * 1.1;
       float d = length(cameraPosition - vW);
       float f = 1.0 - exp(-pow(d * uFogDensity, 2.0));
       col = mix(col, uFogColor, clamp(f, 0.0, 1.0));
       gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }
   `,
 });
@@ -397,66 +410,152 @@ landscapeGroup.add(lakePlane);
 }
 
 // ---------- 3. CHARGEMENT DRACO : MONUMENTS LOINTAINS + POOL FINI BORD DE ROUTE + VÉHICULES
-const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+const loader = createSharedGltfLoader();
 
 async function loadFirstMesh(url) {
   const gltf = await loader.loadAsync(url);
   let m = null;
   gltf.scene.traverse(o => { if (!m && o.isMesh) m = o; });
   if (!m) return null;
-  const geo = m.geometry.clone();
+  let geo = m.geometry.clone();
+  if (!geo.attributes.normal) {
+    try { geo = toCreasedNormals(geo, Math.PI / 5); } catch { geo.computeVertexNormals(); }
+  }
   geo.computeBoundingBox();
-  return { geo, mat: m.material };
+  const mat = m.material || new THREE.MeshStandardMaterial({
+    vertexColors: Boolean(geo.attributes.color),
+    color: geo.attributes.color ? '#ffffff' : '#8b7e6a',
+    roughness: 0.78,
+    metalness: 0.08,
+  });
+  return { geo, mat };
 }
 
-// Monuments de Sanguinet dans `landscapeGroup` à ~100 m (clocher visible à travers les pins proches à 10 m)
-Promise.all([
-  { url: '/models/eglise_saint_sauveur.glb', x: 102, y: 0.4, z: -24, rotY: -1.1, scale: 1.05 },
-  { url: '/models/mairie_sanguinet.glb',     x: 112, y: 0.4, z: -64, rotY: -1.5, scale: 0.95 },
-  { url: '/models/poste_secours_caton.glb',  x: 68,  y: 0.0, z: 24,  rotY: -1.4, scale: 1.15 },
-].map(async (item) => {
-  try {
-    const gltf = await loader.loadAsync(item.url);
-    gltf.scene.position.set(item.x, item.y, item.z);
-    gltf.scene.rotation.y = item.rotY;
-    gltf.scene.scale.setScalar(item.scale);
-    gltf.scene.traverse(o => {
-      if (!o.isMesh) return;
-      const hasVC = Boolean(o.geometry?.attributes?.color);
-      o.material = new THREE.MeshStandardMaterial({
-        vertexColors: hasVC,
-        color: hasVC ? '#ffffff' : '#dfd6c2',
-        roughness: 0.85,
-        metalness: 0.04,
-      });
-    });
-    landscapeGroup.add(gltf.scene);
-  } catch (err) {
-    console.warn('[EndlessRiding] Landmark:', item.url, err);
+function buildEzPineAsset(seed = 44166) {
+  const t = new Tree();
+  t.loadFromJson({
+    seed,
+    type: 'deciduous',
+    bark: { type: 'pine', tint: 0xd8c3b2, flatShading: false, textured: true, textureScale: { x: 1, y: 2 } },
+    branch: {
+      levels: 1,
+      angle: { 1: 66, 2: 48 },
+      children: { 0: 5, 1: 0 },
+      force: { direction: { x: 0, y: 1, z: 0 }, strength: 0.015 },
+      gnarliness: { 0: 0.05, 1: 0.08 },
+      length: { 0: 34, 1: 12.5 },
+      radius: { 0: 1.15, 1: 0.56 },
+      sections: { 0: 4, 1: 2 },
+      segments: { 0: 4, 1: 3 },
+      start: { 1: 0.60 },
+      taper: { 0: 0.52, 1: 0.68 },
+      twist: { 0: 0.04, 1: 0.05 },
+    },
+    leaves: { type: 'pine', billboard: 'double', angle: 28, count: 5, start: 0.12, size: 8.8, sizeVariance: 0.36, tint: 0x9ab88a, alphaTest: 0.36 },
+    trellis: { enabled: false },
+  });
+  const trunkGeo = t.branchesMesh.geometry.clone();
+  const leafGeo = t.leavesMesh.geometry.clone();
+  t.branchesMesh.geometry.dispose();
+  t.leavesMesh.geometry.dispose();
+  trunkGeo.computeBoundingBox();
+  leafGeo.computeBoundingBox();
+  const bb = trunkGeo.boundingBox.clone().union(leafGeo.boundingBox);
+  const h = Math.max(0.01, bb.max.y - bb.min.y);
+  const s = 12.8 / h;
+  const y0 = bb.min.y;
+  for (const g of [trunkGeo, leafGeo]) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      p.setXYZ(i, p.getX(i) * s, (p.getY(i) - y0) * s, p.getZ(i) * s);
+    }
+    p.needsUpdate = true;
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
   }
-}));
+  const trunkMat = new THREE.MeshStandardMaterial({
+    map: getBarkTexture('pine', 'color', { x: 1, y: 2 }),
+    color: '#d4b8a4',
+    roughness: 0.92,
+  });
+  const leafMat = new THREE.MeshStandardMaterial({
+    map: getLeafTexture('pine'),
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.84,
+  });
+  import('./foliageTreeUpgrade.js').then(m => m.upgradeTreeSets({ pine: { trunkGeo, crownGeo: leafGeo, trunkMat, crownMat: leafMat, scaleY: 12.8, scaleXZ: 4.2 } })).catch(() => {});
+  return { trunkGeo, trunkMat, leafGeo, leafMat, boundingBox: trunkGeo.boundingBox.clone().union(leafGeo.boundingBox) };
+}
 
-// Pool fini recyclé de bord de route (pins à ~10 m + lampadaires + ganivelles + bornes)
+// Monuments de Sanguinet texturés PBR dans `landscapeGroup` à ~100 m (repère de parallaxe 10:1!)
+loadLandmarks(url => fetch(url)).then(lms => {
+  const placements = [
+    { key: 'eglise_saint_sauveur', x: 102, y: 0.4, z: -24, rotY: -1.1, scale: 1.05 },
+    { key: 'mairie_sanguinet',     x: 112, y: 0.4, z: -64, rotY: -1.5, scale: 0.95 },
+    { key: 'poste_secours_caton',  x: 68,  y: 0.0, z: 24,  rotY: -1.4, scale: 1.15 },
+  ];
+  for (const item of placements) {
+    const src = lms[item.key];
+    if (!src) continue;
+    const obj = src.clone(true);
+    obj.position.set(item.x, item.y, item.z);
+    obj.rotation.y = item.rotY;
+    obj.scale.setScalar(item.scale);
+    landscapeGroup.add(obj);
+  }
+}).catch(err => console.warn('[EndlessRiding] Landmarks:', err));
+
+// Pool fini recyclé de bord de route (pins maritimes EZ-Tree à ~10 m + lampadaires + ganivelles + bornes)
 const vergePools = [];
 const dummy = new THREE.Object3D();
+const PINE_LEAF_TINTS = [
+  new THREE.Color('#7a9984'),
+  new THREE.Color('#8da67d'),
+  new THREE.Color('#aab87a'),
+  new THREE.Color('#bfd082'),
+];
 
-function registerVergePool(asset, count, { sideMode, xMin, xMax, scaleMin, scaleMax, yawFixed = null, useVertexColor = true }) {
+function registerVergePool(asset, count, { sideMode, xMin, xMax, scaleMin, scaleMax, yawFixed = null, useVertexColor = false }) {
   if (!asset) return;
-  const mat = useVertexColor
-    ? new THREE.MeshStandardMaterial({
-        vertexColors: Boolean(asset.geo.attributes.color),
-        color: asset.geo.attributes.color ? '#ffffff' : '#3a543a',
-        roughness: 0.88,
-        metalness: 0.04,
-      })
-    : asset.mat;
-  const inst = new THREE.InstancedMesh(asset.geo, mat, count);
-  inst.castShadow = true;
-  inst.receiveShadow = true;
-  inst.frustumCulled = false;
-  scene.add(inst);
+  let inst = null;
+  let instSecondary = null;
+  let minY = 0;
 
-  const minY = asset.geo.boundingBox ? asset.geo.boundingBox.min.y : 0;
+  if (asset.trunkGeo && asset.leafGeo) {
+    inst = new THREE.InstancedMesh(asset.trunkGeo, asset.trunkMat, count);
+    instSecondary = new THREE.InstancedMesh(asset.leafGeo, asset.leafMat, count);
+    const tint = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      tint.copy(PINE_LEAF_TINTS[i % PINE_LEAF_TINTS.length]);
+      instSecondary.setColorAt(i, tint);
+    }
+    if (instSecondary.instanceColor) instSecondary.instanceColor.needsUpdate = true;
+    inst.castShadow = false;
+    inst.receiveShadow = true;
+    inst.frustumCulled = false;
+    instSecondary.castShadow = true;
+    instSecondary.receiveShadow = true;
+    instSecondary.frustumCulled = false;
+    scene.add(inst, instSecondary);
+    minY = asset.boundingBox ? asset.boundingBox.min.y : 0;
+  } else {
+    const mat = useVertexColor
+      ? new THREE.MeshStandardMaterial({
+          vertexColors: Boolean(asset.geo.attributes.color),
+          color: asset.geo.attributes.color ? '#ffffff' : '#3a543a',
+          roughness: 0.88,
+          metalness: 0.04,
+        })
+      : asset.mat;
+    inst = new THREE.InstancedMesh(asset.geo, mat, count);
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    inst.frustumCulled = false;
+    scene.add(inst);
+    minY = asset.geo.boundingBox ? asset.geo.boundingBox.min.y : 0;
+  }
+
   const slots = Array.from({ length: count }, (_, i) => ({
     baseOffset: (i / count) * VERGE_SPAN,
     side: sideMode === 'both' ? (i % 2 === 0 ? -1 : 1) : sideMode,
@@ -464,7 +563,7 @@ function registerVergePool(asset, count, { sideMode, xMin, xMax, scaleMin, scale
     x: 0, sx: 1, sy: 1, sz: 1, ry: 0,
   }));
 
-  vergePools.push({ inst, slots, minY, xMin, xMax, scaleMin, scaleMax, yawFixed, seedBase: count * 997 + xMin * 31 });
+  vergePools.push({ inst, instSecondary, slots, minY, xMin, xMax, scaleMin, scaleMax, yawFixed, seedBase: count * 997 + xMin * 31 });
 }
 
 function updateVergePools(dist) {
@@ -493,26 +592,28 @@ function updateVergePools(dist) {
       dummy.scale.set(slot.sx, slot.sy, slot.sz);
       dummy.updateMatrix();
       pool.inst.setMatrixAt(i, dummy.matrix);
+      if (pool.instSecondary) pool.instSecondary.setMatrixAt(i, dummy.matrix);
     }
     pool.inst.instanceMatrix.needsUpdate = true;
+    if (pool.instSecondary) pool.instSecondary.instanceMatrix.needsUpdate = true;
   }
 }
 
+{
+  const ezPineEast = buildEzPineAsset(44166);
+  const ezPineWest = buildEzPineAsset(77319);
+  registerVergePool(ezPineEast, 22, { sideMode: 1, xMin: 8.8, xMax: 13.5, scaleMin: 0.78, scaleMax: 1.12 });
+  registerVergePool(ezPineWest, 46, { sideMode: -1, xMin: 8.5, xMax: 27.5, scaleMin: 0.82, scaleMax: 1.28 });
+}
+
 Promise.all([
-  loadFirstMesh('/models/pin_maritime_a_lod0.glb'),
-  loadFirstMesh('/models/pin_maritime_b_lod0.glb'),
-  loadFirstMesh('/models/pin_maritime_c_lod0.glb'),
   loadFirstMesh('/models/lampadaire_promenade.glb'),
   loadFirstMesh('/models/ganivelle_module.glb'),
   loadFirstMesh('/models/borne_bois.glb'),
-]).then(([pinA, pinB, pinC, lamp, ganivelle, borne]) => {
-  // Pins à ~9–12 m côté lac (repère 10:1 devant l'église à 100 m!) et futaie dense côté gauche
-  registerVergePool(pinA, 22, { sideMode: 1, xMin: 8.8, xMax: 13.5, scaleMin: 0.78, scaleMax: 1.12 });
-  registerVergePool(pinB, 30, { sideMode: -1, xMin: 8.5, xMax: 24.0, scaleMin: 0.82, scaleMax: 1.25 });
-  registerVergePool(pinC, 22, { sideMode: -1, xMin: 12.0, xMax: 29.0, scaleMin: 0.85, scaleMax: 1.32 });
-  registerVergePool(lamp, 12, { sideMode: -1, xMin: 5.1, xMax: 5.1, scaleMin: 1.0, scaleMax: 1.0, yawFixed: Math.PI * 0.5 });
-  registerVergePool(ganivelle, 26, { sideMode: 1, xMin: 5.4, xMax: 5.4, scaleMin: 1.0, scaleMax: 1.0, yawFixed: Math.PI * 0.5 });
-  registerVergePool(borne, 16, { sideMode: 1, xMin: 4.7, xMax: 4.7, scaleMin: 1.0, scaleMax: 1.0 });
+]).then(([lamp, ganivelle, borne]) => {
+  registerVergePool(lamp, 12, { sideMode: -1, xMin: 5.1, xMax: 5.1, scaleMin: 1.0, scaleMax: 1.0, yawFixed: Math.PI * 0.5, useVertexColor: false });
+  registerVergePool(ganivelle, 26, { sideMode: 1, xMin: 5.4, xMax: 5.4, scaleMin: 1.0, scaleMax: 1.0, yawFixed: Math.PI * 0.5, useVertexColor: false });
+  registerVergePool(borne, 16, { sideMode: 1, xMin: 4.7, xMax: 4.7, scaleMin: 1.0, scaleMax: 1.0, useVertexColor: false });
   updateVergePools(distance);
 }).catch(err => console.warn('[EndlessRiding] Verge pools:', err));
 
@@ -520,11 +621,43 @@ Promise.all([
 const vehicleRoot = new THREE.Group();
 scene.add(vehicleRoot);
 
-// Phares pour le mode Crépuscule
-const headlightSpot = new THREE.SpotLight('#fff0cf', 0, 52, Math.PI * 0.26, 0.55, 1.4);
-headlightSpot.position.set(0, 0.85, -1.6);
-headlightSpot.target.position.set(0, 0.1, -24);
-vehicleRoot.add(headlightSpot, headlightSpot.target);
+// Phares additifs + halo sur chaussée pour le mode Crépuscule (0 SpotLight shader overhead)
+const headlightPoolGroup = (() => {
+  const grp = new THREE.Group();
+  grp.visible = false;
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(32, 112, 4, 32, 64, 62);
+  g.addColorStop(0.0, 'rgba(255, 244, 210, 0.55)');
+  g.addColorStop(0.45, 'rgba(255, 234, 182, 0.22)');
+  g.addColorStop(1.0, 'rgba(255, 224, 160, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 128);
+  const poolTex = new THREE.CanvasTexture(cv);
+  poolTex.colorSpace = THREE.SRGBColorSpace;
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTex, transparent: true, opacity: 0.85, depthWrite: false,
+    blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2,
+  });
+  const poolMesh = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 18.0).rotateX(-Math.PI / 2), poolMat);
+  poolMesh.position.set(0, 0.03, -10.8);
+  const coneGeo = new THREE.ConeGeometry(1.15, 11.5, 12, 1, true);
+  coneGeo.translate(0, -5.75, 0);
+  coneGeo.rotateX(Math.PI * 0.5 - 0.08);
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: '#fff1cc', transparent: true, opacity: 0.09, depthWrite: false,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  });
+  for (const sx of [-0.62, 0.62]) {
+    const beam = new THREE.Mesh(coneGeo, coneMat);
+    beam.position.set(sx, 0.68, -1.75);
+    grp.add(beam);
+  }
+  grp.add(poolMesh);
+  return grp;
+})();
+vehicleRoot.add(headlightPoolGroup);
 
 const vehicleCache = new Map();
 let activeVehicle = null;
@@ -555,7 +688,39 @@ async function selectVehicle(id) {
       // Contact roues exact sur y = 0 (chaussée)
       wrap.position.set(-c2.x, -b2.min.y, -c2.z);
       wrap.traverse(o => {
-        if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+        if (!o.isMesh) return;
+        if (o.geometry && !o.geometry.attributes.normal) {
+          try { o.geometry = toCreasedNormals(o.geometry, Math.PI / 5); } catch { o.geometry.computeVertexNormals(); }
+        }
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        let isGlassMesh = false;
+        const upgraded = mats.map(m => {
+          if (!m || !m.isMeshStandardMaterial) return m;
+          const tag = `${m.name || ''} ${o.name || ''}`;
+          const isGlass = /glass|window|windshield|vitr/i.test(tag) && !/redglass|taillight|headlight/i.test(tag);
+          const isBody = !isGlass && (/carpaint|paint|body|shell|hood|door|fender|roof|ext/i.test(tag)
+            || (!m.transparent && m.opacity > 0.95 && m.roughness < 0.52 && (m.color.r + m.color.g + m.color.b) > 0.22));
+          if (isGlass) {
+            isGlassMesh = true;
+            return new THREE.MeshStandardMaterial({
+              color: m.color, map: m.map, transparent: true,
+              opacity: Math.min(m.opacity < 0.92 ? m.opacity : 0.34, 0.42),
+              roughness: 0.10, metalness: 0.08, envMapIntensity: 1.75, depthWrite: false,
+            });
+          }
+          if (isBody) {
+            return new THREE.MeshStandardMaterial({
+              color: m.color, map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap,
+              roughness: Math.max(0.16, Math.min(m.roughness, 0.24)), metalness: Math.max(m.metalness, 0.55),
+              envMapIntensity: 1.65,
+            });
+          }
+          m.envMapIntensity = Math.max(m.envMapIntensity || 1, 1.35);
+          return m;
+        });
+        o.material = Array.isArray(o.material) ? upgraded : upgraded[0];
+        o.castShadow = !isGlassMesh;
+        o.receiveShadow = true;
       });
       obj = new THREE.Group();
       obj.add(wrap);
@@ -563,7 +728,7 @@ async function selectVehicle(id) {
     }
     vehicleCache.set(spec.id, obj);
   }
-  vehicleRoot.children.filter(c => c !== headlightSpot && c !== headlightSpot.target).forEach(c => vehicleRoot.remove(c));
+  vehicleRoot.children.filter(c => c !== headlightPoolGroup).forEach(c => vehicleRoot.remove(c));
   vehicleRoot.add(obj);
   activeVehicle = obj;
 }
@@ -613,7 +778,12 @@ function applyAmbiance(name) {
   hemi.groundColor.set(a.hemiGround);
   hemi.intensity = a.hemiInt;
   renderer.toneMappingExposure = a.exposure;
-  headlightSpot.intensity = a.lightsOn ? 18 : 0;
+  headlightPoolGroup.visible = Boolean(a.lightsOn);
+  const nextRT = pmremGen.fromScene(envScene, 0.03);
+  scene.environment = nextRT.texture;
+  scene.environmentIntensity = name === 'dusk' ? 0.52 : 0.72;
+  envRT?.dispose?.();
+  envRT = nextRT;
   document.querySelectorAll('[data-amb]').forEach(b => b.classList.toggle('active', b.dataset.amb === name));
 }
 applyAmbiance('golden');
@@ -628,7 +798,10 @@ function setCameraMode(idx) {
 
 function togglePause() {
   paused = !paused;
-  if (pauseBtn) pauseBtn.textContent = paused ? '▶ Lecture' : '⏸ Pause';
+  if (pauseBtn) {
+    pauseBtn.textContent = paused ? 'Lecture' : 'Pause';
+    pauseBtn.classList.toggle('active', paused);
+  }
 }
 
 document.querySelectorAll('[data-cam]').forEach((b, i) => b.addEventListener('click', () => setCameraMode(i)));

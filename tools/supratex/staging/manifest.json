@@ -1,0 +1,35 @@
+{
+  "project": "Lac de Cazaux-Sanguinet V2",
+  "pipeline": "supra3d/supra-tex",
+  "total_catalog": 24,
+  "ready_count": 1,
+  "missing_count": 23,
+  "items": [
+    {
+      "id": "eglise_saint_sauveur",
+      "label": "Église Saint-Sauveur de Sanguinet",
+      "zone": "bourg",
+      "world_xz": [
+        4118.0,
+        -67.0
+      ],
+      "dimensions_m": [
+        16.5,
+        22.0,
+        32.0
+      ],
+      "y_min": -0.3,
+      "output_glb": "public_v2/models/eglise_saint_sauveur.glb",
+      "generate_lod1": true,
+      "profile": "sprint_1024.yml",
+      "refine": true,
+      "target_tris": 24000,
+      "max_tex_px": 2048,
+      "max_kb": 1650,
+      "priority": 1,
+      "local_seed_image": "nerf_eglise/images/view_000.png",
+      "photo_hint": "Vue 3/4 clocher-porche et nef (image pilote déjà détectée dans nerf_eglise/images/view_000.png)",
+      "input_rel": "inputs/eglise_saint_sauveur/reference.png"
+    }
+  ]
+}

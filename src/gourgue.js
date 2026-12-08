@@ -1,3 +1,4 @@
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (design.md § Texte)
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
@@ -10,6 +11,7 @@ import { createRoadsAndCycleways } from './roadsLayer.js';
 import { createAsphaltSurface } from './surfaces.js';
 import { decoratePoi, selectPoiEl, POI_COLORS } from './poiLabel.js';
 import { createSmoothFlight, createClickPing } from './cameraFlight.js';
+import { clampControlTargetBounds } from './sceneControlsRig.js';
 import { createAdaptiveQuality } from './quality.js';
 import { createHeightfieldPicker } from './maquettePerf.js';
 import {
@@ -30,7 +32,7 @@ import {
 import { setupMaquetteXR } from './webxrMode.js';
 import './uiRefresh.css';
 import './buttonSystem.css';
-import './uiTest.js';
+requestAnimationFrame(() => import('./uiTest.js'));
 import './rangeFill.js';
 
 // ---------- Tracked asset loader (reuses existing .gz & .webp files from public/data)
@@ -153,6 +155,7 @@ const sampleDepthAt = (wx, wz) => {
 
 // ---------- Renderer & Studio Museum Scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.debug.checkShaderErrors = false;
 window.__renderer = renderer;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -219,9 +222,9 @@ const gourgueDataTex = new THREE.DataTexture(gHalf, gourgueMeta.nx, gourgueMeta.
 gourgueDataTex.minFilter = gourgueDataTex.magFilter = THREE.LinearFilter;
 gourgueDataTex.needsUpdate = true;
 
-// ---------- Diorama Terrain Mesh (700 x 280 -> 6.0 m real vertex spacing, super crisp canyon)
-const NU = 700;
-const NV = 280;
+// ---------- Diorama Terrain Mesh (460 x 184 -> ~9.1 m real vertex spacing, smooth Gourgue canyon)
+const NU = 460;
+const NV = 184;
 const terrainGeo = new THREE.BufferGeometry();
 const vertCount = (NU + 1) * (NV + 1);
 const tPos = new Float32Array(vertCount * 3);
@@ -320,6 +323,7 @@ const bedU = {
 };
 
 const terrainMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, metalness: 0.02 });
+terrainMat.customProgramCacheKey = () => 'gourgue-terrain-v1';
 terrainMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, bedU);
   sh.vertexShader = sh.vertexShader
@@ -443,7 +447,7 @@ const EDGE_NORMALS = [
 ];
 
 // ---------- Geological Cutaway Skirt + Bottom Cap + Water Volume
-const WNU = 210, WNV = 84;
+const WNU = 160, WNV = 64;
 const {
   skirtGeo, skirtPos, skirtTop, skirtSd, skirtU, skirtMat, skirtMesh,
   capGeo, capMesh,
@@ -735,7 +739,7 @@ const updateSun = hour => {
   const elev = 14 + Math.sin(t * Math.PI) * 38;
   const azim = 95 + t * 155;
   const phi = THREE.MathUtils.degToRad(90 - elev);
-  const theta = THREE.MathUtils.degToRad(azim);
+  const theta = THREE.MathUtils.degToRad(180 - azim);
   sunDir.setFromSphericalCoords(1, phi, theta).normalize();
   sunLight.position.set(BLOCK_CX + sunDir.x * 6500, sunDir.y * 6500, BLOCK_CZ + sunDir.z * 6500);
   const warm = Math.abs(t - 0.5) * 2;
@@ -1219,16 +1223,23 @@ const maquetteXR = setupMaquetteXR({
   renderer, scene, camera: cam, controls: ctl,
   getBounds: () => ({ cx: BLOCK_CX, cz: BLOCK_CZ, span: Math.max(BLOCK_LEN, BLOCK_WID) }),
 });
+const blockPanBounds = {
+  minX: BLOCK_CX - BLOCK_LEN * 0.75,
+  maxX: BLOCK_CX + BLOCK_LEN * 0.75,
+  minZ: BLOCK_CZ - BLOCK_WID * 0.75,
+  maxZ: BLOCK_CZ + BLOCK_WID * 0.75,
+};
 const idleGate = createIdleThrottle({ idleAfterMs: 2200, sleepIntervalMs: 220 });
-const idleLastPos = new THREE.Vector3(), idleLastQuat = new THREE.Quaternion();
+const idleLastPos = new THREE.Vector3(), idleLastQuat = new THREE.Quaternion(), camWorldPos = new THREE.Vector3();
 const timer = new THREE.Timer();
 timer.connect(document);
-renderer.setAnimationLoop(now => {
+renderer.setAnimationLoop((now, frame) => {
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.08);
   const dtMs = dt * 1000;
   const elapsed = timer.getElapsed();
   const xrPresenting = maquetteXR.presenting;
+  if (xrPresenting) maquetteXR.step?.(dt, frame);
 
   if (!xrPresenting) {
     viewShift.step();
@@ -1238,22 +1249,33 @@ renderer.setAnimationLoop(now => {
   const arriving = arrival.step(dtMs);
   const tweening = tweens.step(dtMs);
   const flying = camFlight.step(dtMs);
-  if (!flying && !arriving && !xrPresenting) ctl.update();
+  if (!flying && !arriving && !xrPresenting) {
+    ctl.update();
+    clampControlTargetBounds(ctl, cam, blockPanBounds);
+  }
 
-  const camMoved = cam.position.distanceToSquared(idleLastPos) > 1e-4
+  if (xrPresenting) {
+    const xrCam = renderer.xr.getCamera?.();
+    if (xrCam) xrCam.getWorldPosition(camWorldPos);
+    if (!xrCam || camWorldPos.lengthSq() < 1e-4) cam.getWorldPosition(camWorldPos);
+  } else {
+    camWorldPos.copy(cam.position);
+  }
+
+  const camMoved = camWorldPos.distanceToSquared(idleLastPos) > 1e-4
     || 1 - Math.abs(cam.quaternion.dot(idleLastQuat)) > 1e-10;
-  idleLastPos.copy(cam.position);
+  idleLastPos.copy(camWorldPos);
   idleLastQuat.copy(cam.quaternion);
   if (!xrPresenting && !idleGate.shouldRender(now, Boolean(camMoved || flying || arriving || tweening || cursor.group.visible || clickPing.group.visible))) return;
 
   waterTopU.uTime.value = elapsed;
-  beaurivageScenery.update(elapsed, cam.position);
-  sangPortsScenery.update(elapsed, cam.position);
-  roadsLayer.updateLod(cam.position);
+  beaurivageScenery.update(elapsed, camWorldPos);
+  sangPortsScenery.update(elapsed, camWorldPos);
+  roadsLayer.updateLod(camWorldPos);
   cursor.update(elapsed, cam);
   clickPing.update(cam);
-  zoneNav?.setCameraPose(cam.position, ctl.target);
-  if (showPois) {
+  zoneNav?.setCameraPose(camWorldPos, xrPresenting ? camWorldPos : ctl.target);
+  if (showPois && !xrPresenting) {
     projectPois(poiItems, cam, tmpV, now, item => {
       const d = sampleRawDepthAt(item.x, item.z);
       return item.archeo ? -d * exag + item.yOff : sampleReliefAt(item.x, item.z) * landScale(exag) + item.yOff;
@@ -1268,4 +1290,10 @@ renderer.setAnimationLoop(now => {
 
   if (!xrPresenting) quality.frame(dtMs, now, Boolean(flying || arriving || tweening));
   renderer.render(scene, cam);
+});
+
+addEventListener('pagehide', () => {
+  renderer.setAnimationLoop(null);
+  ctl.dispose();
+  maquetteXR?.dispose?.();
 });

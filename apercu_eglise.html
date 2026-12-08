@@ -10,6 +10,7 @@ html,body{margin:0;height:100%;background:#0a111b;overflow:hidden;font-family:"I
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadLandmarks } from '/src/landmarks.js';
 
 const name = new URLSearchParams(location.search).get('m') || 'eglise_saint_sauveur';
@@ -17,21 +18,27 @@ const r = new THREE.WebGLRenderer({ antialias: true });
 r.setPixelRatio(Math.min(devicePixelRatio, 2));
 r.setSize(innerWidth, innerHeight);
 r.shadowMap.enabled = true;
+r.shadowMap.type = THREE.PCFSoftShadowMap;
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 1.12;
 document.body.appendChild(r.domElement);
 
 const s = new THREE.Scene();
-s.background = new THREE.Color('#b9cfe0');
-s.fog = new THREE.Fog('#b9cfe0', 120, 320);
+s.background = new THREE.Color('#b9d4ea');
+s.fog = new THREE.Fog('#c8dced', 140, 340);
+const pmrem = new THREE.PMREMGenerator(r);
+s.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+s.environmentIntensity = 0.55;
 const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 600);
-cam.position.set(-48, 20, 36);
+cam.position.set(-46, 17, 34);
 const ctl = new OrbitControls(cam, r.domElement);
-ctl.target.set(-4, 10, 0);
+ctl.target.set(-3, 11.5, 0);
 ctl.maxPolarAngle = Math.PI * 0.49;
 ctl.enableDamping = true;
 
-s.add(new THREE.HemisphereLight('#dbe8f2', '#8a7f6a', 1.15));
-const sun = new THREE.DirectionalLight('#fff1d8', 2.7);
-sun.position.set(-30, 50, 28);
+s.add(new THREE.HemisphereLight('#eaf3fc', '#b6a586', 1.25));
+const sun = new THREE.DirectionalLight('#fff2dc', 3.1);
+sun.position.set(-36, 46, 26);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 160 });

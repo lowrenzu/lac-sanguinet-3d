@@ -1,0 +1,5 @@
+Cible : Poste de secours de Caton (poste_secours_caton)
+Zone  : caton (X=4655.0, Z=-1385.0)
+Cotes : 11.0 x 5.5 x 7.5 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 façade plage avec signalétique poste de secours

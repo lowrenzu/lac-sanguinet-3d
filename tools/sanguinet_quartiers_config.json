@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "assets_root": "C:/IA/3D/LAC_Sanguinet_Assets/quartiers_sanguinet",
+  "web_models_dir": "public_v2/models",
+  "zones": [
+    {
+      "id": "quartier_bourg_est",
+      "label": "Quartier Bourg Est — Église, Espace Gemme & La Renardière",
+      "x0": 5020.0,
+      "x1": 5690.0,
+      "z0": -560.0,
+      "z1": 450.0,
+      "ox": 5300.0,
+      "oz": -50.0,
+      "yOff": 0.04,
+      "lodDist": 380,
+      "active": true
+    },
+    {
+      "id": "quartier_bourg_nord",
+      "label": "Quartier Bourg Nord — Mairie Nord & Avenue des Grands Lacs",
+      "x0": 4500.0,
+      "x1": 5020.0,
+      "z0": -180.0,
+      "z1": 450.0,
+      "ox": 4760.0,
+      "oz": 140.0,
+      "yOff": 0.04,
+      "lodDist": 380,
+      "active": true
+    },
+    {
+      "id": "quartier_bourg_ouest",
+      "label": "Quartier Bourg Ouest — Avenue du Born & Stade",
+      "x0": 3900.0,
+      "x1": 4500.0,
+      "z0": -560.0,
+      "z1": 450.0,
+      "ox": 4200.0,
+      "oz": -50.0,
+      "yOff": 0.04,
+      "lodDist": 380,
+      "active": true
+    },
+    {
+      "id": "quartier_pavillon_lac",
+      "label": "Quartier Pavillon — Rives & Villas Bord de Lac",
+      "x0": 3450.0,
+      "x1": 4800.0,
+      "z0": -1050.0,
+      "z1": -560.0,
+      "ox": 4150.0,
+      "oz": -780.0,
+      "yOff": 0.04,
+      "lodDist": 380,
+      "active": true
+    },
+    {
+      "id": "quartier_caton_sud",
+      "label": "Quartier Caton Sud — Plage de Caton & Bois Sud-Est",
+      "x0": 4800.0,
+      "x1": 5690.0,
+      "z0": -1980.0,
+      "z1": -930.0,
+      "ox": 5250.0,
+      "oz": -1450.0,
+      "yOff": 0.04,
+      "lodDist": 400,
+      "active": true
+    },
+    {
+      "id": "quartier_nord_est",
+      "label": "Quartier Nord-Est — L'Arieste & Route de Sanguinet",
+      "x0": 4850.0,
+      "x1": 5690.0,
+      "z0": 450.0,
+      "z1": 1560.0,
+      "ox": 5250.0,
+      "oz": 980.0,
+      "yOff": 0.04,
+      "lodDist": 400,
+      "active": true
+    },
+    {
+      "id": "quartier_nord_ouest",
+      "label": "Quartier Nord-Ouest — Route de Cazaux",
+      "x0": 3450.0,
+      "x1": 4850.0,
+      "z0": 450.0,
+      "z1": 1560.0,
+      "ox": 4150.0,
+      "oz": 980.0,
+      "yOff": 0.04,
+      "lodDist": 400,
+      "active": true
+    },
+    {
+      "id": "quartier_estey_ouest",
+      "label": "Quartier Port de l'Estey & Hameaux Ouest",
+      "x0": 2650.0,
+      "x1": 3450.0,
+      "z0": -560.0,
+      "z1": 1560.0,
+      "ox": 3050.0,
+      "oz": 500.0,
+      "yOff": 0.04,
+      "lodDist": 400,
+      "active": true
+    }
+  ]
+}

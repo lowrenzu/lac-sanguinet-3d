@@ -1,0 +1,10 @@
+[
+  {
+    "nom": "Moto Côte Landaise",
+    "type": "modele",
+    "pages": ["balade.html"],
+    "pourquoi": "La Balade affiche une moto fabriquée en code (src/endlessRiding.js, buildMotorcycle) faute de modèle 3D.",
+    "priorite": "moyenne",
+    "statut": "à créer"
+  }
+]

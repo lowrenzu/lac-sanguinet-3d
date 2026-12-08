@@ -77,9 +77,11 @@ function injectMotionIntroStyles() {
 }
 
 export function createIntroMotionDesign({ container }) {
-  injectMotionIntroStyles();
-
-  const stage = document.createElement('div');
+  // Dessin déjà écrit dans le HTML (tools/loaderShellPlugin.mjs) : on le reprend, sans le redessiner
+  const existing = container.querySelector('.imd-stage');
+  const stage = existing || document.createElement('div');
+  if (!existing) injectMotionIntroStyles();
+  if (!existing) {
   stage.className = 'imd-stage';
   stage.setAttribute('aria-hidden', 'true');
 
@@ -126,6 +128,7 @@ export function createIntroMotionDesign({ container }) {
     </div>
   `;
   container.insertBefore(stage, container.firstChild);
+  }
 
   const tiltEl = stage.querySelector('.imd-tilt');
   const markerEls = [...stage.querySelectorAll('.imd-marker')];
@@ -157,7 +160,7 @@ export function createIntroMotionDesign({ container }) {
       if (exited) return;
       exited = true;
       sizeWatch.disconnect();
-      gridEl.style.opacity = '0';
+      if (gridEl) gridEl.style.opacity = '0';
       for (const c of coordEls) c.style.opacity = '0';
       for (const m of markerEls) m.style.opacity = '0';
     },

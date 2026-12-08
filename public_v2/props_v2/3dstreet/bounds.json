@@ -1,0 +1,254 @@
+{
+  "generatedAt": "2026-12-02T08:38:07.332Z",
+  "sourceDir": "public_v2/props_v2/3dstreet",
+  "models": {
+    "bench.glb": {
+      "bytes": 47832,
+      "kb": 46.7,
+      "min": [
+        -0.472,
+        0,
+        -0.786
+      ],
+      "max": [
+        0.414,
+        1.163,
+        0.789
+      ],
+      "size": [
+        0.886,
+        1.163,
+        1.575
+      ],
+      "groundY": 0,
+      "triangles": 6853,
+      "meshes": 15,
+      "animations": [],
+      "draco": true
+    },
+    "bin.glb": {
+      "bytes": 25412,
+      "kb": 24.8,
+      "min": [
+        -0.447,
+        0,
+        -0.437
+      ],
+      "max": [
+        0.45,
+        1.169,
+        0.525
+      ],
+      "size": [
+        0.896,
+        1.169,
+        0.963
+      ],
+      "groundY": 0,
+      "triangles": 915,
+      "meshes": 1,
+      "animations": [],
+      "draco": true
+    },
+    "bollard.glb": {
+      "bytes": 10064,
+      "kb": 9.8,
+      "min": [
+        -0.101,
+        0,
+        -0.101
+      ],
+      "max": [
+        0.101,
+        1.016,
+        0.101
+      ],
+      "size": [
+        0.203,
+        1.016,
+        0.203
+      ],
+      "groundY": 0,
+      "triangles": 832,
+      "meshes": 1,
+      "animations": [],
+      "draco": true
+    },
+    "cargo_bike.glb": {
+      "bytes": 38824,
+      "kb": 37.9,
+      "min": [
+        -0.372,
+        0.003,
+        -1.281
+      ],
+      "max": [
+        0.4,
+        1.065,
+        1.245
+      ],
+      "size": [
+        0.772,
+        1.062,
+        2.526
+      ],
+      "groundY": 0.003,
+      "triangles": 3108,
+      "meshes": 1,
+      "animations": [],
+      "draco": true
+    },
+    "dutch_cycle.glb": {
+      "bytes": 51796,
+      "kb": 50.6,
+      "min": [
+        -0.33,
+        -0.015,
+        -1.057
+      ],
+      "max": [
+        0.358,
+        1.182,
+        1.032
+      ],
+      "size": [
+        0.688,
+        1.196,
+        2.089
+      ],
+      "groundY": -0.015,
+      "triangles": 4340,
+      "meshes": 3,
+      "animations": [],
+      "draco": true
+    },
+    "dutch_cyclist_anim.glb": {
+      "bytes": 138840,
+      "kb": 135.6,
+      "min": [
+        -0.972,
+        -0.015,
+        -1.057
+      ],
+      "max": [
+        0.972,
+        1.881,
+        1.032
+      ],
+      "size": [
+        1.944,
+        1.896,
+        2.089
+      ],
+      "groundY": -0.015,
+      "triangles": 6616,
+      "meshes": 5,
+      "animations": [
+        "Animation"
+      ],
+      "draco": true
+    },
+    "food_trailer.glb": {
+      "bytes": 47504,
+      "kb": 46.4,
+      "min": [
+        -1.964,
+        -0.008,
+        -2.462
+      ],
+      "max": [
+        1.214,
+        3.015,
+        4.071
+      ],
+      "size": [
+        3.177,
+        3.024,
+        6.533
+      ],
+      "groundY": -0.008,
+      "triangles": 4301,
+      "meshes": 1,
+      "animations": [],
+      "draco": true
+    },
+    "kid_cyclist_anim.glb": {
+      "bytes": 129112,
+      "kb": 126.1,
+      "min": [
+        -0.296,
+        0.001,
+        -0.591
+      ],
+      "max": [
+        0.296,
+        1.061,
+        0.549
+      ],
+      "size": [
+        0.593,
+        1.06,
+        1.14
+      ],
+      "groundY": 0.001,
+      "triangles": 4472,
+      "meshes": 4,
+      "animations": [
+        "Animation"
+      ],
+      "draco": true
+    },
+    "pedestrian_walk_anim.glb": {
+      "bytes": 84532,
+      "kb": 82.6,
+      "min": [
+        -1.024,
+        -0.164,
+        -0.003
+      ],
+      "max": [
+        1.024,
+        0.198,
+        1.837
+      ],
+      "size": [
+        2.048,
+        0.362,
+        1.84
+      ],
+      "groundY": -0.164,
+      "triangles": 1851,
+      "meshes": 1,
+      "animations": [
+        "walk_animation"
+      ],
+      "draco": true
+    },
+    "stroller_walk_anim.glb": {
+      "bytes": 101296,
+      "kb": 98.9,
+      "min": [
+        -1.021,
+        -0.008,
+        -0.245
+      ],
+      "max": [
+        1.021,
+        1.851,
+        1.319
+      ],
+      "size": [
+        2.041,
+        1.859,
+        1.564
+      ],
+      "groundY": -0.008,
+      "triangles": 4571,
+      "meshes": 1,
+      "animations": [
+        "push_baby_stroller"
+      ],
+      "draco": true
+    }
+  }
+}

@@ -7,6 +7,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { attachMeshoptOnDemand } from './landmarks.js';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -460,7 +461,7 @@ async function buildLakeAndWater() {
 
 // ---------- 6. Chargement des modèles réels de Sanguinet + PBR architectural TSL ----------
 const dracoLoader = new DRACOLoader().setDecoderPath('/draco/');
-const gltfLoader = new GLTFLoader().setDRACOLoader(dracoLoader);
+const gltfLoader = attachMeshoptOnDemand(new GLTFLoader().setDRACOLoader(dracoLoader));
 
 const palette = {
   stone: '#e6dfd0', roof: '#b54e2c', woodh: '#6c4b32', paint: '#eee9df',

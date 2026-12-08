@@ -1,40 +1,28 @@
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement
-import './uiTest.js';
-// Sanguinet Drive 3D — GTA Edition (terrain 100 % Sanguinet, Sky + PMREM IBL, garage 3 voitures + peintures, radar GTA)
+import './buttonSystem.css'; // thème « Portail » commun (boutons, panneaux, aucune graisse grasse)
+// Sanguinet Drive 3D — GTA Edition (terrain 100 % Sanguinet, Sky + PMREM IBL, garage 10 voitures + peintures, radar GTA)
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { calibrateSkyVisuals } from './environment.js';
 import { fetchT } from './dataLoader.js';
 import { createAsphaltSurface } from './surfaces.js';
-import { applyPoliigonPbr, applyPoliigonNormalRough } from './pbrTextures.js';
-import { createRoadsAndCycleways } from './roadsLayer.js';
-import { createSanguinetStreetScenery } from './sanguinetStreetScenery.js';
-import { createCafeDuLac, isCafeDuLacBuilding } from './cafeDuLac.js';
-import { createMuseeDuLac, isMuseeDuLacBuilding, MUSEE_LAC_POS } from './museeDuLacBuilding.js';
-import { createSanguinetCenter, isSanguinetCenterBuilding } from './sanguinetCenter.js';
-import { createRueGrandsLacs, isRueGrandsLacsBuilding } from './rueGrandsLacs.js';
-import { createLeSherlock, LE_SHERLOCK_POS } from './leSherlockBuilding.js';
-import { createSanguinetAssetsHD, isExtraCenterBuilding, PHARMACIE_POS, CREDIT_AGRICOLE_POS } from './sanguinetAssetsHD.js';
-import { createPlaceMairieHD } from './placeMairieHD.js';
-import { createTownSidewalks } from './townSidewalks.js';
-import { createRueEgliseSanguinet, isRueEgliseBuilding, RUE_EGLISE_CENTER } from './rueEgliseSanguinet.js';
-import { createSanguinetVilleHD, isSanguinetVilleBuilding, SANGUINET_VILLE_CENTER } from './sanguinetVilleHD.js';
-import { isSanguinetLakesideBuilding, isOreadesBuilding, isReplacedBuilding, isNauticalClubBuilding, isPlaceMairieBuilding } from './buildingFilters.js';
-import { loadLandmarks } from './landmarks.js';
-import { createSanguinetForestAndParks } from './sanguinetForestLayer.js';
-import { makeCollisionIndex, nearestRoad, integrateSpeed } from './explorerPhysics.js';
+import { applyPoliigonPbr, applyPoliigonNormalRough, getSharedCanalTileTextures } from './pbrTextures.js';
+import {
+  PHARMACIE_POS, LE_SHERLOCK_POS, MUSEE_LAC_POS, RUE_EGLISE_CENTER, SANGUINET_VILLE_CENTER,
+  isCafeDuLacBuilding, isMuseeDuLacBuilding, isSanguinetCenterBuilding, isRueGrandsLacsBuilding,
+  isExtraCenterBuilding, isRueEgliseBuilding, isSanguinetVilleBuilding,
+  isSanguinetLakesideBuilding, isOreadesBuilding, isReplacedBuilding, isNauticalClubBuilding, isPlaceMairieBuilding,
+} from './buildingFilters.js';
+import { makeCollisionIndex, makeObstacleIndex, nearestRoad, integrateSpeed } from './explorerPhysics.js';
 import { vehicle, GARAGE_CARS } from './explorerVehicles.js';
-import { createGameAudio } from './jeuAudio.js';
-import { createAiTraffic, createCheckpointRace, formatRaceTime, formatRaceDelta } from './jeuTrafficAndRace.js';
-import { createSanguinetLivingWorld } from './sanguinetLivingWorld.js';
-import { createGtaMissionsAndTreasures } from './jeuMissions.js';
-import { createSanguinetGrassLayer } from './sanguinetGrass.js';
-import { createGtaFunMode } from './jeuFunMode.js';
+import { createSpatialVehicleAudio } from './spatialVehicleAudio.js';
+import { classifyRealHouseFootprint, createRoadPointLookup, mountRealHouses } from './houseFleetAssets.js';
+import { createTerrainGroundTilesMaterial } from './groundTilesPbr.js';
+import { createCsmRig, patchSceneForCsm, syncCsmAmbience, disposeCsmRig } from './csmBridge.js';
+
+const CREDIT_AGRICOLE_POS = { x: 4935.92, z: -356.95 };
+const submitArcadeScore = payload => import('./hub/supabaseClient.js').then(m => m.submitArcadeScore(payload)).catch(() => {});
 
 const $ = id => document.getElementById(id);
 const setLoad = (txt, frac) => {
@@ -79,11 +67,26 @@ const PLACES = [
 
 // Profil mobile / tactile : budget GPU allégé (BasicShadowMap 1024, sans MSAA/Bloom lourd par défaut, LOD mobile)
 const IS_MOBILE = matchMedia('(max-width: 860px), (pointer: coarse)').matches;
-const SH_MAP_SIZE = IS_MOBILE ? 1024 : 2048;
 
 // Renderer & Scene (60 FPS : pixelRatio calibré, ACES Filmic, ombres figées sur demande)
 const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, IS_MOBILE ? 1.15 : 1.5));
+renderer.debug.checkShaderErrors = false;
+if (import.meta.env.DEV) renderer.debug.checkShaderErrors = true;
+const IS_INTEGRATED_GPU = (() => {
+  try {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
+    return /intel|iris|uhd|hd graphics|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe|microsoft basic/.test(name)
+      && !/nvidia|geforce|quadro|rtx|radeon rx|arc a\d/.test(name);
+  } catch {
+    return false;
+  }
+})();
+const SH_MAP_SIZE = (IS_MOBILE || IS_INTEGRATED_GPU) ? 1024 : 2048;
+const MAX_PR = IS_MOBILE ? 1.25 : (IS_INTEGRATED_GPU ? 1.5 : 2.0);
+const MAX_ANISO = Math.min((IS_MOBILE || IS_INTEGRATED_GPU) ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
+renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_PR));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.96;
@@ -93,44 +96,123 @@ renderer.shadowMap.autoUpdate = false;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const fog = new THREE.FogExp2('#e8b58f', 0.00046);
+const fog = new THREE.FogExp2('#bed8ef', 0.00020);
 scene.fog = fog;
 
-const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.35, IS_MOBILE ? 1750 : 2400);
+const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.35, 1450);
 
-// Post-processing WebGL (threejs-postprocessing) : RenderPass -> UnrealBloomPass sélectif -> OutputPass (ACES + sRGB)
-// Désactivé par défaut sur mobile (économise 100 % du render target HalfFloat + MSAA sur GPU mobile tile-based).
-const bloomRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {
-  type: THREE.HalfFloatType,
-  samples: IS_MOBILE ? 0 : 2,
-});
-const composer = new EffectComposer(renderer, bloomRT);
-composer.setPixelRatio(Math.min(devicePixelRatio, IS_MOBILE ? 1.15 : 1.5));
-composer.setSize(innerWidth, innerHeight);
-const renderPass = new RenderPass(scene, camera);
-// Bloom demi-résolution : visuellement identique mais −75 % de coût fragment GPU
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5))),
-  0.12,
-  0.34,
-  1.45
-);
-const sanitizeHdrPass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-    float cleanCh(float v){ return (v >= 0.0 && v <= 12.0) ? v : ((v > 12.0 && v < 65000.0) ? 12.0 : 0.0); }
-    void main(){
-      vec4 c = texture2D(tDiffuse, vUv);
-      gl_FragColor = vec4(cleanCh(c.r), cleanCh(c.g), cleanCh(c.b), (c.a >= 0.0 && c.a <= 1.0) ? c.a : 1.0);
-    }`,
-});
-const outputPass = new OutputPass();
-composer.addPass(renderPass);
-composer.addPass(sanitizeHdrPass);
-composer.addPass(bloomPass);
-composer.addPass(outputPass);
-let bloomEnabled = !IS_MOBILE;
+// Post-processing WebGL (threejs-postprocessing) : MSAA 4× + GTAO demi-res + Bloom subtil + SMAA + étalonnage filmique
+const USE_GTAO = !IS_MOBILE && !IS_INTEGRATED_GPU;
+let bloomRT = null, composer = null, gtaoPass = null, bloomPass = null, smaaPass = null, sanitizeHdrPass = null, postInitPromise = null;
+async function initPostProcessing() {
+  if (composer) return composer;
+  if (!postInitPromise) {
+    const msaaSamples = IS_MOBILE ? 0 : Math.min(4, renderer.capabilities.maxSamples || 4);
+    const useSmaa = msaaSamples === 0;
+    postInitPromise = Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'),
+      useSmaa ? import('three/addons/postprocessing/SMAAPass.js') : Promise.resolve(null),
+      import('three/addons/postprocessing/OutputPass.js'),
+      import('three/addons/postprocessing/ShaderPass.js'),
+      USE_GTAO ? import('three/addons/postprocessing/GTAOPass.js') : Promise.resolve(null),
+    ]).then(([
+      { EffectComposer },
+      { RenderPass },
+      { UnrealBloomPass },
+      smaaMod,
+      { OutputPass },
+      { ShaderPass },
+      gtaoMod,
+    ]) => {
+      bloomRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {
+        type: THREE.HalfFloatType,
+        samples: msaaSamples,
+      });
+      composer = new EffectComposer(renderer, bloomRT);
+      const renderPass = new RenderPass(scene, camera);
+      if (USE_GTAO && gtaoMod?.GTAOPass) {
+        const gtaoW = Math.max(1, Math.round(innerWidth * 0.5));
+        const gtaoH = Math.max(1, Math.round(innerHeight * 0.5));
+        gtaoPass = new gtaoMod.GTAOPass(scene, camera, gtaoW, gtaoH);
+        gtaoPass.output = gtaoMod.GTAOPass.OUTPUT.Default;
+        gtaoPass.blendIntensity = 0.52;
+        gtaoPass.updateGtaoMaterial({
+          radius: 0.95,
+          distanceExponent: 1.5,
+          thickness: 1.4,
+          distanceFallOff: 0.85,
+          scale: 1.15,
+          samples: 12,
+          screenSpaceRadius: false,
+        });
+        gtaoPass.updatePdMaterial({
+          lumaPhi: 10,
+          depthPhi: 2.0,
+          normalPhi: 3.0,
+          radius: 6,
+          radiusExponent: 2,
+          rings: 2,
+          samples: 8,
+        });
+        const origGtaoSetSize = gtaoPass.setSize.bind(gtaoPass);
+        gtaoPass.setSize = (w, h) => origGtaoSetSize(
+          Math.max(1, Math.round(w * 0.5)),
+          Math.max(1, Math.round(h * 0.5))
+        );
+        gtaoPass._overrideVisibility = function () {
+          const cache = this._visibilityCache;
+          this.scene.traverse(object => {
+            if (!object.visible) return;
+            const skipMat = object.isMesh && object.material && !Array.isArray(object.material)
+              && object.material.transparent && !object.material.depthWrite;
+            if (object.isPoints || object.isLine || object.isLine2 || object.userData?.noGtao || skipMat) {
+              object.visible = false;
+              cache.push(object);
+            }
+          });
+        };
+      }
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5))),
+        0.12,
+        0.42,
+        1.05
+      );
+      smaaPass = (useSmaa && smaaMod?.SMAAPass) ? new smaaMod.SMAAPass() : null;
+      sanitizeHdrPass = new ShaderPass({
+        uniforms: { tDiffuse: { value: null } },
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+          float cleanCh(float v){ return (v >= 0.0 && v <= 12.0) ? v : ((v > 12.0 && v < 65000.0) ? 12.0 : 0.0); }
+          void main(){
+            vec4 c = texture2D(tDiffuse, vUv);
+            vec3 rgb = vec3(cleanCh(c.r), cleanCh(c.g), cleanCh(c.b));
+            // Contraste filmique doux GTA 6 (ombres profondes propres + lumière chaude dorée + léger vignettage)
+            vec3 graded = mix(rgb, rgb * rgb * (3.0 - 2.0 * clamp(rgb, 0.0, 1.0)), 0.14);
+            graded *= mix(vec3(0.96, 0.99, 1.04), vec3(1.04, 1.01, 0.96), clamp(dot(graded, vec3(0.333)), 0.0, 1.0));
+            vec2 vig = vUv - 0.5;
+            graded *= clamp(1.0 - dot(vig, vig) * 0.16, 0.84, 1.0);
+            gl_FragColor = vec4(max(graded, vec3(0.0)), (c.a >= 0.0 && c.a <= 1.0) ? c.a : 1.0);
+          }`,
+      });
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      if (gtaoPass) composer.addPass(gtaoPass);
+      composer.addPass(sanitizeHdrPass);
+      composer.addPass(bloomPass);
+      if (smaaPass) composer.addPass(smaaPass);
+      composer.addPass(outputPass);
+      composer.setPixelRatio(Math.min(devicePixelRatio, MAX_PR));
+      composer.setSize(innerWidth, innerHeight);
+      return composer;
+    });
+  }
+  return postInitPromise;
+}
+let bloomEnabled = !IS_MOBILE && !IS_INTEGRATED_GPU;
+let userBloomOverride = null;
 $('btn-bloom')?.classList.toggle('active', bloomEnabled);
 
 // Vrai dôme atmosphérique Sky calibré (nuages dérivants + zéro surexposition ACES) + PMREM IBL dosé pour reflets carrosserie
@@ -145,8 +227,10 @@ calibrateSkyVisuals(sky, {
   cloudCoverage: 0.56,
   cloudDensity: 0.72,
   cloudElevation: 0.46,
+  lowCostClouds: IS_INTEGRATED_GPU || IS_MOBILE,
 });
 if (sky.material.uniforms.showSunDisc) sky.material.uniforms.showSunDisc.value = 0;
+sky.userData.noGtao = true;
 scene.add(sky);
 
 const skyEnvScene = new THREE.Scene();
@@ -182,6 +266,7 @@ let envRT = null;
 
 const hemi = new THREE.HemisphereLight('#b5cdef', '#243020', 0.68);
 scene.add(hemi);
+const USE_CSM = !IS_MOBILE;
 const sun = new THREE.DirectionalLight('#ffb86e', 1.85);
 sun.castShadow = true;
 sun.shadow.mapSize.set(SH_MAP_SIZE, SH_MAP_SIZE);
@@ -192,18 +277,27 @@ sun.shadow.camera.left = -S_EXT;
 sun.shadow.camera.right = S_EXT;
 sun.shadow.camera.top = S_EXT;
 sun.shadow.camera.bottom = -S_EXT;
-sun.shadow.bias = -0.00025;
-sun.shadow.normalBias = 0.018;
+sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.045;
 sun.shadow.radius = 2.4;
-scene.add(sun, sun.target);
+const csmRig = USE_CSM ? createCsmRig({
+  camera,
+  scene,
+  cascades: IS_INTEGRATED_GPU ? 2 : 3,
+  maxFar: 320,
+  shadowMapSize: SH_MAP_SIZE,
+  fade: true,
+}) : null;
+if (!csmRig) scene.add(sun, sun.target);
 
 const sunVec = new THREE.Vector3();
 const AMBIENCES = [
-  { label: '🌇 Vice City',  elev: 21.0, azim: 258, turb: 2.6, ray: 2.20, mie: 0.0028, mieG: 0.76, skyExp: 0.16, fog: '#d9ae8c', lowSky: '#b58ca6', sunCol: '#ffc07e', sunI: 1.85, hemiSky: '#c6daf6', hemiGnd: '#2b3826', hemiI: 0.92, exp: 0.96, envI: 0.48, envBand: '#f2c89e', envGnd: '#232028' },
-  { label: '☀️ Plein Jour', elev: 44.0, azim: 165, turb: 1.7, ray: 1.95, mie: 0.0018, mieG: 0.74, skyExp: 0.15, fog: '#b8d6ef', lowSky: '#6aaae4', sunCol: '#fff5e4', sunI: 1.95, hemiSky: '#d4e8fa', hemiGnd: '#44573c', hemiI: 1.05, exp: 0.96, envI: 0.42, envBand: '#e8f4ff', envGnd: '#2b3328' },
-  { label: '🌙 Nuit Néon',  elev: -2.0, azim: 260, turb: 1.5, ray: 0.60, mie: 0.0040, mieG: 0.82, skyExp: 0.12, fog: '#0b1426', lowSky: '#162848', sunCol: '#7ea8e6', sunI: 0.62, hemiSky: '#223c66', hemiGnd: '#0d1626', hemiI: 0.50, exp: 0.98, envI: 0.38, envBand: '#5ea4e6', envGnd: '#0b101a' },
+  { label: 'Plein Jour',  elev: 41.0, azim: -38, turb: 1.85, ray: 1.95, mie: 0.0020, mieG: 0.76, skyExp: 0.16, fog: '#c6daf0', fogDensity: 0.00022, lowSky: '#6eaee6', sunCol: '#ffeed4', sunI: 3.20, hemiSky: '#90bce8', hemiGnd: '#1e1c18', hemiI: 0.46, exp: 1.04, envI: 0.80, envBand: '#e8f4ff', envGnd: '#222620' },
+  { label: 'Heure Dorée', elev: 16.5, azim: -68, turb: 2.50, ray: 2.15, mie: 0.0026, mieG: 0.78, skyExp: 0.16, fog: '#dfba96', fogDensity: 0.00030, lowSky: '#bd92a4', sunCol: '#ffb870', sunI: 2.35, hemiSky: '#b8d4f6', hemiGnd: '#2d3326', hemiI: 0.85, exp: 1.04, envI: 0.72, envBand: '#f2c89e', envGnd: '#262328' },
+  { label: 'Nuit Néon',   elev: -2.0, azim: -74, turb: 1.50, ray: 0.60, mie: 0.0040, mieG: 0.82, skyExp: 0.12, fog: '#0b1426', fogDensity: 0.00042, lowSky: '#162848', sunCol: '#7ea8e6', sunI: 0.62, hemiSky: '#223c66', hemiGnd: '#0d1626', hemiI: 0.50, exp: 1.02, envI: 0.44, envBand: '#5ea4e6', envGnd: '#0b101a' },
 ];
 let ambIdx = 0;
+const getNightGlowLevel = () => (ambIdx === 2 ? 1.0 : (ambIdx === 1 ? 0.42 : 0.0));
 let shadowDirty = true;
 let windowGlowTarget = 0.10;
 let genericWallMat = null;
@@ -211,7 +305,9 @@ let leSherlock = null;
 let sanguinetAssetsHD = null;
 let placeMairieHD = null;
 let sanguinetVille = null;
+let rueEglise = null;
 let streetScenery = null;
+let realHouses = null;
 let gameWaterUniforms = null;
 
 const _ambColH = new THREE.Color();
@@ -221,13 +317,20 @@ const _ambRgbTmp = { r: 0, g: 0, b: 0 };
 const applyAmbience = idx => {
   ambIdx = idx % AMBIENCES.length;
   const a = AMBIENCES[ambIdx];
-  windowGlowTarget = ambIdx === 2 ? 1.25 : ambIdx === 0 ? 0.14 : 0.0;
-  const nightLvl = ambIdx === 2 ? 1.0 : (ambIdx === 0 ? 0.42 : 0.0);
+  if (userBloomOverride === null) {
+    bloomEnabled = ambIdx >= 1 || (!IS_MOBILE && !IS_INTEGRATED_GPU);
+    if (bloomEnabled && !composer) initPostProcessing();
+    $('btn-bloom')?.classList.toggle('active', bloomEnabled);
+  }
+  windowGlowTarget = ambIdx === 2 ? 1.25 : ambIdx === 1 ? 0.38 : 0.0;
+  const nightLvl = getNightGlowLevel();
   leSherlock?.setNightGlow?.(nightLvl);
   sanguinetAssetsHD?.setNightGlow?.(nightLvl);
   placeMairieHD?.setNightGlow?.(nightLvl);
   sanguinetVille?.setNightGlow?.(nightLvl);
+  rueEglise?.setNightGlow?.(nightLvl);
   streetScenery?.setNightGlow?.(nightLvl);
+  realHouses?.setNightGlow?.(nightLvl);
   const phi = THREE.MathUtils.degToRad(90 - Math.max(a.elev, 1.5));
   const theta = THREE.MathUtils.degToRad(a.azim);
   sunVec.setFromSphericalCoords(1, phi, theta).normalize();
@@ -257,8 +360,13 @@ const applyAmbience = idx => {
   scene.environmentIntensity = a.envI;
 
   fog.color.set(a.fog);
-  sun.color.set(a.sunCol);
-  sun.intensity = a.sunI;
+  fog.density = a.fogDensity ?? 0.00024;
+  if (csmRig) {
+    syncCsmAmbience(csmRig, { sunVec, color: a.sunCol, intensity: a.sunI });
+  } else {
+    sun.color.set(a.sunCol);
+    sun.intensity = a.sunI;
+  }
   hemi.color.set(a.hemiSky);
   hemi.groundColor.set(a.hemiGnd);
   hemi.intensity = a.hemiI;
@@ -269,11 +377,12 @@ const applyAmbience = idx => {
     gameWaterUniforms.uSkyH.value.set(a.fog);
     gameWaterUniforms.uSkyZ.value.set(a.lowSky);
     gameWaterUniforms.uFogColor.value.set(a.fog);
-    gameWaterUniforms.uDeepCol.value.set(ambIdx === 2 ? '#05192b' : ambIdx === 0 ? '#063d57' : '#084b68');
-    gameWaterUniforms.uShallowCol.value.set(ambIdx === 2 ? '#0a3e54' : ambIdx === 0 ? '#0e7880' : '#12898e');
+    gameWaterUniforms.uFogDensity.value = fog.density;
+    gameWaterUniforms.uDeepCol.value.set(ambIdx === 2 ? '#05192b' : ambIdx === 1 ? '#063d57' : '#084b68');
+    gameWaterUniforms.uShallowCol.value.set(ambIdx === 2 ? '#0a3e54' : ambIdx === 1 ? '#0e7880' : '#12898e');
   }
   shadowDirty = true;
-  if ($('btn-time')) $('btn-time').textContent = a.label;
+  if ($('btn-time')) $('btn-time').textContent = a.label.replace(/^[^\p{L}]+/u, '');
 };
 applyAmbience(0);
 
@@ -499,88 +608,31 @@ function makeLandesFacadeTex(maxAniso = 8) {
   };
 }
 
-function makeCanalRoofTex(maxAniso = 8) {
-  const N = 512;
-  const cv = document.createElement('canvas'); cv.width = N; cv.height = N;
-  const ctx = cv.getContext('2d');
-  const bCv = document.createElement('canvas'); bCv.width = N; bCv.height = N;
-  const bCtx = bCv.getContext('2d');
 
-  ctx.fillStyle = '#a85939';
-  ctx.fillRect(0, 0, N, N);
-  bCtx.fillStyle = 'rgb(92,92,92)';
-  bCtx.fillRect(0, 0, N, N);
+setLoad('Chargement du relief & du bourg de Sanguinet…', 0.25);
 
-  const cols = 14, rows = 9, cw = N / cols, rh = N / rows;
-  let s = 41;
-  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const t = (rnd() - 0.5) * 42;
-      const moss = rnd() < 0.14 ? -18 : 0;
-      const cr = Math.max(70, Math.min(220, Math.round(176 + t + moss)));
-      const cg = Math.max(48, Math.min(165, Math.round(96 + t * 0.65 - moss * 0.35)));
-      const cb = Math.max(36, Math.min(125, Math.round(62 + t * 0.45)));
-      const x = c * cw, y = r * rh;
-
-      // Tuile canal galbée (terre cuite panachée)
-      const g = ctx.createLinearGradient(x, 0, x + cw, 0);
-      g.addColorStop(0.00, `rgb(${cr - 30},${cg - 22},${cb - 16})`);
-      g.addColorStop(0.22, `rgb(${cr + 4},${cg + 3},${cb + 2})`);
-      g.addColorStop(0.50, `rgb(${cr + 22},${cg + 16},${cb + 10})`);
-      g.addColorStop(0.78, `rgb(${cr + 2},${cg + 1},${cb})`);
-      g.addColorStop(1.00, `rgb(${cr - 32},${cg - 24},${cb - 18})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, cw, rh);
-
-      // Ombre de recouvrement entre rangs de tuiles
-      ctx.fillStyle = 'rgba(34, 18, 10, 0.34)';
-      ctx.fillRect(x, y + rh - 5.5, cw, 5.5);
-      ctx.fillStyle = 'rgba(255, 224, 192, 0.12)';
-      ctx.fillRect(x + cw * 0.18, y + 1.5, cw * 0.64, 3);
-
-      // BumpMap linéaire correspondant (dos rond saillant 232, creux entre tuiles 56, ressaut de rang)
-      const bg = bCtx.createLinearGradient(x, 0, x + cw, 0);
-      bg.addColorStop(0.00, 'rgb(52,52,52)');
-      bg.addColorStop(0.20, 'rgb(156,156,156)');
-      bg.addColorStop(0.50, 'rgb(236,236,236)');
-      bg.addColorStop(0.80, 'rgb(156,156,156)');
-      bg.addColorStop(1.00, 'rgb(52,52,52)');
-      bCtx.fillStyle = bg;
-      bCtx.fillRect(x, y, cw, rh);
-      bCtx.fillStyle = 'rgb(34,34,34)';
-      bCtx.fillRect(x, y + rh - 5.5, cw, 5.5);
-    }
-  }
-  // Micro-grain de terre cuite
-  for (let i = 0; i < 3600; i++) {
-    const x = rnd() * N, y = rnd() * N;
-    const hi = rnd() < 0.5;
-    ctx.fillStyle = hi ? 'rgba(255,235,212,0.06)' : 'rgba(36,20,12,0.08)';
-    ctx.fillRect(x, y, 2, 2);
-    bCtx.fillStyle = hi ? 'rgba(180,180,180,0.18)' : 'rgba(80,80,80,0.18)';
-    bCtx.fillRect(x, y, 2, 2);
-  }
-
-  const wrap = (canvas, srgb) => {
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.generateMipmaps = true;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    t.anisotropy = maxAniso;
-    return t;
-  };
-  return {
-    map: wrap(cv, true),
-    bumpMap: wrap(bCv, false),
-  };
-}
-
-setLoad('Chargement du relief IGN & orthophoto de Sanguinet…', 0.25);
-
-const [meta, sdfBuf, reliefBuf, sangMeta, buildingsAll, roadsData, forestData] = await Promise.all([
+const [
+  meta, sdfBuf, reliefBuf, sangMeta, buildingsAll, roadsData, forestData,
+  { createRoadsAndCycleways },
+  { createSanguinetStreetScenery },
+  { createCafeDuLac },
+  { createMuseeDuLac },
+  { createSanguinetCenter },
+  { createRueGrandsLacs },
+  { createLeSherlock },
+  { createSanguinetAssetsHD },
+  { createPlaceMairieHD },
+  { createTownSidewalks },
+  { createRueEgliseSanguinet },
+  { createSanguinetVilleHD },
+  { loadLandmarks },
+  { createSanguinetForestAndParks },
+  { createGameAudio },
+  { createAiTraffic, createCheckpointRace, formatRaceTime, formatRaceDelta },
+  { createSanguinetLivingWorld },
+  { createSanguinetGrassLayer, createGrassFieldNear },
+  { mountRetroFoliageV2, mountRetroUrbanPropsV2 },
+] = await Promise.all([
   fetchT('/data/lake.json').then(r => r.json()),
   fetchT('/data/sdf_i16.bin').then(r => r.arrayBuffer()),
   fetchT('/data/relief_u16.bin').then(r => r.arrayBuffer()),
@@ -588,6 +640,25 @@ const [meta, sdfBuf, reliefBuf, sangMeta, buildingsAll, roadsData, forestData] =
   fetchT('/data/buildings.json').then(r => r.json()),
   fetchT('/data/roads_cycleways.json').then(r => r.json()).catch(() => ({ main: [], local: [], service: [], cycle: [], foot: [] })),
   fetchT('/data/sanguinet_forest_trees.json').then(r => r.json()).catch(() => []),
+  import('./roadsLayer.js'),
+  import('./sanguinetStreetScenery.js'),
+  import('./cafeDuLac.js'),
+  import('./museeDuLacBuilding.js'),
+  import('./sanguinetCenter.js'),
+  import('./rueGrandsLacs.js'),
+  import('./leSherlockBuilding.js'),
+  import('./sanguinetAssetsHD.js'),
+  import('./placeMairieHD.js'),
+  import('./townSidewalks.js'),
+  import('./rueEgliseSanguinet.js'),
+  import('./sanguinetVilleHD.js'),
+  import('./landmarks.js'),
+  import('./sanguinetForestLayer.js'),
+  import('./jeuAudio.js'),
+  import('./jeuTrafficAndRace.js'),
+  import('./sanguinetLivingWorld.js'),
+  import('./sanguinetGrass.js'),
+  import('./retroWorldPropsV2.js'),
 ]);
 
 setLoad('Construction de Sanguinet & des routes PBR…', 0.52);
@@ -621,21 +692,18 @@ const sampleGroundYAt = (wx, wz) => {
   return sampleReliefAt(wx, wz) * smooth(0, 14, -sd);
 };
 
-// Terrain Sanguinet haute densité (256×256 = ~11 m/sommet) + splatting multi-biomes (sable humide, plage dorée,
-// dunes, humus de pinède sous la forêt et pelouses de bourg) + normal/roughness Poliigon
-const tSeg = IS_MOBILE ? 128 : 256;
+// Terrain Sanguinet haute densité (256×256 = ~11 m/sommet) + Ground Tiles V2 PBR height-blended (4 biomes)
+const tSeg = IS_MOBILE ? 128 : (IS_INTEGRATED_GPU ? 192 : 256);
 const tGeo = new THREE.PlaneGeometry(sangMeta.W, sangMeta.D, tSeg, tSeg);
 tGeo.rotateX(-Math.PI / 2);
 const tPos = tGeo.attributes.position;
-const tCol = new Float32Array(tPos.count * 3);
 const tCx = sangMeta.x0 + sangMeta.W * 0.5;
 const tCz = sangMeta.z0 + sangMeta.D * 0.5;
 const sangBuildings = buildingsAll.filter(b => inSanguinet(b[0] / 10, b[1] / 10));
 
-// Grille rapide de densité forestière & urbaine (128×128) pour nuancer le sol (humus pinède vs pelouses de bourg)
+// Grille rapide de densité forestière (128×128) pour piloter le splat humus de pinède vs pelouses
 const BIO_N = 128;
 const bioForest = new Float32Array(BIO_N * BIO_N);
-const bioUrban = new Float32Array(BIO_N * BIO_N);
 const bioInvW = (BIO_N - 1) / sangMeta.W;
 const bioInvD = (BIO_N - 1) / sangMeta.D;
 if (Array.isArray(forestData)) {
@@ -648,73 +716,26 @@ if (Array.isArray(forestData)) {
     }
   }
 }
-for (let i = 0; i < sangBuildings.length; i++) {
-  const gx = Math.round((sangBuildings[i][0] * 0.1 - sangMeta.x0) * bioInvW);
-  const gz = Math.round((sangBuildings[i][1] * 0.1 - sangMeta.z0) * bioInvD);
-  if (gx >= 0 && gx < BIO_N && gz >= 0 && gz < BIO_N) {
-    const k = gz * BIO_N + gx;
-    bioUrban[k] = Math.min(1, bioUrban[k] + 0.45);
-  }
-}
-const sampleBio = (arr, wx, wz) => {
-  const fx = (wx - sangMeta.x0) * bioInvW;
-  const fz = (wz - sangMeta.z0) * bioInvD;
-  if (fx < 0 || fz < 0 || fx >= BIO_N - 1 || fz >= BIO_N - 1) return 0;
-  const i0 = fx | 0, j0 = fz | 0, u = fx - i0, v = fz - j0;
-  const k = j0 * BIO_N + i0;
-  return (arr[k] * (1 - u) + arr[k + 1] * u) * (1 - v) + (arr[k + BIO_N] * (1 - u) + arr[k + BIO_N + 1] * u) * v;
-};
 
-const cWetSand = new THREE.Color('#c2a97e');
-const cSand = new THREE.Color('#ebdab4');
-const cDune = new THREE.Color('#c4be8c');
-const cGrassA = new THREE.Color('#6f964e');
-const cGrassB = new THREE.Color('#5a803e');
-const cPineHumus = new THREE.Color('#666746');
-const cUrbanLawn = new THREE.Color('#7aa155');
-const cBase = new THREE.Color();
-const cTmp = new THREE.Color();
 for (let i = 0; i < tPos.count; i++) {
   const wx = tPos.getX(i) + tCx;
   const wz = tPos.getZ(i) + tCz;
   tPos.setXYZ(i, wx, sampleGroundYAt(wx, wz), wz);
-  const sd = sampleSdfAt(wx, wz);
-  const ld = Math.max(-sd, 0);
-  const wave = 0.5 + 0.5 * Math.sin(wx * 0.011 + Math.cos(wz * 0.009) * 1.8);
-  const macro = 0.5 + 0.5 * Math.cos(wx * 0.0042 - wz * 0.0038);
-  cTmp.copy(cGrassA).lerp(cGrassB, wave * 0.7 + macro * 0.3);
-  const fDens = sampleBio(bioForest, wx, wz);
-  const uDens = sampleBio(bioUrban, wx, wz);
-  if (fDens > 0.02) cTmp.lerp(cPineHumus, Math.min(0.62, fDens * 0.68));
-  if (uDens > 0.02) cTmp.lerp(cUrbanLawn, Math.min(0.50, uDens * 0.55));
-  if (ld < 36) {
-    const toDry = smooth(1.5, 6.5, ld);
-    const toDune = smooth(11, 22, ld);
-    const toGrass = smooth(20, 36, ld);
-    cBase.copy(cWetSand).lerp(cSand, toDry).lerp(cDune, toDune);
-    cTmp.copy(cBase).lerp(cTmp, toGrass);
-  }
-  tCol[i * 3] = cTmp.r;
-  tCol[i * 3 + 1] = cTmp.g;
-  tCol[i * 3 + 2] = cTmp.b;
 }
-tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 3));
 tGeo.computeVertexNormals();
-const terrainMat = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.94,
-  metalness: 0.0,
-  envMapIntensity: 0.22,
+const maxAnisoTerrain = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const terrainTiles = createTerrainGroundTilesMaterial({
+  sangMeta,
+  sampleSdfAt,
+  roadsData,
+  buildingsData: sangBuildings,
+  bioForest,
+  bioN: BIO_N,
+  maxAniso: maxAnisoTerrain,
+  isMobile: IS_MOBILE,
 });
+const terrainMat = terrainTiles.material;
 const terrainPbrTex = [];
-applyPoliigonPbr(terrainMat, 'grass', {
-  repeat: [Math.round(sangMeta.W / 14), Math.round(sangMeta.D / 14)],
-  maxAniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
-  normalScale: 0.80,
-  tint: '#dce3d0',
-  roughness: 0.95,
-  trackArr: terrainPbrTex,
-});
 const terrainMesh = new THREE.Mesh(tGeo, terrainMat);
 terrainMesh.receiveShadow = true;
 terrainMesh.matrixAutoUpdate = false;
@@ -746,8 +767,8 @@ gameWaterUniforms = {
   uSunCol: { value: new THREE.Color(AMBIENCES[ambIdx].sunCol) },
   uSkyH: { value: new THREE.Color(AMBIENCES[ambIdx].fog) },
   uSkyZ: { value: new THREE.Color(AMBIENCES[ambIdx].lowSky) },
-  uDeepCol: { value: new THREE.Color('#063d57') },
-  uShallowCol: { value: new THREE.Color('#0e7880') },
+  uDeepCol: { value: new THREE.Color('#084b68') },
+  uShallowCol: { value: new THREE.Color('#12898e') },
   uFogColor: { value: new THREE.Color(AMBIENCES[ambIdx].fog) },
   uFogDensity: { value: fog.density },
   uShoreTex: { value: shoreSdfTex },
@@ -831,7 +852,7 @@ const waterMat = new THREE.ShaderMaterial({
       float swash = sin(uTime * 1.55 + p.x * 0.08 + p.y * 0.06) * 0.5 + 0.5;
       float fNoise = vnoise(p * 0.34 + vec2(uTime * 0.22, -uTime * 0.16));
       float foam = (1.0 - smoothstep(0.0, 2.8, sd - swash * 0.7)) * smoothstep(0.32, 0.75, fNoise) * smoothstep(-0.3, 0.4, sd);
-      col = mix(col, vec3(0.95, 0.97, 0.99), foam * 0.72);
+      col = mix(col, pow(vec3(0.95, 0.97, 0.99), vec3(2.2)), foam * 0.72);
 
       // Brouillard atmosphérique exponentiel synchronisé à la scène
       float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
@@ -839,6 +860,8 @@ const waterMat = new THREE.ShaderMaterial({
 
       float alpha = clamp(smoothstep(-0.3, 1.8, sd) * (0.42 + 0.48 * depthT + F * 0.45 + foam * 0.5), 0.0, 0.96);
       gl_FragColor = vec4(col, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }
   `,
 });
@@ -849,6 +872,7 @@ const waterMesh = new THREE.Mesh(
 waterMesh.rotation.x = -Math.PI / 2;
 waterMesh.position.set(tCx, 0.04, tCz);
 waterMesh.renderOrder = 2;
+waterMesh.userData.noGtao = true;
 waterMesh.matrixAutoUpdate = false;
 waterMesh.updateMatrix();
 scene.add(waterMesh);
@@ -881,7 +905,7 @@ streetScenery = createSanguinetStreetScenery(scene, {
   isMobile: IS_MOBILE,
   maxAniso: Math.min(IS_MOBILE ? 2 : 8, renderer.capabilities.getMaxAnisotropy()),
 });
-streetScenery.setNightGlow(ambIdx === 2 ? 1.0 : (ambIdx === 0 ? 0.42 : 0.0));
+streetScenery.setNightGlow(getNightGlowLevel());
 
 setLoad('Chargement du Café du Lac, Mairie & voitures…', 0.76);
 
@@ -908,7 +932,7 @@ leSherlock = createLeSherlock(scene, {
   maxAniso: Math.min(renderer.capabilities.getMaxAnisotropy(), 8),
   nightLight: true,
 });
-leSherlock.setNightGlow(ambIdx === 2 ? 1.0 : (ambIdx === 0 ? 0.42 : 0.0));
+leSherlock.setNightGlow(getNightGlowLevel());
 leSherlock.ready.then(() => { leSherlock.updateLayout?.(); shadowDirty = true; });
 
 // Pharmacie HD, Crédit Agricole HD & Kit Voirie Sanguinet v2 (Carrefour Mairie / D652)
@@ -923,7 +947,7 @@ sanguinetAssetsHD = createSanguinetAssetsHD(scene, {
     shadowDirty = true;
   },
 });
-sanguinetAssetsHD.setNightGlow(ambIdx === 2 ? 1.0 : (ambIdx === 0 ? 0.42 : 0.0));
+sanguinetAssetsHD.setNightGlow(getNightGlowLevel());
 sanguinetAssetsHD.ready.then(() => { sanguinetAssetsHD.updateLayout?.(); shadowDirty = true; });
 
 // Place de la Mairie HD : commerces PBR, vitrines réfléchissantes, marché & demeures patrimoniales
@@ -933,14 +957,15 @@ placeMairieHD = createPlaceMairieHD(scene, {
   maxAniso: Math.min(renderer.capabilities.getMaxAnisotropy(), 8),
   nightLights: true,
 });
-placeMairieHD.setNightGlow(ambIdx === 2 ? 1.0 : (ambIdx === 0 ? 0.42 : 0.0));
+placeMairieHD.setNightGlow(getNightGlowLevel());
 placeMairieHD.ready.then(() => { placeMairieHD.updateLayout?.(); shadowDirty = true; });
 
 // Avenue de la Côte d'Argent / D652 (16 bâtiments réels Street View jusqu'au parvis de l'Église Saint-Sauveur)
-const rueEglise = createRueEgliseSanguinet(scene, {
+rueEglise = createRueEgliseSanguinet(scene, {
   sampleGroundYAt,
   maxAniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
 });
+rueEglise.setNightGlow?.(getNightGlowLevel());
 // Supermarché Intermarché SUPER, Kiosque à Pizzas, bars, boutiques & lampadaires de l'Av. des Grands Lacs
 sanguinetVille = createSanguinetVilleHD(scene, {
   sampleGroundYAt,
@@ -948,7 +973,7 @@ sanguinetVille = createSanguinetVilleHD(scene, {
   buildingsData: sangBuildings,
   maxAniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
 });
-sanguinetVille.setNightGlow?.(ambIdx === 2 ? 1.0 : (ambIdx === 0 ? 0.42 : 0.0));
+sanguinetVille.setNightGlow?.(getNightGlowLevel());
 
 // Monuments HD texturés (Mairie de Sanguinet & Église Saint-Sauveur GLB Draco) : remplacent la version procédurale
 const landmarksRoot = new THREE.Group();
@@ -983,7 +1008,7 @@ const gameDisposables = [];
 {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const facadeTex = makeLandesFacadeTex(maxAniso);
-  const roofTex = makeCanalRoofTex(maxAniso);
+  const roofTex = getSharedCanalTileTextures({ variant: 'warm', maxAniso });
 
   const wallMat = new THREE.MeshStandardMaterial({
     map: facadeTex.map,
@@ -1039,6 +1064,26 @@ diffuseColor.rgb *= gndAo * eaveAo;`);
     && !isExtraCenterBuilding(b) && !isRueEgliseBuilding(b) && !isSanguinetVilleBuilding(b)
     && !isSanguinetLakesideBuilding(b) && !isPlaceMairieBuilding(b)
   );
+  const roadPtLookup = createRoadPointLookup(roadsData);
+  const realHousePlacements = [];
+  const fallbackGenBldgs = [];
+  for (let i = 0; i < genBldgs.length; i++) {
+    const placed = classifyRealHouseFootprint(genBldgs[i], {
+      sampleGroundYAt,
+      nearestRoadPointFn: roadPtLookup,
+    });
+    if (placed) realHousePlacements.push(placed);
+    else fallbackGenBldgs.push(genBldgs[i]);
+  }
+  if (realHousePlacements.length) {
+    realHouses = mountRealHouses(scene, realHousePlacements, {
+      name: 'SanguinetRealHouses3D',
+      castShadow: !IS_MOBILE,
+      receiveShadow: true,
+      maxAniso,
+    });
+    realHouses.setNightGlow(getNightGlowLevel());
+  }
   const wPos = [], wUv = [], wCol = [], wH = [], rPos = [], rUv = [], rCol = [], trPos = [], trCol = [];
   const wallTints = [
     [1.00, 0.99, 0.97], // crépi blanc chaud
@@ -1056,8 +1101,8 @@ diffuseColor.rgb *= gndAo * eaveAo;`);
     trPos.push(x0, y0, z0, x1, y1, z1, x2, y2, z2, x0, y0, z0, x2, y2, z2, x3, y3, z3);
     for (let k = 0; k < 6; k++) trCol.push(cr, cg, cb);
   };
-  for (let bIdx = 0; bIdx < genBldgs.length; bIdx++) {
-    const [cxDm, czDm, hDm, pts] = genBldgs[bIdx];
+  for (let bIdx = 0; bIdx < fallbackGenBldgs.length; bIdx++) {
+    const [cxDm, czDm, hDm, pts] = fallbackGenBldgs[bIdx];
     const cx = cxDm / 10, cz = czDm / 10, h = Math.max(2.85, Math.min(8.4, (hDm / 10) * 0.72));
     const gy = sampleGroundYAt(cx, cz) - 0.15;
     const n = pts.length >> 1;
@@ -1165,7 +1210,7 @@ diffuseColor.rgb *= gndAo * eaveAo;`);
       pushTrimQuad(chX - cp, chTop + 0.06, chZ + cp, chX + cp, chTop + 0.06, chZ + cp, chX + cp, chTop + 0.06, chZ - cp, chX - cp, chTop + 0.06, chZ - cp, 0.76, 0.42, 0.30);
     }
   }
-  gameDisposables.push(facadeTex.map, facadeTex.emissiveMap, roofTex.map, roofTex.bumpMap, wallMat, roofMat, trimMat);
+  gameDisposables.push(facadeTex.map, facadeTex.emissiveMap, wallMat, roofMat, trimMat);
   if (wPos.length) {
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
@@ -1207,13 +1252,17 @@ diffuseColor.rgb *= gndAo * eaveAo;`);
   }
 }
 
-// Forêt de Sanguinet (coordonnées en mètres + vent GPU + sous-bois landais)
+// Forêt de Sanguinet (coordonnées en mètres + vent GPU + sous-bois landais + jardins résidentiels)
 let forest = null;
+let sangTrees = [];
 if (Array.isArray(forestData) && forestData.length) {
-  const sangTrees = forestData.filter((t, i) => inSanguinet(t[0], t[1]) && (!IS_MOBILE || (i % 2 === 0)));
+  sangTrees = forestData.filter((t, i) => inSanguinet(t[0], t[1]) && (!IS_MOBILE || (i % 2 === 0)));
   forest = createSanguinetForestAndParks(scene, {
     treesData: sangTrees,
     parksData: [],
+    buildingsData: sangBuildings,
+    roadsData,
+    sampleSdfAt,
     sampleGroundYAt,
     maxAniso: Math.min(IS_MOBILE ? 2 : 8, renderer.capabilities.getMaxAnisotropy()),
   });
@@ -1222,19 +1271,21 @@ if (Array.isArray(forestData) && forestData.length) {
 
 const cullMul = IS_MOBILE ? 0.72 : 1.0;
 const gameCull = [
-  { obj: cafeDuLac.root, x: 4963, z: -306, dist: 900 * cullMul },
-  { obj: museeDuLac.root, x: MUSEE_LAC_POS.x, z: MUSEE_LAC_POS.z, dist: 950 * cullMul },
-  { obj: sanguinetCenter.root, x: 5015, z: -395, dist: 1150 * cullMul },
-  { obj: rueGrandsLacs.root, x: 4800, z: -135, dist: 1150 * cullMul },
-  { obj: leSherlock.root, x: LE_SHERLOCK_POS.x, z: LE_SHERLOCK_POS.z, dist: 1150 * cullMul },
-  { obj: sanguinetAssetsHD.root, x: PHARMACIE_POS.x, z: PHARMACIE_POS.z, dist: 1150 * cullMul },
-  { obj: rueEglise.root, x: RUE_EGLISE_CENTER.x, z: RUE_EGLISE_CENTER.z, dist: 1150 * cullMul },
-  { obj: sanguinetVille.root, x: SANGUINET_VILLE_CENTER.x, z: SANGUINET_VILLE_CENTER.z, dist: 1450 * cullMul },
-  { obj: townSidewalks.root, x: PHARMACIE_POS.x, z: PHARMACIE_POS.z, dist: 3400 },
+  { obj: cafeDuLac.root, x: 4963, z: -306, dist: 450 * cullMul },
+  { obj: museeDuLac.root, x: MUSEE_LAC_POS.x, z: MUSEE_LAC_POS.z, dist: 480 * cullMul },
+  { obj: placeMairieHD.root, x: 4935, z: -330, dist: 500 * cullMul },
+  { obj: sanguinetCenter.root, x: 5015, z: -395, dist: 560 * cullMul },
+  { obj: landmarksRoot, x: 5015, z: -405, dist: 640 * cullMul },
+  { obj: rueGrandsLacs.root, x: 4800, z: -135, dist: 620 * cullMul },
+  { obj: leSherlock.root, x: LE_SHERLOCK_POS.x, z: LE_SHERLOCK_POS.z, dist: 500 * cullMul },
+  { obj: sanguinetAssetsHD.root, x: PHARMACIE_POS.x, z: PHARMACIE_POS.z, dist: 560 * cullMul },
+  { obj: rueEglise.root, x: RUE_EGLISE_CENTER.x, z: RUE_EGLISE_CENTER.z, dist: 560 * cullMul },
+  { obj: sanguinetVille.root, x: SANGUINET_VILLE_CENTER.x, z: SANGUINET_VILLE_CENTER.z, dist: 760 * cullMul },
+  { obj: townSidewalks.root, x: PHARMACIE_POS.x, z: PHARMACIE_POS.z, dist: 900 * cullMul },
 ];
 
 // Voiture & Physique (100 % Centre-Ville HD, départ devant le Café du Lac)
-const roadPaths = [...(roadsData.main || []), ...(roadsData.local || []), ...(roadsData.service || [])]
+const roadPaths = [...(roadsData.main || []), ...(roadsData.local || []), ...(roadsData.service || []), ...(roadsData.cycle || []), ...(roadsData.foot || [])]
   .filter(p => p.length >= 2 && p.some(([x, z]) => inCenterDrive(x, z)));
 const grassLayer = createSanguinetGrassLayer(scene, {
   bounds: { x0: PLAY_BOUNDS.x0 - 140, x1: PLAY_BOUNDS.x1 + 140, z0: PLAY_BOUNDS.z0 - 140, z1: PLAY_BOUNDS.z1 + 140 },
@@ -1242,16 +1293,65 @@ const grassLayer = createSanguinetGrassLayer(scene, {
   sampleSdfAt,
   roadPaths,
   buildingsData: sangBuildings,
-  grassCount: IS_MOBILE ? 1800 : 4800,
-  flowerCount: IS_MOBILE ? 300 : 850,
+  grassCount: IS_MOBILE ? 1200 : (IS_INTEGRATED_GPU ? 3500 : 6000),
+  flowerCount: IS_MOBILE ? 180 : 480,
+  fadeRange: IS_MOBILE ? [95, 140] : [155, 225],
+});
+const grassNear = createGrassFieldNear(scene, {
+  bounds: { x0: PLAY_BOUNDS.x0 - 140, x1: PLAY_BOUNDS.x1 + 140, z0: PLAY_BOUNDS.z0 - 140, z1: PLAY_BOUNDS.z1 + 140 },
+  sampleGroundYAt,
+  sampleSdfAt,
+  roadPaths,
+  buildingsData: sangBuildings,
+  radius: IS_MOBILE ? 34 : (IS_INTEGRATED_GPU ? 42 : 55),
+  density: IS_MOBILE ? 0.5 : (IS_INTEGRATED_GPU ? 0.8 : 1.2),
+});
+if (import.meta.env.DEV) {
+  window.__grass = grassLayer;
+  window.__grassNear = grassNear;
+}
+const retroFoliage = mountRetroFoliageV2(scene, {
+  bounds: { x0: PLAY_BOUNDS.x0 - 140, x1: PLAY_BOUNDS.x1 + 140, z0: PLAY_BOUNDS.z0 - 140, z1: PLAY_BOUNDS.z1 + 140 },
+  sampleGroundYAt,
+  sampleSdfAt,
+  roadPaths,
+  buildingsData: sangBuildings,
+  maxAniso: maxAnisoTerrain,
+  isMobile: IS_MOBILE,
+});
+retroFoliage.ready?.then(() => {
+  if (csmRig) patchSceneForCsm(csmRig, retroFoliage.root);
+  shadowDirty = true;
+});
+const retroUrban = mountRetroUrbanPropsV2(scene, {
+  sampleGroundYAt,
+  roadPaths,
+  buildingsData: sangBuildings,
+  maxAniso: maxAnisoTerrain,
+  isMobile: IS_MOBILE,
+});
+retroUrban.ready?.then(() => {
+  if (csmRig) patchSceneForCsm(csmRig, retroUrban.root);
+  shadowDirty = true;
 });
 const collision = makeCollisionIndex(sangBuildings);
+// Structures sur-mesure hors emprises IGN (Fontaine Sainte-Rose & stands du marché Place de la Mairie)
+collision.addBoxCollider?.(4923.5, -286.5, 4.4, 4.4, 0, 3.8);
+for (const [sx, sz, syaw] of [
+  [4882.0, -108.0, 0.18],
+  [4876.5, -112.5, 0.18],
+  [4871.0, -117.0, 0.18],
+  [4885.5, -116.5, -1.38],
+  [4879.5, -121.0, -1.38],
+]) {
+  collision.addBoxCollider?.(sx, sz, 3.2, 2.2, syaw, 2.8);
+}
 
 // Index spatial des chaussées, bordures de trottoirs & parkings (0 allocation/frame) :
 // empêche la voiture de dépasser les trottoirs tout en la freinant réalistement au contact des bordures.
 const ROAD_GRID_CELL = 36;
 const roadGrid = new Map();
-const addRoadSegsToGrid = (lines, asphaltHW) => {
+const addRoadSegsToGrid = (lines, asphaltHW, yOff) => {
   if (!Array.isArray(lines)) return;
   for (let li = 0; li < lines.length; li++) {
     const pts = lines[li];
@@ -1259,7 +1359,7 @@ const addRoadSegsToGrid = (lines, asphaltHW) => {
     for (let k = 0; k < pts.length - 1; k++) {
       const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
       if (!inSanguinet(ax, az) && !inSanguinet(bx, bz)) continue;
-      const seg = { ax, az, bx, bz, dx: bx - ax, dz: bz - az, l2: (bx - ax) ** 2 + (bz - az) ** 2, hw: asphaltHW };
+      const seg = { ax, az, bx, bz, dx: bx - ax, dz: bz - az, l2: (bx - ax) ** 2 + (bz - az) ** 2, hw: asphaltHW, yOff };
       const x0 = Math.floor(Math.min(ax, bx) / ROAD_GRID_CELL);
       const x1 = Math.floor(Math.max(ax, bx) / ROAD_GRID_CELL);
       const z0 = Math.floor(Math.min(az, bz) / ROAD_GRID_CELL);
@@ -1275,13 +1375,13 @@ const addRoadSegsToGrid = (lines, asphaltHW) => {
     }
   }
 };
-addRoadSegsToGrid(roadsData.main, 3.55);
-addRoadSegsToGrid(roadsData.local, 2.65);
-addRoadSegsToGrid(roadsData.service, 2.15);
+addRoadSegsToGrid(roadsData.main, 3.55, 0.23);
+addRoadSegsToGrid(roadsData.local, 2.65, 0.20);
+addRoadSegsToGrid(roadsData.service, 2.15, 0.17);
 
 // Parkings & places publiques autorisés (ex. Place de la Mairie)
 const drivablePolys = [];
-for (const src of [roadsData.parkings, roadsData.plazas]) {
+for (const [src, polyYOff] of [[roadsData.parkings, 0.16], [roadsData.plazas, 0.135]]) {
   if (!Array.isArray(src)) continue;
   for (const item of src) {
     const pts = item?.pts || item;
@@ -1292,10 +1392,10 @@ for (const src of [roadsData.parkings, roadsData.plazas]) {
       if (p[1] < minZ) minZ = p[1]; if (p[1] > maxZ) maxZ = p[1];
     }
     if (!inSanguinet((minX + maxX) * 0.5, (minZ + maxZ) * 0.5)) continue;
-    drivablePolys.push({ pts, minX, maxX, minZ, maxZ });
+    drivablePolys.push({ pts, minX, maxX, minZ, maxZ, yOff: polyYOff });
   }
 }
-const inDrivablePoly = (x, z) => {
+const getDrivablePolyYOff = (x, z) => {
   for (let i = 0; i < drivablePolys.length; i++) {
     const p = drivablePolys[i];
     if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
@@ -1305,17 +1405,19 @@ const inDrivablePoly = (x, z) => {
       const xi = ring[a][0], zi = ring[a][1], xj = ring[b][0], zj = ring[b][1];
       if (((zi > z) !== (zj > z)) && (x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-9) + xi)) inside = !inside;
     }
-    if (inside) return true;
+    if (inside) return p.yOff;
   }
-  return false;
+  return null;
 };
-const curbQueryOut = { excess: 0, clampX: 0, clampZ: 0, found: false };
+const curbQueryOut = { excess: 0, clampX: 0, clampZ: 0, yOff: 0.23, found: false };
 const queryRoadCurb = (x, z, out) => {
   out.found = false;
   out.excess = 0;
-  if (inDrivablePoly(x, z)) { out.found = true; out.excess = -1; return out; }
+  out.yOff = 0.23;
+  const polyY = getDrivablePolyYOff(x, z);
+  if (polyY !== null) { out.found = true; out.excess = -1; out.yOff = polyY; return out; }
   const gx = Math.floor(x / ROAD_GRID_CELL), gz = Math.floor(z / ROAD_GRID_CELL);
-  let bestExcess = Infinity, bestDist = 0, bestPx = x, bestPz = z, bestHw = 3.55;
+  let bestExcess = Infinity, bestDist = 0, bestPx = x, bestPz = z, bestHw = 3.55, bestYOff = 0.23;
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       const arr = roadGrid.get(`${gx + dx},${gz + dz}`);
@@ -1328,7 +1430,7 @@ const queryRoadCurb = (x, z, out) => {
         const dist = Math.hypot(x - px, z - pz);
         const ex = dist - s.hw;
         if (ex < bestExcess) {
-          bestExcess = ex; bestDist = dist; bestPx = px; bestPz = pz; bestHw = s.hw;
+          bestExcess = ex; bestDist = dist; bestPx = px; bestPz = pz; bestHw = s.hw; bestYOff = s.yOff;
           out.found = true;
         }
       }
@@ -1336,6 +1438,7 @@ const queryRoadCurb = (x, z, out) => {
   }
   if (out.found) {
     out.excess = bestExcess;
+    out.yOff = bestYOff;
     const maxR = bestHw + 0.95; // limite extérieure du trottoir (ne peut pas le dépasser)
     if (bestDist > maxR && bestDist > 1e-4) {
       const k = maxR / bestDist;
@@ -1350,35 +1453,97 @@ const queryRoadCurb = (x, z, out) => {
 };
 let lastCurbBump = 0;
 let curbLift = 0;
+let roadBaseLift = 0.23;
+
+const obstacleIndex = makeObstacleIndex([], 18);
+obstacleIndex.addMany(roadsLayer.colliders);
+obstacleIndex.addMany(streetScenery.colliders);
+obstacleIndex.addMany(sanguinetVille.colliders);
+obstacleIndex.addMany(sanguinetAssetsHD.colliders);
+obstacleIndex.addMany(sanguinetCenter.colliders);
+obstacleIndex.addMany(rueEglise.colliders);
+obstacleIndex.addMany(retroUrban.colliders);
+// Ajoute aussi les troncs d'arbres forestiers dans PLAY_BOUNDS (hors chaussée)
+for (let i = 0; i < sangTrees.length; i++) {
+  const tx = sangTrees[i][0], tz = sangTrees[i][1];
+  if (!inCenterDrive(tx, tz)) continue;
+  const cbT = queryRoadCurb(tx, tz, curbQueryOut);
+  if (cbT.found && cbT.excess < 0.35) continue;
+  obstacleIndex.add(tx, tz, 0.30, 'tree');
+}
+const poleHitOut = { hit: false, pushX: 0, pushZ: 0, nx: 0, nz: 0, kind: '', count: 0 };
+const bldgHitOut = { hit: false, pushX: 0, pushZ: 0, nx: 0, nz: 0 };
+let lastPoleBump = 0;
 
 const car = vehicle('drive', '#e2b66b', true);
 scene.add(car);
 
-// Vrais faisceaux de phares SpotLight (sans shadow map pour rester verrouillé à 60 FPS)
-const headLightL = new THREE.SpotLight('#fff3d4', 0, 74, Math.PI * 0.23, 0.58, 1.35);
-const headLightR = new THREE.SpotLight('#fff3d4', 0, 74, Math.PI * 0.23, 0.58, 1.35);
-headLightL.castShadow = false;
-headLightR.castShadow = false;
-scene.add(headLightL, headLightL.target, headLightR, headLightR.target);
+// Faisceaux de phares additifs + SpotLight physique sans ombre (visible=true permanent => 0 recompilation shader runtime)
+const headBeamGroup = new THREE.Group();
+headBeamGroup.visible = false;
+scene.add(headBeamGroup);
+const headSpot = new THREE.SpotLight('#fff2d6', 0, 54, 0.54, 0.46, 1.5);
+headSpot.castShadow = false;
+scene.add(headSpot, headSpot.target);
+const beamPoolTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 114, 4, 32, 64, 62);
+  g.addColorStop(0.0, 'rgba(255, 244, 210, 0.56)');
+  g.addColorStop(0.45, 'rgba(255, 232, 178, 0.22)');
+  g.addColorStop(1.0, 'rgba(255, 224, 160, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const beamPoolGeo = new THREE.PlaneGeometry(6.4, 22.0).rotateX(-Math.PI * 0.5);
+const beamPoolMat = new THREE.MeshBasicMaterial({
+  map: beamPoolTex, transparent: true, opacity: 0, depthWrite: false,
+  blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2,
+});
+const beamPoolMesh = new THREE.Mesh(beamPoolGeo, beamPoolMat);
+beamPoolMesh.position.set(0, 0.06, 12.6);
+beamPoolMesh.renderOrder = 11;
+const beamConeGeo = new THREE.ConeGeometry(1.35, 13.5, 12, 1, true);
+beamConeGeo.translate(0, -6.75, 0);
+beamConeGeo.rotateX(-Math.PI * 0.5 + 0.08);
+const beamConeMat = new THREE.MeshBasicMaterial({
+  color: '#fff2cf', transparent: true, opacity: 0, depthWrite: false,
+  side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+});
+for (const sx of [-0.62, 0.62]) {
+  const cone = new THREE.Mesh(beamConeGeo, beamConeMat);
+  cone.position.set(sx, 0.72, 1.95);
+  headBeamGroup.add(cone);
+}
+headBeamGroup.add(beamPoolMesh);
+let headBeamLevel = 0;
 
 // Trafic routier IA concentré dans le Centre-Ville de Sanguinet
-const trafficRoads = [...(roadsData.main || []), ...(roadsData.local || [])]
-  .filter(p => p.length >= 2 && p.some(([x, z]) => inCenterDrive(x, z)));
+const trafficRoads = [
+  ...(roadsData.main || []).map(pts => ({ pts, kind: 'main' })),
+  ...(roadsData.local || []).map(pts => ({ pts, kind: 'local' })),
+].filter(r => Array.isArray(r.pts) && r.pts.length >= 2 && r.pts.some(([x, z]) => inCenterDrive(x, z)));
 const cycleRadarPaths = (roadsData.cycle || [])
   .filter(p => p.length >= 2 && inSanguinet(p[0][0], p[0][1]));
 const aiTraffic = createAiTraffic(scene, {
   roadPaths: trafficRoads,
   sampleGroundYAt,
-  maxCars: IS_MOBILE ? 8 : 16,
+  maxCars: IS_MOBILE ? 7 : 14,
 });
 
 // Vie urbaine 3D : piétons articulés sur les trottoirs + PNJ de place + cyclistes sur la Vélodyssée
 const livingWorld = createSanguinetLivingWorld(scene, {
   roadsData,
+  buildingsData: sangBuildings,
   sampleGroundYAt,
-  pedCount: IS_MOBILE ? 36 : 88,
-  cyclistCount: IS_MOBILE ? 8 : 24,
-  enableCastShadow: false,
+  pedCount: IS_MOBILE ? 28 : 44,
+  cyclistCount: IS_MOBILE ? 6 : 12,
+  carCount: 0,
+  enableCastShadow: !IS_MOBILE && !IS_INTEGRATED_GPU,
 });
 
 // Flaques d'asphalte réfléchissantes Place de la Mairie / Café du Lac (reflets ciel + soleil couchant)
@@ -1393,16 +1558,13 @@ const livingWorld = createSanguinetLivingWorld(scene, {
   pCtx.fillStyle = pg;
   pCtx.fillRect(0, 0, 128, 128);
   const pAlpha = new THREE.CanvasTexture(pCv);
-  const puddleMat = new THREE.MeshPhysicalMaterial({
+  const puddleMat = new THREE.MeshStandardMaterial({
     color: '#182433',
     alphaMap: pAlpha,
     transparent: true,
     opacity: 0.46,
     roughness: 0.12,
     metalness: 0.18,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.10,
-    reflectivity: 0.98,
     envMapIntensity: 1.6,
     depthWrite: false,
     polygonOffset: true,
@@ -1419,23 +1581,30 @@ const livingWorld = createSanguinetLivingWorld(scene, {
     [4860.0, -210.0, 2.5, 1.3, -0.72],
     [4815.0, -142.0, 2.7, 1.4, -0.74],
   ];
-  for (const [px, pz, rx, rz, rotY] of PUDDLE_SPOTS) {
-    const pm = new THREE.Mesh(puddleGeo, puddleMat);
-    pm.position.set(px, sampleGroundYAt(px, pz) + 0.055, pz);
-    pm.scale.set(rx, 1, rz);
-    pm.rotation.y = rotY;
-    pm.renderOrder = 1;
-    pm.matrixAutoUpdate = false;
-    pm.updateMatrix();
-    scene.add(pm);
-  }
+  const puddleInst = new THREE.InstancedMesh(puddleGeo, puddleMat, PUDDLE_SPOTS.length);
+  const _pmDummy = new THREE.Object3D();
+  PUDDLE_SPOTS.forEach(([px, pz, rx, rz, rotY], idx) => {
+    _pmDummy.position.set(px, sampleGroundYAt(px, pz) + 0.055, pz);
+    _pmDummy.rotation.set(0, rotY, 0);
+    _pmDummy.scale.set(rx, 1, rz);
+    _pmDummy.updateMatrix();
+    puddleInst.setMatrixAt(idx, _pmDummy.matrix);
+  });
+  puddleInst.instanceMatrix.needsUpdate = true;
+  puddleInst.renderOrder = 1;
+  puddleInst.matrixAutoUpdate = false;
+  puddleInst.updateMatrix();
+  scene.add(puddleInst);
   gameDisposables.push(pAlpha, puddleMat, puddleGeo);
 }
 
-// Synthétiseur audio procédural Web Audio (moteur, turbo, drift, klaxon & chrono)
+// Synthétiseur audio procédural Web Audio (moteur, turbo, drift, klaxon & chrono) + Audio 3D spatialisé Three.js (chocs)
 const gameAudio = createGameAudio();
+const spatialAudio = createSpatialVehicleAudio({ camera, scene, enableEngine: false });
+spatialAudio.setMuted(!gameAudio.isEnabled());
+spatialAudio.setActive(true);
 
-// Défi Chrono GTA · Tour de la Mairie (multi-tours), Grand Tour de Sanguinet (7 balises) & Missions Express GTA
+// Mode Chrono · Tour de la Mairie (multi-tours) & Grand Tour de Sanguinet (7 balises)
 const raceHudEl = $('race-hud');
 const raceStepEl = $('race-step');
 const raceTargetEl = $('race-target');
@@ -1446,29 +1615,13 @@ const raceLastRowEl = $('race-last-row');
 const raceLastEl = $('race-last');
 const raceDeltaEl = $('race-delta');
 const raceCompassArrowEl = $('race-compass-arrow');
-const gtaCashEl = $('gta-cash');
-const gtaTreasuresEl = $('gta-treasures');
-const gtaMissionsDoneEl = $('gta-missions-done');
-const driftBadgeEl = $('drift-badge');
-
-const syncGtaStatsHud = prog => {
-  if (!prog) return;
-  if (gtaCashEl) gtaCashEl.textContent = `${prog.cash.toLocaleString('fr-FR')} €`;
-  if (gtaTreasuresEl) gtaTreasuresEl.textContent = `🏄 ${prog.treasuresFound ?? prog.treasures ?? 0}/${prog.totalTreasures ?? 12}`;
-  if (gtaMissionsDoneEl) gtaMissionsDoneEl.textContent = `📦 ${prog.completedCount ?? 0}`;
-};
-
-let gtaMissions = null;
 
 const syncRaceButtons = () => {
   const actRace = checkpointRace.isActive();
-  const actMission = Boolean(gtaMissions?.isActive());
   const cid = checkpointRace.getCircuitId();
   $('btn-race')?.classList.toggle('active', actRace && cid === 'mairie');
   $('btn-grand-tour')?.classList.toggle('active', actRace && cid === 'grand_tour');
-  $('btn-mission')?.classList.toggle('active', actMission);
-  raceHudEl?.classList.toggle('active', actRace || actMission);
-  raceHudEl?.classList.toggle('mission', actMission);
+  raceHudEl?.classList.toggle('active', actRace);
 };
 
 const checkpointRace = createCheckpointRace(scene, {
@@ -1476,13 +1629,18 @@ const checkpointRace = createCheckpointRace(scene, {
   sampleGroundYAt,
   onCheckpoint: ({ circuitId, lap, nextIdx, nextName, total }) => {
     gameAudio.checkpoint(nextIdx, total);
-    const prefix = circuitId === 'mairie' ? `🔄 Tour ${lap} · ${nextIdx + 1}/${total}` : `🏁 Étape ${nextIdx + 1}/${total}`;
+    const prefix = circuitId === 'mairie' ? `Tour ${lap} · ${nextIdx + 1}/${total}` : `Étape ${nextIdx + 1}/${total}`;
     showToast(`${prefix} · ${nextName}`);
   },
   onLapComplete: ({ lap, lapTime, bestTime, delta, isNewBest }) => {
     if (isNewBest) gameAudio.victory();
     else gameAudio.checkpoint(5, 6);
-    gtaMissions?.addCash(isNewBest ? 200 : 100, 'Tour de la Mairie');
+    submitArcadeScore({
+      boardId: 'tour_mairie',
+      metricValue: lapTime,
+      lowerIsBetter: true,
+      vehicleLabel: GARAGE_CARS[curCarIdx]?.label || 'Voiture',
+    });
     const txt = formatRaceTime(lapTime);
     if (raceBestEl) raceBestEl.textContent = `Record : ${formatRaceTime(bestTime)}`;
     if (raceLastRowEl && raceLastEl && raceDeltaEl) {
@@ -1498,51 +1656,26 @@ const checkpointRace = createCheckpointRace(scene, {
     }
     showToast(
       isNewBest
-        ? `🏆 RECORD Tour de la Mairie (Tour ${lap}) : ${txt} · +200 € !`
-        : `🏁 Tour ${lap} en ${txt} (${formatRaceDelta(delta)}) · +100 €`
+        ? `Record Tour de la Mairie (Tour ${lap}) : ${txt}`
+        : `Tour ${lap} en ${txt} (${formatRaceDelta(delta)})`
     );
   },
   onFinish: ({ time, bestTime, isNewBest }) => {
     gameAudio.victory();
-    gtaMissions?.addCash(isNewBest ? 500 : 300, 'Grand Tour de Sanguinet');
+    submitArcadeScore({
+      boardId: 'grand_tour',
+      metricValue: time,
+      lowerIsBetter: true,
+      vehicleLabel: GARAGE_CARS[curCarIdx]?.label || 'Voiture',
+    });
     syncRaceButtons();
     const txt = formatRaceTime(time);
-    showToast(isNewBest ? `🏆 Record Grand Tour : ${txt} · +500 € !` : `🏁 Grand Tour en ${txt} · +300 €`);
+    showToast(isNewBest ? `Record Grand Tour : ${txt}` : `Grand Tour en ${txt}`);
   },
 });
-
-gtaMissions = createGtaMissionsAndTreasures(scene, {
-  roadPaths: trafficRoads,
-  sampleGroundYAt,
-  onPickup: ({ dropName, parSec }) => {
-    gameAudio.checkpoint(1, 2);
-    showToast(`📦 Colis récupéré ! Livre vite vers ${dropName} (${parSec}s pour le bonus)`);
-  },
-  onDeliveryComplete: ({ totalReward, speedBonus, streak, nextPickup }) => {
-    gameAudio.victory();
-    syncGtaStatsHud(gtaMissions.getProgress());
-    const bonusTxt = speedBonus > 0 ? ` (dont +${speedBonus} € chrono)` : '';
-    showToast(`✅ Livraison réussie · +${totalReward} €${bonusTxt} · Série ×${streak} → Prochain : ${nextPickup}`);
-  },
-  onTreasureFound: ({ name, found, total, reward }) => {
-    gameAudio.victory();
-    syncGtaStatsHud(gtaMissions.getProgress());
-    showToast(`🏄 Trésor du Centre-Ville (${found}/${total}) · ${name} · +${reward} € !`);
-  },
-  onCashChange: prog => syncGtaStatsHud(prog),
-});
-syncGtaStatsHud(gtaMissions.getProgress());
-
-const gtaFun = createGtaFunMode(scene, {
-  sampleGroundYAt,
-  onCash: (amt, reason) => gtaMissions?.addCash(amt, reason),
-  onToast: showToast,
-});
-const wantedStarsEl = $('wanted-stars');
-let lastWantedShown = -1;
 
 const player = new THREE.Vector3();
-let speed = 0, heading = 0, camMode = 0, headlights = false, curCarIdx = 0;
+let speed = 0, heading = 0, camMode = 0, headlights = false, curCarIdx = 2;
 let camOrbitYaw = 0, camOrbitPitch = 0, camDrag = false, camDragX = 0, camDragY = 0, camDragIdle = 99;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.button !== 0 || e.pointerType === 'touch') return;
@@ -1569,12 +1702,12 @@ const keys = new Set();
 
 const resetToCafe = () => {
   const n = nearestRoad(4950, -304, roadPaths);
-  player.set(n.x, sampleGroundYAt(n.x, n.z) + 0.08, n.z);
+  player.set(n.x, sampleGroundYAt(n.x, n.z) + 0.23, n.z);
   heading = n.heading;
   speed = 0;
   camOrbitYaw = 0;
   camOrbitPitch = 0;
-  showToast('☕ Départ devant le Café du Lac !');
+  showToast('Départ devant le Café du Lac');
 };
 resetToCafe();
 
@@ -1594,7 +1727,7 @@ const skidPool = Array.from({ length: 120 }, () => {
     })
   );
   m.visible = false;
-  m.renderOrder = 1;
+  m.renderOrder = 9;
   scene.add(m);
   return { m, life: 0 };
 });
@@ -1641,17 +1774,17 @@ const playHorn = () => {
 
 const toggleSound = () => {
   const on = gameAudio.toggle();
+  spatialAudio.setMuted(!on);
   const btn = $('btn-sound');
   if (btn) {
-    btn.textContent = on ? '🔊' : '🔇';
     btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
   }
-  showToast(on ? '🔊 Audio moteur & klaxon activé' : '🔇 Audio coupé');
+  showToast(on ? 'Audio moteur et effets 3D activés' : 'Audio coupé');
 };
 
 const toggleRace = (circuitId = 'mairie') => {
   gameAudio.unlock();
-  if (gtaMissions.isActive()) gtaMissions.stop();
   const started = checkpointRace.toggle(circuitId);
   syncRaceButtons();
   if (raceLastRowEl) raceLastRowEl.style.display = 'none';
@@ -1662,30 +1795,16 @@ const toggleRace = (circuitId = 'mairie') => {
     if (circuitId === 'mairie') {
       // Positionne proprement sur la ligne de départ devant le Café du Lac face à la Pharmacie si loin de la boucle
       if (Math.hypot(player.x - 4948.3, player.z + 301.0) > 160) {
-        player.set(4948.3, sampleGroundYAt(4948.3, -301.0) + 0.08, -301.0);
+        player.set(4948.3, sampleGroundYAt(4948.3, -301.0) + 0.23, -301.0);
         heading = Math.atan2(4933.0 - 4948.3, -327.3 - (-301.0));
         speed = 0;
       }
-      showToast('🏁 Chrono Tour de la Mairie lancé ! Enchaîne les tours → Pharmacie');
+      showToast('Chrono Tour de la Mairie lancé · Cap sur la Pharmacie');
     } else {
-      showToast('🗺️ Grand Tour de Sanguinet lancé ! Suis la flèche 3D → Musée du Lac');
+      showToast('Grand Tour de Sanguinet lancé · Cap sur le Musée du Lac');
     }
   } else {
-    showToast('🏁 Chrono arrêté');
-  }
-};
-
-const toggleMission = () => {
-  gameAudio.unlock();
-  if (checkpointRace.isActive()) checkpointRace.stop();
-  const started = gtaMissions.toggle();
-  syncRaceButtons();
-  if (raceLastRowEl) raceLastRowEl.style.display = 'none';
-  if (started) {
-    gameAudio.startRace();
-    showToast('🍕 Mission Express activée ! Suis la flèche rose vers le retrait');
-  } else {
-    showToast('🍕 Mission Express arrêtée');
+    showToast('Chrono arrêté');
   }
 };
 
@@ -1693,16 +1812,18 @@ const toggleMission = () => {
 const carBtns = [...document.querySelectorAll('.car-btn')];
 const paintBtns = [...document.querySelectorAll('.swatch')];
 
-const selectCar = idx => {
+const selectCar = (idx, silent = false) => {
   curCarIdx = ((idx % GARAGE_CARS.length) + GARAGE_CARS.length) % GARAGE_CARS.length;
   const spec = car.userData?.setCarModel?.(curCarIdx) || GARAGE_CARS[0];
   if ($('car-name')) $('car-name').textContent = spec.label;
   carBtns.forEach(b => b.classList.toggle('active', +b.dataset.car === curCarIdx));
   shadowDirty = true;
   setTimeout(() => { shadowDirty = true; }, 450);
-  gtaFun?.clearWanted?.('🚗 Nouveau véhicule ! La Gendarmerie a perdu ta trace.');
-  showToast(`🚗 ${spec.label}`);
+  if (!silent) {
+    showToast(`Véhicule : ${spec.label}`);
+  }
 };
+selectCar(2, true);
 $('garage-dock')?.addEventListener('click', e => {
   const carBtn = e.target.closest('.car-btn');
   if (carBtn) {
@@ -1715,8 +1836,7 @@ $('garage-dock')?.addEventListener('click', e => {
   if (paintBtn) {
     paintBtns.forEach(x => x.classList.toggle('active', x === paintBtn));
     car.userData?.setCarPaint?.(paintBtn.dataset.paint || null);
-    gtaFun?.clearWanted?.();
-    showToast(`🎨 Peinture : ${paintBtn.title}`);
+    showToast(`Peinture : ${paintBtn.title}`);
   }
 });
 $('btn-garage-toggle')?.addEventListener('click', () => {
@@ -1725,8 +1845,8 @@ $('btn-garage-toggle')?.addEventListener('click', () => {
 });
 
 const updateInteriorLight = () => {
-  // Midi Landes = 0.45, Vice City = 1.25, Nuit Néon = 2.3 (boosté quand phares allumés)
-  const base = ambIdx === 2 ? 2.35 : (ambIdx === 0 ? 1.25 : 0.45);
+  // Midi Landes = 0.45, Golden Hour = 1.25, Nuit Néon = 2.3 (boosté quand phares allumés)
+  const base = ambIdx === 2 ? 2.35 : (ambIdx === 1 ? 1.25 : 0.45);
   car.userData?.setInteriorLighting?.(headlights ? Math.max(base, 1.85) : base);
 };
 
@@ -1735,12 +1855,12 @@ const toggleLights = () => {
   car.userData?.setHeadlights?.(headlights);
   updateInteriorLight();
   $('btn-lights')?.classList.toggle('active', headlights);
-  showToast(headlights ? '💡 Phares & habitacle allumés' : '💡 Phares éteints');
+  showToast(headlights ? 'Phares et habitacle allumés' : 'Phares éteints');
 };
 
 const cycleCam = () => {
   camMode = (camMode + 1) % 3;
-  showToast(['🎥 Vue poursuite GTA', '🎥 Vue capot', '🎥 Vue hélico'][camMode]);
+  showToast(['Vue poursuite', 'Vue capot', 'Vue aérienne'][camMode]);
 };
 const cycleTime = () => {
   applyAmbience(ambIdx + 1);
@@ -1752,14 +1872,19 @@ const cycleTime = () => {
   updateInteriorLight();
 };
 
-$('btn-mission')?.addEventListener('click', toggleMission);
 $('btn-race')?.addEventListener('click', () => toggleRace('mairie'));
 $('btn-sound')?.addEventListener('click', toggleSound);
 $('btn-time')?.addEventListener('click', cycleTime);
 const toggleBloom = () => {
-  bloomEnabled = !bloomEnabled;
-  showToast(bloomEnabled ? '✨ Bloom cinématique activé' : '✨ Bloom désactivé (rendu direct)');
+  userBloomOverride = !bloomEnabled;
+  bloomEnabled = userBloomOverride;
+  $('btn-bloom')?.classList.toggle('active', bloomEnabled);
+  if (bloomEnabled && !composer) initPostProcessing();
+  showToast(bloomEnabled
+    ? (gtaoPass ? 'Post-FX (GTAO + Bloom) activé' : 'Bloom cinématique activé')
+    : 'Post-FX désactivé (rendu direct)');
 };
+$('btn-bloom')?.addEventListener('click', toggleBloom);
 updateInteriorLight();
 
 addEventListener('keydown', e => {
@@ -1770,7 +1895,6 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyG') selectCar(curCarIdx + 1);
   else if (/^Digit[1-9]$/.test(e.code)) selectCar(Number(e.code.slice(5)) - 1);
-  else if (e.code === 'KeyE') toggleMission();
   else if (e.code === 'KeyF') toggleRace('mairie');
   else if (e.code === 'KeyM') toggleSound();
   else if (e.code === 'KeyV') cycleCam();
@@ -1778,7 +1902,6 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyL') toggleLights();
   else if (e.code === 'KeyB') toggleBloom();
   else if (e.code === 'KeyH') playHorn();
-  else if (e.code === 'KeyN') gtaFun.cycleRadio();
   else if (e.code === 'KeyR') resetToCafe();
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -1864,9 +1987,18 @@ if (touchRoot) {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (csmRig) {
+    csmRig.updateFrustums();
+    shadowDirty = true;
+  }
+  const pr = Math.min(devicePixelRatio, MAX_PR);
+  renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
-  bloomPass.resolution.set(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5)));
+  if (composer && bloomPass) {
+    composer.setPixelRatio(pr);
+    composer.setSize(innerWidth, innerHeight);
+    bloomPass.resolution.set(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5)));
+  }
 });
 
 // Mini-radar GTA (dessiné à 15 Hz sur un canvas 220×220)
@@ -1924,27 +2056,6 @@ const drawRadar = () => {
     rCtx.beginPath(); rCtx.arc(rx, ry, 4, 0, Math.PI * 2); rCtx.fill();
   }
 
-  // Trésors des Landes non encore ramassés (losanges dorés)
-  const trList = gtaMissions.getTreasures();
-  rCtx.fillStyle = '#fde047';
-  rCtx.strokeStyle = '#78350f';
-  rCtx.lineWidth = 1.1;
-  for (let i = 0; i < trList.length; i++) {
-    const tr = trList[i];
-    if (tr.collected) continue;
-    const rx = cx + (tr.x - player.x) * scale;
-    const ry = cy + (tr.z - player.z) * scale;
-    if (rx < 5 || rx > W - 5 || ry < 5 || ry > H - 5) continue;
-    rCtx.beginPath();
-    rCtx.moveTo(rx, ry - 4.2);
-    rCtx.lineTo(rx + 3.6, ry);
-    rCtx.lineTo(rx, ry + 4.2);
-    rCtx.lineTo(rx - 3.6, ry);
-    rCtx.closePath();
-    rCtx.fill();
-    rCtx.stroke();
-  }
-
   // Cyclistes Vélodyssée sur le mini-radar (points émeraude)
   const cycPos = livingWorld.getCyclistPositions();
   rCtx.fillStyle = '#34d399';
@@ -1970,34 +2081,6 @@ const drawRadar = () => {
     rCtx.arc(rx, ry, 3.1, 0, Math.PI * 2);
     rCtx.fill();
     rCtx.stroke();
-  }
-
-  // Balise Mission Express active (magenta retrait / cyan livraison)
-  if (lastMissionState && lastMissionState.active) {
-    const rawDx = (lastMissionState.targetX - player.x) * scale;
-    const rawDy = (lastMissionState.targetZ - player.z) * scale;
-    const maxR = W * 0.44;
-    const mag = Math.hypot(rawDx, rawDy);
-    const clampK = mag > maxR ? maxR / mag : 1;
-    const tx = cx + rawDx * clampK;
-    const ty = cy + rawDy * clampK;
-    const mCol = lastMissionState.stage === 'dropoff' ? '#38bdf8' : '#f472b6';
-
-    rCtx.strokeStyle = mCol;
-    rCtx.lineWidth = 1.7;
-    rCtx.setLineDash([4, 4]);
-    rCtx.beginPath();
-    rCtx.moveTo(cx, cy);
-    rCtx.lineTo(tx, ty);
-    rCtx.stroke();
-    rCtx.setLineDash([]);
-
-    const pulseR = 6.2 + Math.sin(timer.getElapsed() * 6.8) * 2.1;
-    rCtx.strokeStyle = mCol;
-    rCtx.lineWidth = 2.3;
-    rCtx.beginPath(); rCtx.arc(tx, ty, pulseR, 0, Math.PI * 2); rCtx.stroke();
-    rCtx.fillStyle = '#ffffff';
-    rCtx.beginPath(); rCtx.arc(tx, ty, 3.6, 0, Math.PI * 2); rCtx.fill();
   }
 
   // Balise checkpoint actif (avec tracé boucle Tour de la Mairie + clamp sur le bord du radar si loin)
@@ -2055,15 +2138,6 @@ const drawRadar = () => {
   rCtx.restore();
 };
 
-const preloadGtaHeroImages = Promise.all(
-  ['./images/gta_sanguinet_title.webp', './images/gta_sanguinet_menu.webp'].map(src => new Promise(res => {
-    const img = new Image();
-    img.src = src;
-    if (img.decode) img.decode().then(res, res);
-    else { img.onload = res; img.onerror = res; }
-  }))
-);
-
 setLoad('Prêt !', 1);
 const splashEl = $('gta-splash');
 const menuEl = $('gta-menu');
@@ -2073,6 +2147,16 @@ const openMenu = () => {
   menuPhase = 'menu';
   splashEl?.classList.remove('show');
   menuEl?.classList.add('show');
+  const best = checkpointRace.getBestTime('mairie');
+  if ($('menu-race-best')) {
+    $('menu-race-best').textContent = best ? `Record : ${formatRaceTime(best)}` : 'Pas encore de record';
+  }
+  if (camera.fov !== 56) {
+    camera.fov = 56;
+    curFov = 56;
+    camera.updateProjectionMatrix();
+  }
+  $('menu-play')?.focus();
   gameAudio.unlock();
 };
 
@@ -2082,18 +2166,15 @@ const startDriving = (mode = 'free') => {
   menuEl?.classList.remove('show');
   shadowDirty = true;
   gameAudio.unlock();
-  if (mode === 'mission') {
-    if (!gtaMissions.isActive()) toggleMission();
-  } else if (mode === 'race') {
+  if (mode === 'race') {
     if (!checkpointRace.isActive()) toggleRace('mairie');
   } else {
-    showToast('🏄 Bienvenue au Centre-Ville de Sanguinet !');
+    showToast('Bienvenue au Centre-Ville de Sanguinet');
   }
 };
 
 splashEl?.addEventListener('click', openMenu);
 $('menu-play')?.addEventListener('click', () => startDriving('free'));
-$('menu-mission')?.addEventListener('click', () => startDriving('mission'));
 $('menu-race')?.addEventListener('click', () => startDriving('race'));
 $('btn-menu')?.addEventListener('click', () => {
   if (menuPhase === 'menu') startDriving('free');
@@ -2103,7 +2184,23 @@ window.addEventListener('keydown', e => {
   if (menuPhase === 'splash' && (e.code === 'Enter' || e.code === 'Space')) {
     e.preventDefault();
     openMenu();
+  } else if (menuPhase === 'menu' && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+    const signs = [...(menuEl?.querySelectorAll('.menu-sign') || [])];
+    if (!signs.length) return;
+    e.preventDefault();
+    const cur = signs.indexOf(document.activeElement);
+    const dir = e.code === 'ArrowDown' ? 1 : -1;
+    const next = cur < 0 ? 0 : (cur + dir + signs.length) % signs.length;
+    signs[next]?.focus();
   } else if (menuPhase === 'menu' && (e.code === 'Enter' || e.code === 'Space')) {
+    const active = document.activeElement;
+    if (active?.classList?.contains('menu-sign')) {
+      if (e.code === 'Space' && active.tagName === 'A') {
+        e.preventDefault();
+        active.click();
+      }
+      return;
+    }
     e.preventDefault();
     startDriving('free');
   } else if (e.code === 'Escape') {
@@ -2128,25 +2225,67 @@ const timer = new THREE.Timer();
 timer.connect(document);
 let placeTick = 0, radarTick = 0;
 let lastShX = 1e9, lastShZ = 1e9, lastShYaw = 1e9, lastShTime = -1;
+let lastCamShX = 1e9, lastCamShZ = 1e9, lastCsmFov = 56;
+let csmSweepTimer = 0, csmSweepCount = 0;
 let curFov = 56;
-let perfAvgDt = 0.016, perfCheckT = 0;
-let dynPr = Math.min(devicePixelRatio, IS_MOBILE ? 1.15 : 1.5);
+let perfAvgDt = 0.016, perfCheckT = 0, gtaoSlowStreak = 0;
+let dynPr = Math.min(devicePixelRatio, MAX_PR);
 const maxPr = dynPr;
 const minPr = IS_MOBILE ? 0.72 : 1.0;
+let pendingPr = null;
 let lastRaceState = null;
-let lastMissionState = null;
-let driftBank = 0;
-let driftQuiet = 0;
 
 // Précompilation asynchrone des shaders + décodage des visuels GTA VI avant d'afficher l'écran titre (0 flash, 0 saccade)
 car.position.copy(player);
 car.rotation.y = heading;
 camera.position.set(player.x - Math.sin(heading) * 7.4, player.y + 2.95, player.z - Math.cos(heading) * 7.4);
 camera.lookAt(player.x + Math.sin(heading) * 5.5, player.y + 1.25, player.z + Math.cos(heading) * 5.5);
-await Promise.all([renderer.compileAsync(scene, camera), preloadGtaHeroImages]);
-// 1re image pré-rendue en coulisse pour que le passage Menu -> Jeu soit 100 % instantané
+camera.updateMatrixWorld();
+if (csmRig) {
+  patchSceneForCsm(csmRig, scene);
+  csmRig.update();
+  for (let i = 0; i < csmRig.lights.length; i++) csmRig.lights[i].target.updateMatrixWorld();
+}
+const CINE_CENTER = new THREE.Vector3(4985, 0, -360); // entre la Mairie, le Café du Lac et l'église
+const cineLook = new THREE.Vector3();
+let cineShadowT = 0;
+const updateCinematic = (t, dt) => {
+  const ang = 0.6 + t * 0.045;
+  const rad = 135 + Math.sin(t * 0.07) * 18;
+  const gy = sampleGroundYAt(CINE_CENTER.x, CINE_CENTER.z);
+  camera.position.set(
+    CINE_CENTER.x + Math.cos(ang) * rad,
+    gy + 46 + Math.sin(t * 0.11) * 6,
+    CINE_CENTER.z + Math.sin(ang) * rad
+  );
+  cineLook.set(CINE_CENTER.x, gy + 9, CINE_CENTER.z);
+  camera.lookAt(cineLook);
+  camera.updateMatrixWorld();
+  if ((cineShadowT += dt) > 0.12) {
+    cineShadowT = 0;
+    if (csmRig) {
+      csmRig.update();
+      for (let i = 0; i < csmRig.lights.length; i++) csmRig.lights[i].target.updateMatrixWorld();
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+};
+
+await Promise.all([
+  renderer.compileAsync(scene, camera),
+  bloomEnabled ? initPostProcessing() : Promise.resolve(),
+]);
+// 1re image pré-rendue en coulisse sur l'orbite cinématique pour un fondu instantané
+if (camera.fov !== 56) {
+  camera.fov = 56;
+  curFov = 56;
+  camera.updateProjectionMatrix();
+}
+updateCinematic(0, 1);
+grassNear.update(0, null, sunVec, AMBIENCES[ambIdx].sunCol, CINE_CENTER);
+if (csmRig) patchSceneForCsm(csmRig, grassNear.group);
 renderer.shadowMap.needsUpdate = true;
-if (bloomEnabled) composer.render();
+if (bloomEnabled && composer) composer.render();
 else renderer.render(scene, camera);
 $('load-game')?.classList.add('done');
 menuPhase = 'splash';
@@ -2154,14 +2293,31 @@ splashEl?.classList.add('show');
 
 renderer.setAnimationLoop(now => {
   timer.update(now);
-  // Économise 100 % du GPU tant que l'écran titre / menu GTA VI plein écran recouvre le canvas
+  if (menuPhase === 'splash' || menuPhase === 'menu') {
+    const cdt = Math.min(timer.getDelta(), 0.05);
+    const ct = timer.getElapsed();
+    if (gameWaterUniforms) gameWaterUniforms.uTime.value = ct;
+    if (sky.visible && sky.material.uniforms.time) sky.material.uniforms.time.value = ct;
+    if (forest) forest.updateWind(ct);
+    grassLayer.update(ct, null, sunVec, AMBIENCES[ambIdx].sunCol);
+    grassNear.update(ct, null, sunVec, AMBIENCES[ambIdx].sunCol, CINE_CENTER);
+    updateCinematic(ct, cdt);
+    if (bloomEnabled && composer) composer.render();
+    else renderer.render(scene, camera);
+    return;
+  }
   if (menuPhase !== 'playing') return;
   const dt = Math.min(timer.getDelta(), 0.05);
   const elapsedSec = timer.getElapsed();
   if (gameWaterUniforms) gameWaterUniforms.uTime.value = elapsedSec;
   if (sky.visible && sky.material.uniforms.time) sky.material.uniforms.time.value = elapsedSec;
   if (forest) forest.updateWind(elapsedSec);
-  grassLayer.update(elapsedSec);
+  grassLayer.update(elapsedSec, player, sunVec, AMBIENCES[ambIdx].sunCol);
+  grassNear.update(elapsedSec, player, sunVec, AMBIENCES[ambIdx].sunCol);
+  if (import.meta.env.DEV) {
+    const nc = grassNear.getCounts();
+    document.body.dataset.grassDebug = `${grassLayer.counts.grass}|${nc.cells}|${nc.tufts}`;
+  }
   if (genericWallMat && Math.abs(genericWallMat.emissiveIntensity - windowGlowTarget) > 0.002) {
     genericWallMat.emissiveIntensity += (windowGlowTarget - genericWallMat.emissiveIntensity) * (1 - Math.exp(-dt * 3.5));
   }
@@ -2187,44 +2343,121 @@ renderer.setAnimationLoop(now => {
     heading += steer * turnRate * dt;
   }
 
-  const nxP = player.x + Math.sin(heading) * speed * dt;
-  const nzP = player.z + Math.cos(heading) * speed * dt;
-
+  const cSzPhys = car.userData?.getCarSize?.();
+  const carHalfW = Math.max(0.58, (cSzPhys?.w || 1.85) * 0.46);
+  const carHalfL = Math.max(1.15, (cSzPhys?.l || spec.len || 4.4) * 0.47);
+  const moveDist = Math.abs(speed * dt);
+  const subSteps = Math.max(1, Math.min(8, Math.ceil(moveDist / 0.40)));
+  const subDt = dt / subSteps;
   let wantCurbLift = 0;
-  if (nxP < PLAY_BOUNDS.x0 || nxP > PLAY_BOUNDS.x1 || nzP < PLAY_BOUNDS.z0 || nzP > PLAY_BOUNDS.z1) {
-    speed *= -0.35;
-    showToast('🏛️ Fin du Centre-Ville · Demi-tour !');
-  } else if (sampleSdfAt(nxP, nzP) > 1.2) {
-    speed *= -0.35;
-    showToast('🌊 Oups, la voiture ne flotte pas !');
-  } else if (collision(nxP, nzP, 1.15)) {
-    if (Math.abs(speed) > 4.5) gameAudio.bump(Math.min(1, Math.abs(speed) / 18));
-    speed *= -0.25;
-    if (driftBank > 0) { driftBank = 0; driftBadgeEl?.classList.remove('show'); }
-  } else {
+
+  for (let step = 0; step < subSteps; step++) {
+    const nxP = player.x + Math.sin(heading) * speed * subDt;
+    const nzP = player.z + Math.cos(heading) * speed * subDt;
+
+    if (nxP < PLAY_BOUNDS.x0 || nxP > PLAY_BOUNDS.x1 || nzP < PLAY_BOUNDS.z0 || nzP > PLAY_BOUNDS.z1) {
+      speed *= -0.35;
+      showToast('Fin du centre-ville · Demi-tour');
+      break;
+    }
+    if (sampleSdfAt(nxP, nzP) > 1.2) {
+      speed *= -0.35;
+      showToast('Bord du lac · La voiture ne flotte pas');
+      break;
+    }
     // Contention & ralentissement réaliste sur les bordures de trottoirs (impossible de sortir hors trottoir)
+    let candX = nxP, candZ = nzP;
     const cb = queryRoadCurb(nxP, nzP, curbQueryOut);
     if (cb.found && cb.excess > 0.0) {
       if (cb.excess > 1.35) {
         // Bloque le dépassement lointain du trottoir en glissant le long de la bordure sans brider à basse vitesse sur route
-        player.x = cb.clampX;
-        player.z = cb.clampZ;
-        speed *= Math.exp(-dt * 3.8);
-        wantCurbLift = 0.11;
+        candX = cb.clampX;
+        candZ = cb.clampZ;
+        speed *= Math.exp(-subDt * 3.8);
+        wantCurbLift = 0.13;
         if (Math.abs(speed) > 12 && elapsedSec - lastCurbBump > 0.65) {
           lastCurbBump = elapsedSec;
           gameAudio.bump(0.32);
         }
       } else {
         // Roues mordant légèrement le trottoir : légère friction naturelle sans plafond de vitesse
-        player.x = nxP;
-        player.z = nzP;
-        speed *= Math.exp(-dt * 1.1);
-        wantCurbLift = 0.10 * Math.min(1, cb.excess / 0.55);
+        speed *= Math.exp(-subDt * 1.1);
+        wantCurbLift = 0.13 * Math.min(1, cb.excess / 0.55);
       }
+    }
+
+    // Résolution SAT OBB continue contre toutes les façades & porches (glissement latéral + rebond franc de face)
+    if (collision.resolveBuildingOBB) {
+      const bh = collision.resolveBuildingOBB(candX, candZ, heading, carHalfW, carHalfL, 0.36, bldgHitOut);
+      if (bh.hit) {
+        candX += bh.pushX;
+        candZ += bh.pushZ;
+        const absSpd = Math.abs(speed);
+        const vx = Math.sin(heading) * speed;
+        const vz = Math.cos(heading) * speed;
+        const vn = vx * bh.nx + vz * bh.nz;
+        const headOnRatio = absSpd > 0.05 ? Math.abs(vn) / absSpd : 1;
+        if (absSpd > 2.4 && elapsedSec - lastPoleBump > 0.25) {
+          lastPoleBump = elapsedSec;
+          const imp = Math.min(1, absSpd / 18);
+          gameAudio.bump(imp);
+          spatialAudio.playImpactAt(
+            candX + Math.sin(heading) * carHalfL,
+            player.y + 0.65,
+            candZ + Math.cos(heading) * carHalfL,
+            imp,
+          );
+        }
+        if (vn < 0) {
+          if (headOnRatio > 0.55) {
+            player.x = candX;
+            player.z = candZ;
+            speed = absSpd > 3.5 ? -speed * 0.24 : 0;
+            break;
+          }
+          speed *= 0.78;
+        }
+      }
+    } else if (collision(candX, candZ, 1.15)) {
+      if (Math.abs(speed) > 4.5) gameAudio.bump(Math.min(1, Math.abs(speed) / 18));
+      speed *= -0.25;
+      break;
+    }
+
+    // Collision OBB voiture vs poteaux / lampadaires / potelets / panneaux / arbres
+    const ph = obstacleIndex.resolveCarOBB(candX, candZ, heading, carHalfW, carHalfL, poleHitOut);
+    if (ph.hit) {
+      const resX = candX + ph.pushX;
+      const resZ = candZ + ph.pushZ;
+      const hitBldg = collision.hitsOBB ? collision.hitsOBB(resX, resZ, heading, carHalfW, carHalfL, 0.32) : collision(resX, resZ, 1.05);
+      if (!hitBldg) {
+        player.x = resX;
+        player.z = resZ;
+      }
+      const absSpd = Math.abs(speed);
+      const vx = Math.sin(heading) * speed;
+      const vz = Math.cos(heading) * speed;
+      const vn = vx * ph.nx + vz * ph.nz;
+      const headOnRatio = absSpd > 0.05 ? Math.abs(vn) / absSpd : 1;
+      if (vn < 0) {
+        if (headOnRatio > 0.52) {
+          speed = absSpd > 3.5 ? -speed * 0.24 : 0;
+        } else {
+          speed *= 0.68;
+          const sideSign = Math.sign(Math.cos(heading) * ph.nx - Math.sin(heading) * ph.nz);
+          heading += sideSign * Math.min(0.14, absSpd * 0.004) * Math.sign(speed || 1);
+        }
+      }
+      if (absSpd > 2.2 && elapsedSec - lastPoleBump > 0.28) {
+        lastPoleBump = elapsedSec;
+        const imp = Math.min(1, absSpd / 16);
+        gameAudio.bump(imp);
+        spatialAudio.playImpactAt(player.x, player.y + 0.6, player.z, imp);
+      }
+      if (headOnRatio > 0.52) break;
     } else {
-      player.x = nxP;
-      player.z = nzP;
+      player.x = candX;
+      player.z = candZ;
     }
   }
   curbLift += (wantCurbLift - curbLift) * Math.min(1, dt * 14);
@@ -2234,28 +2467,35 @@ renderer.setAnimationLoop(now => {
   const trafficHit = aiTraffic.update(dt, player, isNight);
   livingWorld.update(dt, player, isNight);
   if (trafficHit.hit) {
-    player.x += trafficHit.pushX * 0.65;
-    player.z += trafficHit.pushZ * 0.65;
+    const tx = player.x + trafficHit.pushX * 0.65;
+    const tz = player.z + trafficHit.pushZ * 0.65;
+    const txHitsBldg = collision.hitsOBB ? collision.hitsOBB(tx, tz, heading, carHalfW, carHalfL) : collision(tx, tz, 1.05);
+    if (!txHitsBldg) {
+      player.x = tx;
+      player.z = tz;
+    }
+    const phAfter = obstacleIndex.resolveCarOBB(player.x, player.z, heading, carHalfW, carHalfL, poleHitOut);
+    const phHitsBldg = phAfter.hit && (collision.hitsOBB
+      ? collision.hitsOBB(player.x + phAfter.pushX, player.z + phAfter.pushZ, heading, carHalfW, carHalfL)
+      : collision(player.x + phAfter.pushX, player.z + phAfter.pushZ, 1.05));
+    if (phAfter.hit && !phHitsBldg) {
+      player.x += phAfter.pushX;
+      player.z += phAfter.pushZ;
+    }
     speed *= -0.25;
-    driftBank = 0;
-    driftBadgeEl?.classList.remove('show');
     gameAudio.bump(0.85);
-    gtaFun.addHeat(16);
+    spatialAudio.playImpactAt(player.x, player.y + 0.65, player.z, 0.85);
     if (elapsedSec - lastBumpToast > 1.6) {
       lastBumpToast = elapsedSec;
-      showToast('🚗 Oups ! Petit accrochage !');
+      showToast('Accrochage');
     }
   }
 
-  const funState = gtaFun.update(dt, { playerX: player.x, playerZ: player.z, speed, heading, elapsedSec });
-  if (wantedStarsEl && funState.wantedLevel !== lastWantedShown) {
-    lastWantedShown = funState.wantedLevel;
-    wantedStarsEl.textContent = '★'.repeat(funState.wantedLevel) + '☆'.repeat(5 - funState.wantedLevel);
-    wantedStarsEl.classList.toggle('active', funState.wantedLevel > 0);
-  }
-
   const gy = sampleGroundYAt(player.x, player.z);
-  player.y = gy + 0.08 + curbLift + funState.airY;
+  const cbPos = queryRoadCurb(player.x, player.z, curbQueryOut);
+  const wantRoadBase = cbPos.found ? cbPos.yOff : 0.02;
+  roadBaseLift += (wantRoadBase - roadBaseLift) * Math.min(1, dt * 12);
+  player.y = gy + roadBaseLift + curbLift;
 
   // Alignement 3D fluide de la voiture sur la normale réelle du terrain via Quaternion (threejs-math, sans gimbal lock)
   const sinH = Math.sin(heading), cosH = Math.cos(heading);
@@ -2272,35 +2512,24 @@ renderer.setAnimationLoop(now => {
 
   car.position.copy(player);
   car.quaternion.slerp(_qTarget, Math.min(1, dt * 12));
-  if (funState.isAirborne) {
-    car.rotateX(-funState.pitchOffset);
-    car.rotateZ(funState.rollOffset);
-  }
   car.userData?.updateSuspension?.(dt, speed, steer, brake || fwd < 0, boost);
   car.userData?.setBraking?.(brake || (fwd < 0 && speed > 0.5));
   car.userData?.setReversing?.(speed < -0.45);
 
-  // Mise à jour des faisceaux SpotLight des phares avant (zéro allocation)
-  const wantBeam = headlights ? (ambIdx === 2 ? 42 : 18) : 0;
-  headLightL.intensity += (wantBeam - headLightL.intensity) * Math.min(1, dt * 10);
-  headLightR.intensity = headLightL.intensity;
-  const beamOn = headLightL.intensity > 0.05;
-  headLightL.visible = beamOn;
-  headLightR.visible = beamOn;
+  // Mise à jour des faisceaux additifs + SpotLight physique des phares avant (zéro allocation, zéro recompilation)
+  const wantBeam = headlights ? (ambIdx === 2 ? 1.0 : 0.45) : 0;
+  headBeamLevel += (wantBeam - headBeamLevel) * Math.min(1, dt * 10);
+  const beamOn = headBeamLevel > 0.02;
+  headBeamGroup.visible = beamOn;
+  headSpot.intensity = beamOn ? headBeamLevel * 20 : 0;
   if (beamOn) {
-    const rightX = -cosH, rightZ = sinH;
-    const frontX = player.x + sinH * 1.95;
-    const frontZ = player.z + cosH * 1.95;
-    const lampY = player.y + 0.78;
-    headLightL.position.set(frontX - rightX * 0.62, lampY, frontZ - rightZ * 0.62);
-    headLightR.position.set(frontX + rightX * 0.62, lampY, frontZ + rightZ * 0.62);
-    const tgtX = player.x + sinH * 22;
-    const tgtZ = player.z + cosH * 22;
-    const tgtY = player.y - 0.35;
-    headLightL.target.position.set(tgtX - rightX * 1.1, tgtY, tgtZ - rightZ * 1.1);
-    headLightR.target.position.set(tgtX + rightX * 1.1, tgtY, tgtZ + rightZ * 1.1);
-    headLightL.target.updateMatrixWorld();
-    headLightR.target.updateMatrixWorld();
+    headBeamGroup.position.copy(player);
+    headBeamGroup.quaternion.copy(car.quaternion);
+    beamPoolMat.opacity = 0.72 * headBeamLevel;
+    beamConeMat.opacity = 0.095 * headBeamLevel;
+    headSpot.position.set(player.x + sinH * 1.75, player.y + 0.82, player.z + cosH * 1.75);
+    headSpot.target.position.set(player.x + sinH * 20, player.y - 0.35, player.z + cosH * 20);
+    headSpot.target.updateMatrixWorld();
   }
 
   // Audio DSP moteur / rapports / drift + retour de flamme échappement
@@ -2308,31 +2537,12 @@ renderer.setAnimationLoop(now => {
   const audioTelemetry = gameAudio.update(dt, { speed, maxSpd, fwd, boost, drifting: isDrifting, audioType: spec.audio || 'sport4' });
   if (audioTelemetry?.popped) car.userData?.triggerExhaustPop?.(0.95);
 
-  // Traces de gomme sur le bitume + combo Drift Cash GTA
-  if (isDrifting) {
-    driftBank += dt * (18 + Math.abs(speed) * 1.15);
-    driftQuiet = 0;
-    if (driftBadgeEl && driftBank >= 12) {
-      driftBadgeEl.textContent = `🔥 DRIFT +${Math.round(driftBank)} €`;
-      driftBadgeEl.classList.add('show');
-    }
-  } else if (driftBank > 0) {
-    driftQuiet += dt;
-    if (driftQuiet > 0.75) {
-      const gained = Math.round(driftBank);
-      driftBank = 0;
-      driftBadgeEl?.classList.remove('show');
-      if (gained >= 15) {
-        gtaMissions.addCash(gained, 'Drift');
-        showToast(`🔥 Drift propre ! +${gained} €`);
-      }
-    }
-  }
+  // Traces de gomme sur le bitume
   skidCool -= dt;
   if (isDrifting && skidCool <= 0) {
     skidCool = 0.045;
     const cSz = car.userData?.getCarSize?.();
-    spawnSkidPair(player.x, gy, player.z, heading, (cSz?.w || 1.9) * 0.39, (cSz?.l || 4.4) * 0.31);
+    spawnSkidPair(player.x, gy + roadBaseLift + 0.02, player.z, heading, (cSz?.w || 1.9) * 0.39, (cSz?.l || 4.4) * 0.31);
   }
   for (let i = 0; i < skidPool.length; i++) {
     const sk = skidPool[i];
@@ -2342,14 +2552,13 @@ renderer.setAnimationLoop(now => {
     if (sk.life < 4.0) sk.m.material.opacity = (sk.life / 4.0) * 0.52;
   }
 
-  // Défi Chrono checkpoints + Missions Express GTA + 12 Trésors des Landes
+  // Défi Chrono checkpoints
   lastRaceState = checkpointRace.update(dt, player, elapsedSec);
-  lastMissionState = gtaMissions.update(dt, player, elapsedSec);
   if (lastRaceState.active) {
     if (raceStepEl) {
       raceStepEl.textContent = lastRaceState.loop
-        ? `🔄 ${lastRaceState.title} · TOUR ${lastRaceState.lap} · ${lastRaceState.index + 1}/${lastRaceState.total}`
-        : `🏁 ${lastRaceState.title} · ${lastRaceState.index + 1}/${lastRaceState.total}`;
+        ? `${lastRaceState.title} · TOUR ${lastRaceState.lap} · ${lastRaceState.index + 1}/${lastRaceState.total}`
+        : `${lastRaceState.title} · ${lastRaceState.index + 1}/${lastRaceState.total}`;
     }
     if (raceTargetEl) raceTargetEl.textContent = lastRaceState.name;
     if (raceDistEl) raceDistEl.textContent = `${Math.round(lastRaceState.dist)} m`;
@@ -2357,30 +2566,6 @@ renderer.setAnimationLoop(now => {
     if (raceCompassArrowEl) {
       // Angle relatif au cap de la voiture : 0° = droit devant, +90° = droite, -90° = gauche
       const relDeg = ((heading - lastRaceState.targetYaw) * 180) / Math.PI;
-      raceCompassArrowEl.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
-    }
-  } else if (lastMissionState.active) {
-    const isDrop = lastMissionState.stage === 'dropoff';
-    if (raceStepEl) {
-      raceStepEl.textContent = isDrop
-        ? `📦 LIVRAISON EXPRESS · SÉRIE ×${lastMissionState.streak + 1}`
-        : `🍕 MISSION EXPRESS · RETRAIT COLIS`;
-    }
-    if (raceTargetEl) raceTargetEl.textContent = lastMissionState.targetName;
-    if (raceDistEl) raceDistEl.textContent = `${Math.round(lastMissionState.dist)} m · Prime ${lastMissionState.reward} €`;
-    if (raceTimerEl) {
-      if (isDrop) {
-        const rem = Math.max(0, lastMissionState.parSec - lastMissionState.elapsed);
-        raceTimerEl.textContent = formatRaceTime(rem);
-      } else {
-        raceTimerEl.textContent = formatRaceTime(lastMissionState.elapsed);
-      }
-    }
-    if (raceBestEl) {
-      raceBestEl.textContent = isDrop ? 'Bonus temps actif' : 'Roule vers la balise rose';
-    }
-    if (raceCompassArrowEl) {
-      const relDeg = ((heading - lastMissionState.targetYaw) * 180) / Math.PI;
       raceCompassArrowEl.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
     }
   }
@@ -2403,33 +2588,39 @@ renderer.setAnimationLoop(now => {
     p.m.material.opacity = (p.life / 0.55) * 0.36;
   }
 
-  // Ombre solaire calibrée (2048px desktop / 1024px mobile) : texel-snapping + cadence plafonnée
-  const movedSh = Math.hypot(player.x - lastShX, player.z - lastShZ) > 1.15;
-  const turnedSh = Math.abs(heading - lastShYaw) > 0.12;
-  const shInterval = IS_MOBILE ? 0.11 : 0.048;
-  if (shadowDirty || ((movedSh || turnedSh) && elapsedSec - lastShTime > shInterval)) {
-    shadowDirty = false;
-    lastShX = player.x; lastShZ = player.z; lastShYaw = heading; lastShTime = elapsedSec;
-    const texel = (S_EXT * 2) / SH_MAP_SIZE;
-    const shX = Math.round(player.x / texel) * texel;
-    const shZ = Math.round(player.z / texel) * texel;
-    sun.position.set(shX + sunVec.x * 140, player.y + Math.max(36, sunVec.y * 140), shZ + sunVec.z * 140);
-    sun.target.position.set(shX, player.y, shZ);
-    sun.target.updateMatrixWorld();
-    renderer.shadowMap.needsUpdate = true;
-  }
-
-  // Résolution adaptative fluide (verrouille 60 FPS même sur smartphone / GPU intégré)
+  // Résolution adaptative fluide + garde-fou GTAO (verrouille 60 FPS même sur GPU modeste)
   perfAvgDt = perfAvgDt * 0.94 + dt * 0.06;
   if ((perfCheckT += dt) > 1.5) {
     perfCheckT = 0;
-    let wantPr = dynPr;
-    if (perfAvgDt > 0.025 && dynPr > minPr) wantPr = Math.max(minPr, +(dynPr - 0.16).toFixed(2));
-    else if (perfAvgDt < 0.0175 && dynPr < maxPr) wantPr = Math.min(maxPr, +(dynPr + 0.10).toFixed(2));
-    if (Math.abs(wantPr - dynPr) > 0.04) {
-      dynPr = wantPr;
+    if (gtaoPass) {
+      if (perfAvgDt > 0.026) {
+        gtaoSlowStreak++;
+        if (gtaoSlowStreak >= 2) gtaoPass.enabled = false;
+      } else {
+        gtaoSlowStreak = 0;
+        if (perfAvgDt < 0.017) gtaoPass.enabled = true;
+      }
+    }
+    if (perfAvgDt > 0.025 && dynPr > minPr) pendingPr = Math.max(minPr, +(dynPr - 0.16).toFixed(2));
+    else if (perfAvgDt < 0.0175 && dynPr < maxPr) pendingPr = Math.min(maxPr, +(dynPr + 0.10).toFixed(2));
+    else if (perfAvgDt < 0.0175) pendingPr = null;
+  }
+  if (pendingPr !== null && Math.abs(speed) < 0.25) {
+    if (Math.abs(pendingPr - dynPr) > 0.04) {
+      dynPr = pendingPr;
       renderer.setPixelRatio(dynPr);
-      if (bloomEnabled) composer.setPixelRatio(dynPr);
+      if (bloomEnabled && composer) composer.setPixelRatio(dynPr);
+    }
+    pendingPr = null;
+  }
+
+  // Balayage CSM léger pendant le streaming initial (asphalte, maisons, voitures GLB)
+  if (csmRig && csmSweepCount < 10) {
+    csmSweepTimer += dt;
+    if (csmSweepTimer >= 1.2) {
+      csmSweepTimer = 0;
+      csmSweepCount++;
+      if (patchSceneForCsm(csmRig, scene) > 0) shadowDirty = true;
     }
   }
 
@@ -2465,20 +2656,32 @@ renderer.setAnimationLoop(now => {
   if (camMode === 0) {
     const wantDist = 7.4 + spdAbs * 0.12 + (boost ? 1.0 : 0);
     let safeDist = wantDist;
-    let prevD = 0.25 * wantDist;
-    for (let s = 0; s < 14; s++) {
-      const t = 0.25 + (s / 13) * 0.75;
-      const d = wantDist * t;
-      const sx = player.x - armX * d;
-      const sz = player.z - armZ * d;
-      if (collision(sx, sz, 0.95)) {
-        safeDist = Math.max(2.35, prevD - 0.5);
-        break;
+    const baseCamH = 2.85 + camOrbitPitch * 5.2 + spdAbs * 0.015;
+    if (collision.castCameraRay) {
+      const rayT = collision.castCameraRay(
+        player.x, player.y + 1.25, player.z,
+        player.x - armX * wantDist, player.y + baseCamH, player.z - armZ * wantDist,
+        gy, 0.82,
+      );
+      if (rayT < 1) {
+        safeDist = Math.max(2.35, wantDist * rayT);
       }
-      prevD = d;
+    } else {
+      let prevD = 0.25 * wantDist;
+      for (let s = 0; s < 14; s++) {
+        const t = 0.25 + (s / 13) * 0.75;
+        const d = wantDist * t;
+        const sx = player.x - armX * d;
+        const sz = player.z - armZ * d;
+        if (collision(sx, sz, 0.95)) {
+          safeDist = Math.max(2.35, prevD - 0.5);
+          break;
+        }
+        prevD = d;
+      }
     }
     const lift = safeDist < 4.2 ? (4.2 - safeDist) * 0.72 : 0;
-    const camH = 2.85 + lift + camOrbitPitch * 5.2 + spdAbs * 0.015;
+    const camH = baseCamH + lift;
     camWanted.set(player.x - armX * safeDist, player.y + camH, player.z - armZ * safeDist);
     camTarget.set(player.x + armX * 4.5, player.y + 1.25, player.z + armZ * 4.5);
   } else if (camMode === 1) {
@@ -2496,6 +2699,38 @@ renderer.setAnimationLoop(now => {
     camera.position.copy(camWanted);
   }
   camera.lookAt(camTarget);
+  camera.updateMatrixWorld();
+
+  // Ombres solaires (CSM 3 cascades sur desktop ou DirectionalLight texel-snapped sur mobile) synchronisées APRÈS la caméra
+  const movedSh = Math.hypot(player.x - lastShX, player.z - lastShZ) > 1.15;
+  const turnedSh = Math.abs(heading - lastShYaw) > 0.12;
+  const camMoved = Math.hypot(camera.position.x - lastCamShX, camera.position.z - lastCamShZ) > 1.15;
+  const shInterval = (IS_MOBILE || IS_INTEGRATED_GPU) ? 0.14 : 0.048;
+  if (shadowDirty || ((movedSh || turnedSh || camMoved) && elapsedSec - lastShTime > shInterval)) {
+    const wasDirty = shadowDirty;
+    shadowDirty = false;
+    lastShX = player.x; lastShZ = player.z; lastShYaw = heading; lastShTime = elapsedSec;
+    lastCamShX = camera.position.x; lastCamShZ = camera.position.z;
+    if (csmRig) {
+      if (wasDirty) patchSceneForCsm(csmRig, scene);
+      if (Math.abs(camera.fov - lastCsmFov) > 2.0) {
+        csmRig.updateFrustums();
+        lastCsmFov = camera.fov;
+      }
+      csmRig.update();
+      for (let i = 0; i < csmRig.lights.length; i++) {
+        csmRig.lights[i].target.updateMatrixWorld();
+      }
+    } else {
+      const texel = (S_EXT * 2) / SH_MAP_SIZE;
+      const shX = Math.round(player.x / texel) * texel;
+      const shZ = Math.round(player.z / texel) * texel;
+      sun.position.set(shX + sunVec.x * 140, player.y + Math.max(36, sunVec.y * 140), shZ + sunVec.z * 140);
+      sun.target.position.set(shX, player.y, shZ);
+      sun.target.updateMatrixWorld();
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
 
   if (spdEl) spdEl.textContent = Math.round(spdAbs * 3.6);
   if (gearEl && audioTelemetry) gearEl.textContent = audioTelemetry.gear;
@@ -2511,12 +2746,12 @@ renderer.setAnimationLoop(now => {
       const d = Math.hypot(player.x - pl.x, player.z - pl.z);
       if (d < bestD) { bestD = d; best = pl; }
     }
-    if (placeEl) placeEl.textContent = best.name;
+    if (placeEl) placeEl.textContent = best.name.replace(/^[^\p{L}\d]+/u, '');
   }
 
-  if (bloomEnabled && !renderer.xr.isPresenting) {
+  if (bloomEnabled && composer && bloomPass && !renderer.xr.isPresenting) {
     // Bloom plus prononcé la nuit & au coucher de soleil, très subtil en plein midi
-    bloomPass.strength = ambIdx === 2 ? 0.36 : (ambIdx === 0 ? 0.12 : 0.08);
+    bloomPass.strength = ambIdx === 2 ? 0.38 : (ambIdx === 1 ? 0.20 : 0.08);
     composer.render();
   } else {
     renderer.render(scene, camera);
@@ -2527,14 +2762,16 @@ window.addEventListener('pagehide', () => {
   renderer.setAnimationLoop(null);
   timer.dispose();
   gameAudio.dispose();
+  spatialAudio.dispose();
   aiTraffic.dispose();
   livingWorld.dispose();
-  gtaMissions.dispose();
-  gtaFun?.dispose?.();
   checkpointRace.dispose();
-  headLightL.dispose();
-  headLightR.dispose();
-  for (const res of gameDisposables) res?.dispose?.();
+  beamPoolTex.dispose();
+  beamPoolGeo.dispose();
+  beamPoolMat.dispose();
+  beamConeGeo.dispose();
+  beamConeMat.dispose();
+  for (const res of gameDisposables) if (!res?.userData?.shared) res?.dispose?.();
   roadsLayer.dispose?.();
   townSidewalks.dispose?.();
   streetScenery?.dispose?.();
@@ -2544,10 +2781,15 @@ window.addEventListener('pagehide', () => {
   placeMairieHD?.dispose?.();
   rueEglise?.dispose?.();
   sanguinetVille?.dispose?.();
+  realHouses?.dispose?.();
+  retroFoliage?.dispose?.();
+  retroUrban?.dispose?.();
   forest?.dispose?.();
+  grassLayer.dispose?.();
+  grassNear.dispose?.();
   for (const t of terrainPbrTex) t?.dispose?.();
   tGeo.dispose();
-  terrainMesh.material.dispose();
+  terrainTiles.dispose();
   waterMesh.geometry.dispose();
   waterMesh.material.dispose();
   smokeGeo.dispose();
@@ -2562,8 +2804,11 @@ window.addEventListener('pagehide', () => {
   envGndMat.dispose();
   envRT?.dispose();
   pmrem.dispose();
-  composer.dispose();
-  sanitizeHdrPass.dispose();
-  bloomRT.dispose();
+  if (csmRig) disposeCsmRig(csmRig);
+  gtaoPass?.dispose();
+  composer?.dispose();
+  smaaPass?.dispose();
+  sanitizeHdrPass?.dispose();
+  bloomRT?.dispose();
   renderer.dispose();
 });

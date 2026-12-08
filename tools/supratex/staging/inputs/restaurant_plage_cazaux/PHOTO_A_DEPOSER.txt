@@ -1,0 +1,5 @@
+Cible : Bâtiment front de lac de Cazaux-Plage (restaurant_plage_cazaux)
+Zone  : cazaux (X=-1650.0, Z=-5080.0)
+Cotes : 17.0 x 6.0 x 11.0 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 face à la plage nord de Cazaux

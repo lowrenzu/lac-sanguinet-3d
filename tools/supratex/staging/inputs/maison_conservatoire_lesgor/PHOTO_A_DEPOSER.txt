@@ -1,0 +1,5 @@
+Cible : Maison landaise du Conservatoire (Lesgor) (maison_conservatoire_lesgor)
+Zone  : bourg (X=4480.0, Z=1580.0)
+Cotes : 11.1 x 6.77 x 8.2 m
+Photo attendue : reference.png (ou .jpg), vue 3/4 dégagée, idéalement sans voitures/arbres devant.
+Conseil : Vue 3/4 colombages et auvent landais traditionnel

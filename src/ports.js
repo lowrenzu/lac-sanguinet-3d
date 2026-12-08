@@ -1,21 +1,24 @@
+import './siteNav.js'; // navigation commune : toutes les pages
 import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (design.md § Texte)
 import * as THREE from 'three';
+import { isCatonKioskBuilding, isReplacedBuilding, isCafeDuLacBuilding, isNauticalClubBuilding, isSanguinetCenterBuilding } from './buildingFilters.js';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { clampControlTargetBounds } from './sceneControlsRig.js';
 import { createIGNBuildings, createSoundingCursor, createTransectTool } from './sceneObjects.js';
-import { createBeaurivageScenery } from './beaurivageProps.js';
-import { createSanguinetPortsScenery } from './sanguinetPortsProps.js';
-import { createDetailedBoatFleet } from './boatModels.js';
-import { createRoadsAndCycleways } from './roadsLayer.js';
-import { loadDecorModels } from './decorAssets.js';
-import { createLakeDecor, isCatonKioskBuilding } from './lakeDecor.js';
-import { createCatonScenery } from './catonProps.js';
-import { createSanguinetForestAndParks } from './sanguinetForestLayer.js';
-import { ARCHEO_SITES } from './archaeology.js';
-import { createStadiumStand, isReplacedBuilding } from './stadiumStand.js';
-import { createCafeDuLac, isCafeDuLacBuilding } from './cafeDuLac.js';
-import { createNauticalClubs, isNauticalClubBuilding } from './nauticalClubs.js';
-import { createSanguinetCenter, isSanguinetCenterBuilding } from './sanguinetCenter.js';
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { decoratePoi, selectPoiEl, POI_COLORS, poiKind } from './poiLabel.js';
 import { createSmoothFlight, createClickPing } from './cameraFlight.js';
 import { createAdaptiveQuality } from './quality.js';
@@ -36,10 +39,10 @@ import {
   createTweenBank, installPageTransitions,
   playMaquetteArrival, initSlidingSegmentedControls,
 } from './transitions.js';
-import { setupMaquetteXR } from './webxrMode.js';
+
 import './uiRefresh.css';
 import './buttonSystem.css';
-import './uiTest.js';
+requestAnimationFrame(() => import('./uiTest.js'));
 import './rangeFill.js';
 
 // ---------- Tracked asset loader
@@ -52,6 +55,41 @@ const { wireLoad, loadBar, fetchT, loadOrtho } = createMaquetteLoader({
 
 // Page « Baie de Sanguinet » (sanguinet.html) : la baie entière en un bloc + ses 3 ports, rien d'autre
 const SANG_ONLY = document.body.dataset.scope === 'sanguinet';
+const PORT_ORTHO_KEY = {
+  beaurivage: 'ortho_ports',
+  estey: 'ortho_ports',
+  pavillon: 'ortho_sanguinet',
+  cazaux: 'ortho_north',
+  navarrosse: 'ortho_south',
+  ispe: 'ortho_south',
+};
+const PORT_USE_ZONE = { baie: true, beaurivage: true, pavillon: true, estey: true };
+const urlPortInit = new URLSearchParams(location.search || (window.top && window.top.__lacQuery) || '').get('port');
+const INITIAL_PORT = SANG_ONLY ? 'baie' : (PORT_ORTHO_KEY[urlPortInit] ? urlPortInit : 'beaurivage');
+const INITIAL_NEED_5M = !SANG_ONLY && !PORT_USE_ZONE[INITIAL_PORT];
+
+const dummyOrthoTex = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, THREE.RGBAFormat);
+dummyOrthoTex.colorSpace = THREE.SRGBColorSpace;
+dummyOrthoTex.needsUpdate = true;
+
+const orthoCache = new Map();
+const orthoLoadPromises = new Map();
+let maxAniso = 4;
+const ensureOrtho = name => {
+  if (orthoCache.has(name)) return Promise.resolve(orthoCache.get(name));
+  if (!orthoLoadPromises.has(name)) {
+    orthoLoadPromises.set(
+      name,
+      loadOrtho(name).then(tex => {
+        configureOrthoTextures([tex], maxAniso);
+        orthoCache.set(name, tex);
+        return tex;
+      })
+    );
+  }
+  return orthoLoadPromises.get(name);
+};
+
 const sangExtraPromise = SANG_ONLY
   ? Promise.all([
     fetchT('/data/caton_trees.json').then(r => r.json()).catch(() => []),
@@ -59,42 +97,62 @@ const sangExtraPromise = SANG_ONLY
     fetchT('/data/sanguinet_parks.json').then(r => r.json()).catch(() => []),
   ])
   : Promise.resolve([[], [], []]);
-// Décors 3D partagés avec la vue du lac (mobilier de plage, pontons et balisage OSM, promenade, vie du lac)
-const decorPromise = Promise.all([
-  loadDecorModels(fetchT).catch(() => ({})),
-  fetchT('/data/marine.json').then(r => r.json()).catch(() => null),
-]);
-const orthoPromise = Promise.all(['ortho_wide', 'ortho_ports', 'ortho_sanguinet', 'ortho_south', 'ortho_north'].map(loadOrtho));
+// Décors 3D différés après la 1re image / hors mode bathymétrie (évite 93 GLB au boot)
+let decorPromise = null;
+const initOrthoNames = SANG_ONLY
+  ? ['ortho_sanguinet', 'ortho_ports']
+  : ['ortho_wide_preview', PORT_ORTHO_KEY[INITIAL_PORT]];
+const orthoPromise = Promise.all(initOrthoNames.map(ensureOrtho));
 
+const emptyMeta = { x0: -99999, z0: -99999, W: 10, D: 10 };
 const [
   zoneMeta, zoneDepthBuf, zoneSdfBuf, zoneReliefBuf,
   lake5Meta, depth5Buf, sdf5Buf,
   lakeMeta, relief10Buf,
   buildingsAll, beaurivageTreesAll, sangPortsTreesAll, roadsCyclewaysData,
-  wideMeta, portsMeta, sangMeta, southMeta, northMeta, waterLevelData,
+  wideMetaRaw, portsMeta, sangMeta, southMeta, northMeta, waterLevelData,
+  { createBeaurivageScenery }, { createSanguinetPortsScenery }, { createRoadsAndCycleways },
+  { createNauticalClubs }, { createSanguinetCenter }, { ARCHEO_SITES },
+  sangOnlyMods, genericPortMods,
 ] = await Promise.all([
   fetchT('/data/zone.json').then(r => r.json()),
   fetchT('/data/zone_depth_u16.bin').then(r => r.arrayBuffer()),
   fetchT('/data/zone_sdf_i16.bin').then(r => r.arrayBuffer()),
   fetchT('/data/zone_relief_u16.bin').then(r => r.arrayBuffer()),
-  fetchT('/data/lake_5m.json').then(r => r.json()),
-  fetchT('/data/depth_5m_u16.bin').then(r => r.arrayBuffer()),
-  fetchT('/data/sdf_5m_i16.bin').then(r => r.arrayBuffer()),
+  INITIAL_NEED_5M ? fetchT('/data/lake_5m.json').then(r => r.json()) : Promise.resolve(null),
+  INITIAL_NEED_5M ? fetchT('/data/depth_5m_u16.bin').then(r => r.arrayBuffer()) : Promise.resolve(null),
+  INITIAL_NEED_5M ? fetchT('/data/sdf_5m_i16.bin').then(r => r.arrayBuffer()) : Promise.resolve(null),
   fetchT('/data/lake.json').then(r => r.json()),
-  fetchT('/data/relief_u16.bin').then(r => r.arrayBuffer()),
+  INITIAL_NEED_5M ? fetchT('/data/relief_u16.bin').then(r => r.arrayBuffer()) : Promise.resolve(null),
   fetchT('/data/buildings.json').then(r => r.json()),
   fetchT('/data/beaurivage_trees.json').then(r => r.json()).catch(() => []),
   fetchT('/data/sanguinet_ports_trees.json').then(r => r.json()).catch(() => []),
   fetchT('/data/roads_cycleways.json').then(r => r.json()).catch(() => ({ main: [], local: [], cycle: [] })),
-  fetchT('/data/ortho_wide.json').then(r => r.json()),
+  SANG_ONLY ? Promise.resolve(null) : fetchT('/data/ortho_wide.json').then(r => r.json()),
   fetchT('/data/ortho_ports.json').then(r => r.json()),
   fetchT('/data/ortho_sanguinet.json').then(r => r.json()),
-  fetchT('/data/ortho_south.json').then(r => r.json()),
-  fetchT('/data/ortho_north.json').then(r => r.json()),
+  SANG_ONLY ? Promise.resolve(emptyMeta) : fetchT('/data/ortho_south.json').then(r => r.json()),
+  SANG_ONLY ? Promise.resolve(emptyMeta) : fetchT('/data/ortho_north.json').then(r => r.json()),
   fetchT('/data/water_level.json').then(r => r.json()).catch(() => ({ ngf: 20.70, refNgf: 20.70 })),
+  import('./beaurivageProps.js'),
+  import('./sanguinetPortsProps.js'),
+  import('./roadsLayer.js'),
+  import('./nauticalClubs.js'),
+  import('./sanguinetCenter.js'),
+  import('./archaeology.js'),
+  SANG_ONLY ? Promise.all([import('./catonProps.js'), import('./sanguinetForestLayer.js'), import('./stadiumStand.js'), import('./cafeDuLac.js')]) : Promise.resolve([{}, {}, {}, {}]),
+  !SANG_ONLY ? Promise.all([import('ez-tree-core'), import('./ezTreeTextures.js'), import('./boatModels.js')]) : Promise.resolve([{}, {}, {}]),
 ]);
+const wideMeta = SANG_ONLY ? sangMeta : wideMetaRaw;
+const [{ createCatonScenery }, { createSanguinetForestAndParks }, { createStadiumStand }, { createCafeDuLac }] = sangOnlyMods;
+const [{ Tree }, { getBarkTexture, getLeafTexture }, { createDetailedBoatFleet }] = genericPortMods;
 
-const [orthoWideTex, orthoPortsTex, orthoSangTex, orthoSouthTex, orthoNorthTex] = await orthoPromise;
+await orthoPromise;
+const orthoWideTex = SANG_ONLY ? orthoCache.get('ortho_sanguinet') : orthoCache.get('ortho_wide_preview');
+const orthoPortsTex = orthoCache.get('ortho_ports') || dummyOrthoTex;
+const orthoSangTex = orthoCache.get('ortho_sanguinet') || dummyOrthoTex;
+const orthoSouthTex = orthoCache.get('ortho_south') || dummyOrthoTex;
+const orthoNorthTex = orthoCache.get('ortho_north') || dummyOrthoTex;
 const [catonTreesAll, sangForestAll, sangParksAll] = await sangExtraPromise;
 
 // ---------- Formatting & preferences
@@ -110,12 +168,32 @@ const zSdf = new Int16Array(zoneSdfBuf);
 const zRelief = new Uint16Array(zoneReliefBuf);
 const { nx: znx, nz: znz, cell: zcell, xmin: zxmin, zmin: zzmin, scale: zscale } = zoneMeta;
 
-const d5 = new Uint16Array(depth5Buf);
-const s5 = new Int16Array(sdf5Buf);
-const { nx: nx5, nz: nz5, cell: cell5, xmin: xmin5, zmin: zmin5, scale: scale5 } = lake5Meta;
+let d5 = depth5Buf ? new Uint16Array(depth5Buf) : null;
+let s5 = sdf5Buf ? new Int16Array(sdf5Buf) : null;
+let nx5 = lake5Meta?.nx || 0, nz5 = lake5Meta?.nz || 0, cell5 = lake5Meta?.cell || 5;
+let xmin5 = lake5Meta?.xmin || 0, zmin5 = lake5Meta?.zmin || 0, scale5 = lake5Meta?.scale || 100;
 
-const r10 = new Uint16Array(relief10Buf);
+let r10 = relief10Buf ? new Uint16Array(relief10Buf) : null;
 const { nx: nx10, nz: nz10, cell: cell10, xmin: xmin10, zmin: zmin10 } = lakeMeta;
+
+let fiveMeterPromise = null;
+const ensureFiveMeterGrids = () => {
+  if (d5 && s5 && r10) return Promise.resolve();
+  if (!fiveMeterPromise) {
+    fiveMeterPromise = Promise.all([
+      fetchT('/data/lake_5m.json').then(r => r.json()),
+      fetchT('/data/depth_5m_u16.bin').then(r => r.arrayBuffer()),
+      fetchT('/data/sdf_5m_i16.bin').then(r => r.arrayBuffer()),
+      fetchT('/data/relief_u16.bin').then(r => r.arrayBuffer()),
+    ]).then(([l5m, db, sb, rb]) => {
+      d5 = new Uint16Array(db);
+      s5 = new Int16Array(sb);
+      ({ nx: nx5, nz: nz5, cell: cell5, xmin: xmin5, zmin: zmin5, scale: scale5 } = l5m);
+      r10 = new Uint16Array(rb);
+    });
+  }
+  return fiveMeterPromise;
+};
 
 const REF_NGF = Number.isFinite(waterLevelData.refNgf) ? waterLevelData.refNgf : 20.70;
 let curNgf = Number.isFinite(waterLevelData.ngf) ? waterLevelData.ngf : REF_NGF;
@@ -305,6 +383,7 @@ const sampleDepthAt = (wx, wz) => {
 
 // ---------- Renderer & Studio Scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.debug.checkShaderErrors = false;
 window.__renderer = renderer;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -316,7 +395,6 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 const requestShadowUpdate = () => { renderer.shadowMap.needsUpdate = true; };
 document.body.appendChild(renderer.domElement);
-const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
 
 const studioBg = new THREE.Color('#0a131f');
 const scene = new THREE.Scene();
@@ -364,13 +442,15 @@ renderer.domElement.setAttribute(
 );
 ctl.listenToKeyEvents(renderer.domElement);
 const quality = createAdaptiveQuality({ renderer, camera: cam });
+maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), quality.state.integrated ? 4 : 8);
+for (const tex of orthoCache.values()) configureOrthoTextures([tex], maxAniso);
 ctl.addEventListener('start', () => quality.setInteracting(true));
 ctl.addEventListener('end', () => quality.setInteracting(false));
 
 // Studio / solar lighting
 const sunLight = new THREE.DirectionalLight('#fff5e4', 2.45);
 sunLight.castShadow = true;
-const smSize = (SANG_ONLY && !quality.state.integrated) ? 4096 : 2048;
+const smSize = quality.state.integrated ? 1024 : 2048;
 sunLight.shadow.mapSize.set(smSize, smSize);
 sunLight.shadow.camera.left = -560;
 sunLight.shadow.camera.right = 560;
@@ -389,16 +469,16 @@ const sunDir = new THREE.Vector3(0.45, 0.72, 0.52).normalize();
 
 // ---------- Depth colour ramp
 const { DMAX, DEPTH_STOPS, rampTex, depthToHex } = createDepthRamp();
-configureOrthoTextures([orthoWideTex, orthoPortsTex, orthoSangTex, orthoSouthTex, orthoNorthTex], maxAniso);
+configureOrthoTextures([...orthoCache.values()], maxAniso);
 
-// ---------- Local per-block GPU DataTexture (256 x 160 RG HalfFloat: depth + sdf)
-const DNU = SANG_ONLY ? 1024 : 256, DNV = SANG_ONLY ? 672 : 160;
+// ---------- Local per-block GPU DataTexture (512 x 336 SANG_ONLY / 256 x 160 RG HalfFloat: depth + sdf)
+const DNU = SANG_ONLY ? 512 : 256, DNV = SANG_ONLY ? 336 : 160;
 const localHalf = new Uint16Array(DNU * DNV * 2);
 const localDataTex = new THREE.DataTexture(localHalf, DNU, DNV, THREE.RGFormat, THREE.HalfFloatType);
 localDataTex.minFilter = localDataTex.magFilter = THREE.LinearFilter;
 
-// ---------- Reusable High-Res Block Terrain Mesh (240 x 150 quads)
-const NU = SANG_ONLY ? 640 : 240, NV = SANG_ONLY ? 420 : 150;
+// ---------- Reusable High-Res Block Terrain Mesh (400 x 260 SANG_ONLY / 240 x 150 quads)
+const NU = SANG_ONLY ? 400 : 240, NV = SANG_ONLY ? 260 : 150;
 const vertCount = (NU + 1) * (NV + 1);
 const tPos = new Float32Array(vertCount * 3);
 const tRawD = new Float32Array(vertCount);
@@ -483,6 +563,7 @@ const bedU = {
 };
 
 const terrainMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, metalness: 0.02 });
+terrainMat.customProgramCacheKey = () => 'ports-terrain-v1';
 terrainMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, bedU);
   sh.vertexShader = sh.vertexShader
@@ -753,26 +834,70 @@ function createGenericPortScenery(parentGroup, port, blockBuildings) {
     });
   }
 
-  const trunkGeo = new THREE.CylinderGeometry(0.14, 0.28, 0.72, 6);
-  trunkGeo.translate(0, 0.36, 0);
-  const crownGeo = new THREE.DodecahedronGeometry(1.0, 1);
-  crownGeo.scale(1.0, 0.62, 1.0);
-  crownGeo.translate(0, 0.84, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#583e2e', roughness: 0.94 });
-  const crownMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
+  const pineTree = new Tree();
+  pineTree.loadFromJson({
+    seed: 44166,
+    type: 'deciduous',
+    bark: { type: 'pine', tint: 0xd8c3b2, flatShading: false, textured: true, textureScale: { x: 1, y: 2 } },
+    branch: {
+      levels: 1,
+      angle: { 1: 68, 2: 48 },
+      children: { 0: 5, 1: 0 },
+      force: { direction: { x: 0, y: 1, z: 0 }, strength: 0.015 },
+      gnarliness: { 0: 0.04, 1: 0.07 },
+      length: { 0: 36, 1: 12 },
+      radius: { 0: 1.15, 1: 0.56 },
+      sections: { 0: 4, 1: 2 },
+      segments: { 0: 5, 1: 3 },
+      start: { 1: 0.62 },
+      taper: { 0: 0.52, 1: 0.68 },
+      twist: { 0: 0.04, 1: 0.05 },
+    },
+    leaves: { type: 'pine', billboard: 'double', angle: 28, count: 5, start: 0.12, size: 8.8, sizeVariance: 0.35, tint: 0x99b88a, alphaTest: 0.36 },
+    trellis: { enabled: false },
+  });
+  const trunkGeo = pineTree.branchesMesh.geometry.clone();
+  const crownGeo = pineTree.leavesMesh.geometry.clone();
+  pineTree.branchesMesh.geometry.dispose();
+  pineTree.leavesMesh.geometry.dispose();
+  trunkGeo.computeBoundingBox();
+  crownGeo.computeBoundingBox();
+  const treeBb = trunkGeo.boundingBox.clone().union(crownGeo.boundingBox);
+  const treeH = Math.max(0.01, treeBb.max.y - treeBb.min.y);
+  const treeR = Math.max(Math.abs(treeBb.min.x), Math.abs(treeBb.max.x), Math.abs(treeBb.min.z), Math.abs(treeBb.max.z), 0.01);
+  for (const g of [trunkGeo, crownGeo]) {
+    const pAttr = g.attributes.position;
+    for (let i = 0; i < pAttr.count; i++) {
+      pAttr.setXYZ(i, pAttr.getX(i) / treeR, (pAttr.getY(i) - treeBb.min.y) / treeH, pAttr.getZ(i) / treeR);
+    }
+    pAttr.needsUpdate = true;
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+  }
+  const trunkMat = new THREE.MeshStandardMaterial({ map: getBarkTexture('pine', 'color', { x: 1, y: 2 }), color: '#d4b8a4', roughness: 0.94 });
+  const crownMat = new THREE.MeshStandardMaterial({ map: getLeafTexture('pine'), alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.86 });
 
+  import('./foliageTreeUpgrade.js').then(m => m.upgradeTreeSets({ pine: { trunkGeo, crownGeo, trunkMat, crownMat } })).catch(() => {});
   const tInst = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, trees.length));
   const cInst = new THREE.InstancedMesh(crownGeo, crownMat, Math.max(1, trees.length));
+  const PINE_PALETTE = [
+    new THREE.Color('#7a9984'),
+    new THREE.Color('#8da67d'),
+    new THREE.Color('#aab87a'),
+    new THREE.Color('#c2c17b'),
+  ];
   const tmpCol = new THREE.Color();
   for (let i = 0; i < trees.length; i++) {
-    const t = trees[i].tone;
-    tmpCol.setRGB(0.16 + t * 0.14, 0.30 + t * 0.18, 0.14 + t * 0.08);
+    const f = trees[i].tone * (PINE_PALETTE.length - 1);
+    const i0 = Math.floor(f), i1 = Math.min(PINE_PALETTE.length - 1, i0 + 1);
+    tmpCol.copy(PINE_PALETTE[i0]).lerp(PINE_PALETTE[i1], f - i0).multiplyScalar(0.90 + ((i * 0.381966) % 1) * 0.18);
     cInst.setColorAt(i, tmpCol);
   }
   if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
   tInst.count = trees.length;
   cInst.count = trees.length;
-  tInst.castShadow = cInst.castShadow = true;
+  tInst.castShadow = false;
+  cInst.castShadow = true;
   tInst.receiveShadow = cInst.receiveShadow = true;
   root.add(tInst, cInst);
 
@@ -818,13 +943,11 @@ function createGenericPortScenery(parentGroup, port, blockBuildings) {
     for (let i = 0; i < trees.length; i++) {
       const tr = trees[i];
       const y = evalTerrainY(tr.sd, tr.rawD, tr.relM);
-      dummy.position.set(tr.x, y - 0.15, tr.z);
+      dummy.position.set(tr.x, y - 0.35, tr.z);
       dummy.rotation.set(0, tr.yaw, 0);
-      dummy.scale.set(tr.r * 0.45, tr.h, tr.r * 0.45);
+      dummy.scale.set(tr.r * 1.12, tr.h, tr.r * 1.12);
       dummy.updateMatrix();
       tInst.setMatrixAt(i, dummy.matrix);
-      dummy.scale.set(tr.r * 1.15, tr.h, tr.r * 1.15);
-      dummy.updateMatrix();
       cInst.setMatrixAt(i, dummy.matrix);
     }
     tInst.instanceMatrix.needsUpdate = true;
@@ -975,13 +1098,13 @@ const bldgUniforms = {
   uExag: bedU.uExag,
   uOrtho: { value: orthoWideTex },
   uOrthoWide: { value: orthoWideTex },
-  uOrthoSanguinet: { value: orthoPortsTex },
+  uOrthoSanguinet: { value: orthoPortsTex !== dummyOrthoTex ? orthoPortsTex : orthoSangTex },
   uOrthoSouth: { value: orthoSouthTex },
   uOrthoNorth: { value: orthoNorthTex },
   uOrigin: bedU.uWideOrigin,
   uSize: bedU.uWideSize,
-  uSangOrigin: bedU.uPortsOrigin,
-  uSangSize: bedU.uPortsSize,
+  uSangOrigin: orthoPortsTex !== dummyOrthoTex ? bedU.uPortsOrigin : bedU.uSangOrigin,
+  uSangSize: orthoPortsTex !== dummyOrthoTex ? bedU.uPortsSize : bedU.uSangSize,
   uSouthOrigin: bedU.uSouthOrigin,
   uSouthSize: bedU.uSouthSize,
   uNorthOrigin: bedU.uNorthOrigin,
@@ -1072,7 +1195,7 @@ const toXZ = (lat, lon) => [
 ];
 const buildDecor = () => {
   if (!decorData || activeDecor) return;
-  const [models, marine] = decorData;
+  const [models, marine, { createLakeDecor }] = decorData;
   activeDecor = createLakeDecor(dynamicPortGroup, {
     models, toXZ, sampleSdfAt, sampleRawDepthAt, getWaterY, marine,
     sampleGroundYAt: (wx, wz) => evalTerrainY(sampleSdfAt(wx, wz), sampleRawDepthAt(wx, wz), sampleReliefAt(wx, wz)),
@@ -1085,7 +1208,17 @@ const buildDecor = () => {
   activeDecor.setVisible(showScenery);
   requestShadowUpdate();
 };
-decorPromise.then(d => { decorData = d; buildDecor(); });
+const ensureDecorLoaded = () => {
+  if (decorData) { buildDecor(); return Promise.resolve(decorData); }
+  if (!decorPromise) {
+    decorPromise = Promise.all([
+      import('./decorAssets.js').then(m => m.loadDecorModels(url => fetch(url))).catch(() => ({})),
+      fetch('/data/marine.json').then(r => r.json()).catch(() => null),
+      import('./lakeDecor.js'),
+    ]).then(d => { decorData = d; buildDecor(); return d; });
+  }
+  return decorPromise;
+};
 
 let profileChart = null;
 const syncAll = () => {
@@ -1103,7 +1236,7 @@ const syncAll = () => {
 const updateSun = hour => {
   const t = (hour - 6) / 14;
   const elev = Math.max(0.14, Math.sin(t * Math.PI) * 1.12);
-  const az = THREE.MathUtils.lerp(-2.2, 2.2, t);
+  const az = THREE.MathUtils.lerp(1.48, -1.48, t);
   sunDir.set(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev)).normalize();
   sunLight.position.set(curPort.cx + sunDir.x * 1600, sunDir.y * 1600, curPort.cz + sunDir.z * 1600);
   sunLight.target.position.set(curPort.cx, 0, curPort.cz);
@@ -1124,8 +1257,37 @@ const updateSun = hour => {
   requestShadowUpdate();
 };
 
-const selectPort = (key, instant = false) => {
+const syncOrthoBindings = (name, tex) => {
+  if (name === 'ortho_ports') {
+    bedU.uOrthoPorts.value = tex;
+    bldgUniforms.uOrthoSanguinet.value = tex;
+    bldgUniforms.uSangOrigin = bedU.uPortsOrigin;
+    bldgUniforms.uSangSize = bedU.uPortsSize;
+  } else if (name === 'ortho_sanguinet') {
+    bedU.uOrthoSang.value = tex;
+  } else if (name === 'ortho_south') {
+    bedU.uOrthoSouth.value = tex;
+    bldgUniforms.uOrthoSouth.value = tex;
+  } else if (name === 'ortho_north') {
+    bedU.uOrthoNorth.value = tex;
+    bldgUniforms.uOrthoNorth.value = tex;
+  }
+};
+
+let selectReqId = 0;
+const selectPort = async (key, instant = false) => {
   if (!PORTS[key]) return;
+  const reqId = ++selectReqId;
+  if (!PORTS[key].useZone && (!d5 || !s5 || !r10)) {
+    await ensureFiveMeterGrids();
+    if (reqId !== selectReqId) return;
+  }
+  const orthoKey = PORT_ORTHO_KEY[key];
+  if (orthoKey && !orthoCache.has(orthoKey)) {
+    const tex = await ensureOrtho(orthoKey);
+    if (reqId !== selectReqId) return;
+    syncOrthoBindings(orthoKey, tex);
+  }
   curPortKey = key;
   curPort = PORTS[key];
 
@@ -1384,6 +1546,7 @@ const setRenderMode = (mode, instant = false) => {
   const prevMode = renderMode;
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
   renderMode = mode;
+  if (mode !== 'bathy' && !instant) ensureDecorLoaded();
   const toMode = renderMode === 'nat' ? 1 : 0;
   const toDry = renderMode === 'dry' ? 1 : 0;
   const toAlpha = renderMode === 'dry' ? 0 : waterAlpha;
@@ -1784,7 +1947,7 @@ for (const m of [terrainMesh, skirtMesh, waterWallMesh, frameLines]) {
 }
 
 // ---------- Initialize first port & animation loop
-selectPort(curPortKey, true);
+await selectPort(curPortKey, true);
 if (SANG_ONLY) setRenderMode('nat', true);
 {
   const qa = mountMaquetteQuickActions({
@@ -1808,7 +1971,11 @@ const loadEl = document.getElementById('load');
 wireLoad.accelerateExit();
 if (loadBar) loadBar.style.transform = 'scaleX(1)';
 loadEl.classList.add('done');
-setTimeout(() => { wireLoad.dispose(); loadEl.remove(); }, 500);
+setTimeout(() => {
+  wireLoad.dispose();
+  loadEl.remove();
+  if (SANG_ONLY || renderMode !== 'bathy') ensureDecorLoaded();
+}, 500);
 const homeV = getViewsForPort(curPort).home;
 const arrival = hasSharedCam
   ? { step: () => false }
@@ -1822,23 +1989,30 @@ const arrival = hasSharedCam
 
 const compassNeedle = document.getElementById('compass-needle');
 const tmpV = new THREE.Vector3();
-const maquetteXR = setupMaquetteXR({
-  renderer, scene, camera: cam, controls: ctl,
-  getBounds: () => ({ cx: curPort.cx, cz: curPort.cz, span: Math.max(curPort.len, curPort.wid) }),
-});
+let maquetteXR = { presenting: false, step() {} };
+if ('xr' in navigator || new URLSearchParams(location.search).get('xr') === '1') {
+  import('./webxrMode.js').then(({ setupMaquetteXR }) => {
+    maquetteXR = setupMaquetteXR({
+      renderer, scene, camera: cam, controls: ctl,
+      getBounds: () => ({ cx: curPort.cx, cz: curPort.cz, span: Math.max(curPort.len, curPort.wid) }),
+    });
+  }).catch(() => {});
+}
 const decorCamPos = new THREE.Vector3();
+const camWorldPos = new THREE.Vector3();
 const projectPois = createPoiProjector();
 const idleGate = createIdleThrottle({ idleAfterMs: 2200, sleepIntervalMs: 220 });
 const idleLastPos = new THREE.Vector3(), idleLastQuat = new THREE.Quaternion();
 const timer = new THREE.Timer();
 timer.connect(document);
 
-renderer.setAnimationLoop(now => {
+renderer.setAnimationLoop((now, frame) => {
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.05);
   const dtMs = dt * 1000;
   const elapsed = timer.getElapsed();
   const xrPresenting = maquetteXR.presenting;
+  if (xrPresenting) maquetteXR.step?.(dt, frame);
 
   if (!xrPresenting) {
     viewShift.step();
@@ -1848,20 +2022,36 @@ renderer.setAnimationLoop(now => {
   const arriving = arrival.step(dtMs);
   const tweening = tweens.step(dtMs);
   const flying = camFlight.step(dtMs);
-  if (!flying && !arriving && !xrPresenting) ctl.update();
+  if (!flying && !arriving && !xrPresenting) {
+    ctl.update();
+    clampControlTargetBounds(ctl, cam, {
+      minX: curPort.cx - curPort.len * 0.8,
+      maxX: curPort.cx + curPort.len * 0.8,
+      minZ: curPort.cz - curPort.wid * 0.8,
+      maxZ: curPort.cz + curPort.wid * 0.8,
+    });
+  }
 
-  const camMoved = cam.position.distanceToSquared(idleLastPos) > 1e-4
+  if (xrPresenting) {
+    const xrCam = renderer.xr.getCamera?.();
+    if (xrCam) xrCam.getWorldPosition(camWorldPos);
+    if (!xrCam || camWorldPos.lengthSq() < 1e-4) cam.getWorldPosition(camWorldPos);
+  } else {
+    camWorldPos.copy(cam.position);
+  }
+
+  const camMoved = camWorldPos.distanceToSquared(idleLastPos) > 1e-4
     || 1 - Math.abs(cam.quaternion.dot(idleLastQuat)) > 1e-10;
-  idleLastPos.copy(cam.position);
+  idleLastPos.copy(camWorldPos);
   idleLastQuat.copy(cam.quaternion);
   if (!xrPresenting && !idleGate.shouldRender(now, Boolean(camMoved || flying || arriving || tweening || cursor.group.visible || clickPing.group.visible))) return;
 
   waterTopU.uTime.value = elapsed;
   if (daySkyMode && skyMesh.material.uniforms.time) skyMesh.material.uniforms.time.value = elapsed;
-  if (activeScenery && activeScenery.update) activeScenery.update(elapsed, cam.position);
-  if (activeRoads && activeRoads.updateLod) activeRoads.updateLod(cam.position);
+  if (activeScenery && activeScenery.update) activeScenery.update(elapsed, camWorldPos);
+  if (activeRoads && activeRoads.updateLod) activeRoads.updateLod(camWorldPos);
   if (activeDecor) {
-    decorCamPos.set(ctl.target.x, cam.position.y, ctl.target.z);
+    decorCamPos.set(xrPresenting ? curPort.cx : ctl.target.x, camWorldPos.y, xrPresenting ? curPort.cz : ctl.target.z);
     activeDecor.update(decorCamPos, elapsed);
   }
   cursor.update(elapsed, cam);
@@ -1872,7 +2062,7 @@ renderer.setAnimationLoop(now => {
     compassNeedle.style.transform = `rotate(${azDeg}deg)`;
     compassNeedle._az = azDeg;
   }
-  if (zoneNav) zoneNav.setCameraPose(cam.position, ctl.target);
+  if (zoneNav) zoneNav.setCameraPose(camWorldPos, xrPresenting ? camWorldPos : ctl.target);
 
   if (depthTicks.length) {
     if (!ticksEl._hudT || now - ticksEl._hudT > 400) {
@@ -1919,7 +2109,7 @@ renderer.setAnimationLoop(now => {
       }
     }
   }
-  if (showPois) {
+  if (showPois && !xrPresenting) {
     projectPois(
       activePoiEls, cam, tmpV, now,
       p => evalTerrainY(sampleSdfAt(p.x, p.z), sampleRawDepthAt(p.x, p.z), sampleReliefAt(p.x, p.z)) + p.yOff
@@ -1934,4 +2124,10 @@ addEventListener('resize', () => {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
   quality.resize();
+});
+
+addEventListener('pagehide', () => {
+  renderer.setAnimationLoop(null);
+  ctl.dispose();
+  maquetteXR?.dispose?.();
 });

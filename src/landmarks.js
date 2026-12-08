@@ -5,15 +5,93 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { getSharedKTX2Loader } from './ktx2Loader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fetchT, waitUnpaused } from './dataLoader.js';
+import { applyPoliigonNormalRough } from './pbrTextures.js';
+
+THREE.Cache.enabled = true;
+
+export const loadingTelemetry = {
+  active: 0,
+  loaded: 0,
+  total: 0,
+  errors: 0,
+  lastUrl: '',
+};
+globalThis.__loadingTelemetry = loadingTelemetry;
+
+let sharedLoadingManager = null;
+export const getSharedLoadingManager = () => {
+  if (!sharedLoadingManager) {
+    sharedLoadingManager = new THREE.LoadingManager(
+      () => { loadingTelemetry.active = 0; },
+      (url, itemsLoaded, itemsTotal) => {
+        loadingTelemetry.loaded = itemsLoaded;
+        loadingTelemetry.total = itemsTotal;
+        loadingTelemetry.lastUrl = url;
+      },
+      url => {
+        loadingTelemetry.errors++;
+        loadingTelemetry.lastUrl = url;
+      }
+    );
+    sharedLoadingManager.onStart = (url, itemsLoaded, itemsTotal) => {
+      loadingTelemetry.active++;
+      loadingTelemetry.loaded = itemsLoaded;
+      loadingTelemetry.total = itemsTotal;
+      loadingTelemetry.lastUrl = url;
+    };
+  }
+  return sharedLoadingManager;
+};
 
 let sharedDraco = null;
 export const getSharedDracoLoader = () => {
   if (!sharedDraco) {
-    sharedDraco = new DRACOLoader();
+    sharedDraco = new DRACOLoader(getSharedLoadingManager());
     sharedDraco.setDecoderPath('/draco/');
   }
   return sharedDraco;
+};
+
+let meshoptPromise = null;
+export const loadMeshoptDecoder = () =>
+  (meshoptPromise ??= import('three/addons/libs/meshopt_decoder.module.js').then(m => m.MeshoptDecoder));
+
+function bufferUsesMeshopt(data) {
+  if (typeof data === 'string') return data.includes('EXT_meshopt_compression');
+  if (!(data instanceof ArrayBuffer) || data.byteLength < 20) return false;
+  const view = new DataView(data);
+  if (view.getUint32(0, true) !== 0x46546c67) return false;
+  const jlen = view.getUint32(12, true);
+  if (20 + jlen > data.byteLength) return false;
+  const jsonText = new TextDecoder().decode(new Uint8Array(data, 20, jlen));
+  return jsonText.includes('EXT_meshopt_compression');
+}
+
+export function attachMeshoptOnDemand(loader) {
+  const origParse = loader.parse.bind(loader);
+  loader.parse = (data, path, onLoad, onError) => {
+    if (!loader.meshoptDecoder && bufferUsesMeshopt(data)) {
+      loadMeshoptDecoder()
+        .then(decoder => {
+          loader.setMeshoptDecoder(decoder);
+          origParse(data, path, onLoad, onError);
+        })
+        .catch(err => onError?.(err));
+      return;
+    }
+    origParse(data, path, onLoad, onError);
+  };
+  return loader;
+}
+
+export const createSharedGltfLoader = () => {
+  const loader = new GLTFLoader(getSharedLoadingManager()).setDRACOLoader(getSharedDracoLoader());
+  const ktx2 = getSharedKTX2Loader();
+  if (ktx2) loader.setKTX2Loader(ktx2);
+  return attachMeshoptOnDemand(loader);
 };
 
 export const LANDMARK_MODELS = ['eglise_saint_sauveur', 'poste_secours_caton', 'mairie_sanguinet'];
@@ -21,6 +99,7 @@ export const LANDMARK_MODELS = ['eglise_saint_sauveur', 'poste_secours_caton', '
 export const LANDMARK_LODS = {
   eglise_saint_sauveur: [['_lod1', 180], ['_lod2', 550]],
   mairie_sanguinet: [['_lod1', 170], ['_lod2', 520]],
+  poste_secours_caton: [['_lod1', 160], ['_lod2', 480]],
 };
 const LOD_HYSTERESIS = 0.06;                     // évite le va-et-vient autour d'une distance de bascule
 
@@ -65,12 +144,12 @@ export const blotches = (cv, count, rMin, rMax, dark, alpha, seed) => {
   }
 };
 
-// ---- pierre de taille : 5 assises de 0,40 m, joints de mortier (période 2 m)
+// ---- pierre de taille : 5 assises de 0,40 m, joints de mortier ciselés lumineux (période 2 m)
 export const stoneMaps = () => {
-  const N = 512, col = newCanvas(N), hgt = newCanvas(N);
+  const N = 1024, col = newCanvas(N), hgt = newCanvas(N);
   const c = col.getContext('2d'), h = hgt.getContext('2d');
-  c.fillStyle = grey(150); c.fillRect(0, 0, N, N);
-  h.fillStyle = grey(60); h.fillRect(0, 0, N, N);
+  c.fillStyle = 'rgb(196,190,178)'; c.fillRect(0, 0, N, N);
+  h.fillStyle = grey(64); h.fillRect(0, 0, N, N);
   const rnd = mulberry(1853), courses = 5, ch = N / courses;
   for (let r = 0; r < courses; r++) {
     const y0 = r * ch, blocks = 3 + (rnd() < 0.5 ? 1 : 0);
@@ -78,52 +157,126 @@ export const stoneMaps = () => {
     const sum = widths.reduce((a, b) => a + b, 0);
     let x = rnd() * N;
     for (const w of widths) {
-      const bw = (w / sum) * N, tone = 205 + rnd() * 40;
+      const bw = (w / sum) * N, tone = 232 + rnd() * 22;
+      const warm = Math.round((rnd() - 0.4) * 8);
+      const rC = Math.min(255, Math.max(0, Math.round(tone + warm)));
+      const gC = Math.min(255, Math.max(0, Math.round(tone + warm * 0.4)));
+      const bC = Math.min(255, Math.max(0, Math.round(tone - warm * 0.6)));
       for (const off of [-N, 0, N]) {
-        c.fillStyle = grey(tone); c.fillRect(x + off + 2, y0 + 2, bw - 4, ch - 4);
-        h.fillStyle = grey(190 + rnd() * 30); h.fillRect(x + off + 2, y0 + 2, bw - 4, ch - 4);
+        const bx = x + off + 3, by = y0 + 3, bww = bw - 6, bhh = ch - 6;
+        c.fillStyle = `rgb(${rC},${gC},${bC})`;
+        c.fillRect(bx, by, bww, bhh);
+        // Chanfrein subtil haut clair / bas ombré pour sculpter les joints de pierre sans assombrir
+        c.fillStyle = 'rgba(255,253,246,0.22)';
+        c.fillRect(bx, by, bww, 3);
+        c.fillStyle = 'rgba(65,58,46,0.12)';
+        c.fillRect(bx, by + bhh - 2, bww, 2);
+        h.fillStyle = grey(196 + rnd() * 30);
+        h.fillRect(bx, by, bww, bhh);
       }
       x += bw;
     }
   }
-  blotches(col, 38, 20, 70, true, 0.07, 11);
-  blotches(col, 22, 18, 60, false, 0.08, 12);
-  addNoise(col, 26, 3); addNoise(hgt, 30, 4);
+  blotches(col, 32, 42, 130, true, 0.032, 11);
+  blotches(col, 24, 36, 115, false, 0.055, 12);
+  addNoise(col, 14, 3); addNoise(hgt, 24, 4);
   return { col, hgt, period: 2.0, bump: 1.4 };
 };
 
-// ---- enduit à la chaux : grain fin, taches d'humidité, légères coulures (période 2 m)
+// ---- enduit à la chaux : grain fin lumineux des Landes, nuances chaudes subtiles (période 2 m)
 const plasterMaps = () => {
   const N = 512, col = newCanvas(N), hgt = newCanvas(N);
   const c = col.getContext('2d');
-  c.fillStyle = grey(238); c.fillRect(0, 0, N, N);
+  c.fillStyle = 'rgb(245,240,230)'; c.fillRect(0, 0, N, N);
   const rnd = mulberry(404);
-  for (let k = 0; k < 60; k++) {
-    const x = rnd() * N, w = 2 + rnd() * 6, y = rnd() * N, l = 40 + rnd() * 160;
-    c.fillStyle = `rgba(60,50,30,${0.03 + rnd() * 0.05})`; c.fillRect(x, y, w, l);
+  for (let k = 0; k < 28; k++) {
+    const x = rnd() * N, w = 4 + rnd() * 14, y = rnd() * N, l = 24 + rnd() * 70;
+    c.fillStyle = `rgba(165,148,122,${0.012 + rnd() * 0.015})`; c.fillRect(x, y, w, l);
   }
-  blotches(col, 36, 30, 90, true, 0.07, 14);
-  blotches(col, 20, 30, 80, false, 0.06, 15);
-  addNoise(col, 22, 16);
+  blotches(col, 16, 36, 95, true, 0.020, 14);
+  blotches(col, 14, 34, 88, false, 0.028, 15);
+  addNoise(col, 10, 16);
   hgt.getContext('2d').drawImage(col, 0, 0);
-  return { col, hgt, period: 2.0, bump: 0.5 };
+  return { col, hgt, period: 2.0, bump: 0.3 };
 };
 
-// ---- toiture : micro-variations de terre cuite, coulures, mousse
+// ---- toiture : terre cuite ensoleillée, patine douce et traces d'eau subtiles (période 1 m)
 const roofMaps = () => {
-  const N = 256, col = newCanvas(N), hgt = newCanvas(N);
-  const c = col.getContext('2d');
-  c.fillStyle = grey(225); c.fillRect(0, 0, N, N);
+  const N = 512, col = newCanvas(N), hgt = newCanvas(N);
+  const c = col.getContext('2d'), h = hgt.getContext('2d');
+  c.fillStyle = 'rgb(248,242,235)'; c.fillRect(0, 0, N, N);
+  h.fillStyle = grey(150); h.fillRect(0, 0, N, N);
   const rnd = mulberry(77);
-  for (let k = 0; k < 90; k++) {                       // coulures verticales
-    const x = rnd() * N, w = 1 + rnd() * 4, y = rnd() * N, l = 30 + rnd() * 120;
-    c.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.08})`; c.fillRect(x, y, w, l);
+  for (let k = 0; k < 100; k++) {
+    const x = rnd() * N, w = 2 + rnd() * 6, y = rnd() * N, l = 45 + rnd() * 180;
+    c.fillStyle = `rgba(92,58,36,${0.025 + rnd() * 0.045})`;
+    c.fillRect(x, y, w, l);
   }
-  blotches(col, 40, 10, 40, true, 0.12, 5);
-  blotches(col, 20, 8, 30, false, 0.14, 6);
-  addNoise(col, 34, 9);
-  hgt.getContext('2d').drawImage(col, 0, 0);
-  return { col, hgt, period: 1.0, bump: 0.8 };
+  for (let k = 0; k < 18; k++) {
+    const x = rnd() * N, y = rnd() * N, r = 14 + rnd() * 36;
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(96,102,68,0.08)');
+    g.addColorStop(1, 'rgba(96,102,68,0)');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  blotches(col, 32, 18, 66, true, 0.055, 5);
+  blotches(col, 26, 16, 56, false, 0.09, 6);
+  addNoise(col, 18, 9);
+  h.drawImage(col, 0, 0);
+  return { col, hgt, period: 1.0, bump: 0.80 };
+};
+
+// ---- vitraux néo-romans : résille de plombs en losanges + verres cathédrale lumineux (période 0,72 m)
+const stainedGlassMaps = () => {
+  const N = 512, col = newCanvas(N), hgt = newCanvas(N), rgh = newCanvas(N);
+  const c = col.getContext('2d'), h = hgt.getContext('2d'), r = rgh.getContext('2d');
+  c.fillStyle = '#294866'; c.fillRect(0, 0, N, N);
+  h.fillStyle = grey(75); h.fillRect(0, 0, N, N);
+  r.fillStyle = grey(22); r.fillRect(0, 0, N, N);
+  const rnd = mulberry(185307);
+  const cells = 4, step = N / cells;
+  const panes = [
+    '#274562', '#305475', '#223d57', '#355873',
+    '#395368', '#2c4c6a', '#425560', '#314b68',
+  ];
+  // Losanges de verre soufflé avec nuances subtiles
+  for (let iy = -1; iy <= cells; iy++) {
+    for (let ix = -1; ix <= cells; ix++) {
+      const cx = (ix + 0.5) * step, cy = (iy + 0.5) * step;
+      for (const [ox, oy] of [[0, 0], [step * 0.5, step * 0.5]]) {
+        const px = cx + ox, py = cy + oy;
+        const fill = panes[Math.floor(rnd() * panes.length)];
+        c.fillStyle = fill;
+        c.beginPath();
+        c.moveTo(px, py - step * 0.5);
+        c.lineTo(px + step * 0.5, py);
+        c.lineTo(px, py + step * 0.5);
+        c.lineTo(px - step * 0.5, py);
+        c.closePath();
+        c.fill();
+      }
+    }
+  }
+  addNoise(col, 14, 18531);
+  // Réseau de plombs (diagonales + barlotières horizontales)
+  const drawLeads = (ctx, style, lw) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = lw;
+    for (let i = -cells; i <= cells * 2; i++) {
+      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step + N, N); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step - N, N); ctx.stroke();
+    }
+    ctx.lineWidth = lw * 1.35;
+    for (let j = 0; j <= cells; j++) {
+      const y = j * step;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(N, y); ctx.stroke();
+    }
+  };
+  drawLeads(c, '#0b1017', 6);
+  drawLeads(h, grey(235), 6);   // plombs en relief
+  drawLeads(r, grey(195), 7);   // plombs mats (~0.76)
+  return { col, hgt, rgh, period: 0.72 };
 };
 
 // ---- bois : fil le long de U, nœuds, fentes (période 1 m)
@@ -179,10 +332,44 @@ const SPECS = {
   paint: { maps: () => ({ ...woodMaps(0.35, 61), period: 0.6 }), roughness: 0.78 },
   ground: { maps: () => slabMaps(4, 3, 101), roughness: 0.95 },
   floor: { maps: () => slabMaps(8, 2, 131), roughness: 0.55 },
-  glass: { roughness: 0.18, metalness: 0.05, emissive: '#0a1a38' },
-  metal: { roughness: 0.4, metalness: 0.55 },
-  misc: { roughness: 0.8 },
+  glass: { roughness: 0.07, metalness: 0.28, envMapIntensity: 2.0, emissive: '#0a1a38' },
+  lantern: { roughness: 0.22, metalness: 0.05, envMapIntensity: 1.4 },
+  metal: { roughness: 0.44, metalness: 0.62, envMapIntensity: 1.25 },
+  misc: { maps: () => ({ ...plasterMaps(), bump: 0.35 }), roughness: 0.88 },
 };
+
+export function prepareLandmarkGeometry(geo) {
+  if (!geo) return geo;
+  let g = geo;
+  if (!g.attributes.uv) {
+    const pos = g.attributes.position;
+    if (!pos) return g;
+    g = g.index ? g.toNonIndexed() : g.clone();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i));
+      if (ny >= nx && ny >= nz) {
+        uv[i * 2] = x; uv[i * 2 + 1] = z;
+      } else if (nx >= nz) {
+        uv[i * 2] = z; uv[i * 2 + 1] = y;
+      } else {
+        uv[i * 2] = x; uv[i * 2 + 1] = y;
+      }
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+  try {
+    return toCreasedNormals(g, Math.PI / 5);
+  } catch {
+    const fallback = g === geo ? g.clone() : g;
+    if (!fallback.attributes.normal) fallback.computeVertexNormals();
+    return fallback;
+  }
+}
 
 export const toTexture = (cv, period, srgb, renderer) => {
   const t = new THREE.CanvasTexture(cv);
@@ -199,16 +386,85 @@ export const landmarkMaterials = () => {
   if (materialCache) return materialCache;
   materialCache = {};
   for (const [cls, spec] of Object.entries(SPECS)) {
-    const p = { vertexColors: true, flatShading: cls !== 'roof', side: THREE.DoubleSide, roughness: spec.roughness, metalness: spec.metalness || 0 };
+    if (cls === 'glass') {
+      // Vitrage architectural clair réfléchissant (mairie, vitrines Grands Lacs, poste de secours)
+      materialCache.glass = new THREE.MeshStandardMaterial({
+        color: '#2c4c69',
+        emissive: new THREE.Color('#132c45'),
+        emissiveIntensity: 0.22,
+        roughness: 0.06,
+        metalness: 0.28,
+        envMapIntensity: 2.35,
+        side: THREE.DoubleSide,
+      });
+      materialCache.glass.userData.shared = true;
+      // Vitraux néo-romans à réseau de plombs réservés à l'église Saint-Sauveur
+      const sg = stainedGlassMaps();
+      const sgMap = toTexture(sg.col, sg.period, true);
+      const sgBump = toTexture(sg.hgt, sg.period, false);
+      const sgRough = toTexture(sg.rgh, sg.period, false);
+      sgMap.userData.shared = true;
+      sgBump.userData.shared = true;
+      sgRough.userData.shared = true;
+      materialCache.stainedGlass = new THREE.MeshStandardMaterial({
+        color: '#eef5fc',
+        map: sgMap,
+        bumpMap: sgBump,
+        bumpScale: 0.50,
+        roughnessMap: sgRough,
+        roughness: 1.0,
+        metalness: 0.22,
+        emissive: new THREE.Color('#132c45'),
+        emissiveIntensity: 0.24,
+        envMapIntensity: 2.3,
+        side: THREE.DoubleSide,
+      });
+      materialCache.stainedGlass.userData.shared = true;
+      continue;
+    }
+    if (cls === 'lantern') {
+      materialCache.lantern = new THREE.MeshStandardMaterial({
+        color: '#ffe8b6',
+        emissive: new THREE.Color('#ffbe58'),
+        emissiveIntensity: 1.35,
+        roughness: 0.20,
+        metalness: 0.05,
+        envMapIntensity: 1.5,
+        side: THREE.DoubleSide,
+      });
+      materialCache.lantern.userData.shared = true;
+      continue;
+    }
+    const p = {
+      vertexColors: true,
+      flatShading: false,
+      side: THREE.DoubleSide,
+      roughness: cls === 'paint' ? 0.52 : spec.roughness,
+      metalness: cls === 'paint' ? 0.08 : (spec.metalness || 0),
+    };
+    if (cls === 'paint') p.color = new THREE.Color('#d8dee6');
+    if (spec.envMapIntensity !== undefined) p.envMapIntensity = spec.envMapIntensity;
     if (spec.emissive) p.emissive = new THREE.Color(spec.emissive);
     if (spec.maps) {
       const m = spec.maps();
       p.map = toTexture(m.col, m.period, true);
-      p.bumpMap = toTexture(m.hgt, m.period, false);
-      p.bumpScale = m.bump;
+      p.map.userData.shared = true;
+      if (cls !== 'plaster' && cls !== 'misc' && cls !== 'stone') {
+        p.bumpMap = toTexture(m.hgt, m.period, false);
+        p.bumpMap.userData.shared = true;
+        p.bumpScale = m.bump;
+      }
     }
     materialCache[cls] = new THREE.MeshStandardMaterial(p);
+    materialCache[cls].userData.shared = true;
   }
+  applyPoliigonNormalRough(materialCache.plaster, 'stucco', { repeat: [1.35, 1.35], normalScale: 0.36, roughness: 0.88 });
+  applyPoliigonNormalRough(materialCache.misc, 'stucco', { repeat: [1.35, 1.35], normalScale: 0.28, roughness: 0.88 });
+  applyPoliigonNormalRough(materialCache.stone, 'stone', { repeat: [0.90, 0.90], normalScale: 0.66, roughness: 0.82 });
+  applyPoliigonNormalRough(materialCache.roof, 'brick', { repeat: [1.35, 1.35], normalScale: 0.54, roughness: 0.74 });
+  applyPoliigonNormalRough(materialCache.woodh, 'wood_shingle', { repeat: [1.20, 1.20], normalScale: 0.58, roughness: 0.82 });
+  applyPoliigonNormalRough(materialCache.metal, 'zinc', { repeat: [1.50, 1.50], normalScale: 0.44, roughness: 0.40 });
+  applyPoliigonNormalRough(materialCache.ground, 'gt:limestone_pavers', { repeat: [0.55, 0.55], normalScale: 0.50, roughness: 0.88 });
   return materialCache;
 };
 
@@ -218,14 +474,17 @@ const loadGroup = async (loader, fetcher, file) => {
   const gltf = await new Promise((res, rej) => loader.parse(buf, '', res, rej));
   const mats = landmarkMaterials();
   const group = new THREE.Group();
+  const isChurch = file.startsWith('eglise_saint_sauveur');
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
     const cls = o.name in mats ? o.name : 'misc';
-    const mesh = new THREE.Mesh(o.geometry, mats[cls]);
+    const mat = (cls === 'glass' && isChurch && mats.stainedGlass) ? mats.stainedGlass : mats[cls];
+    const geom = prepareLandmarkGeometry(o.geometry);
+    const mesh = new THREE.Mesh(geom, mat);
     mesh.name = cls;
     mesh.castShadow = cls !== 'glass';
     mesh.receiveShadow = true;
-    o.geometry.computeBoundingSphere();
+    geom.computeBoundingSphere();
     group.add(mesh);
   });
   return group.children.length ? group : null;
@@ -251,7 +510,7 @@ let cachedPromise = null;
 export const loadLandmarks = (fetcher = url => fetchT(url, 'decor')) => {
   if (cachedPromise) return cachedPromise;
   cachedPromise = (async () => {
-    const loader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+    const loader = createSharedGltfLoader();
     const out = {};
     for (const name of LANDMARK_MODELS) {
       try {

@@ -2,6 +2,7 @@
 // Les coordonnées de texture des boîtes sont réécrites en mètres : une tuile = 1 m, 7 lames posées en travers du sens
 // de marche (le grand côté de la boîte). La couleur du matériau est gardée : la texture ne fait que la moduler.
 import * as THREE from 'three';
+import { applyPoliigonNormalRough } from './pbrTextures.js';
 
 let deckTex = null;
 const makeDeckTexture = () => {
@@ -76,7 +77,14 @@ const meterUVs = geo => {
 export const applyDeckPlanks = (root, materials) => {
   const tex = makeDeckTexture();
   const set = new Set(materials);
-  for (const m of set) { m.map = tex; m.needsUpdate = true; }
+  for (const m of set) {
+    m.map = tex;
+    if (!m.userData.deckPbrApplied) {
+      m.userData.deckPbrApplied = true;
+      applyPoliigonNormalRough(m, 'weathered_planks', { repeat: [1, 1], normalScale: 0.55, roughness: 0.86 });
+    }
+    m.needsUpdate = true;
+  }
   root.traverse(o => {
     if ((o.isMesh || o.isInstancedMesh) && set.has(o.material) && o.geometry.type === 'BoxGeometry') meterUVs(o.geometry);
   });

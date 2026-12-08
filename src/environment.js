@@ -1,39 +1,40 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { computeAdaptiveFogDensity } from './sceneControlsRig.js';
 
 export const PRESETS = {
   morning: {
-    hour: 8.2, elev: 24, azim: 108, turbidity: 1.75, rayleigh: 2.00, mie: 0.0028, mieG: 0.81,
-    cloudCov: 0.42, cloudDens: 0.58, cloudElev: 0.48, skyExp: 0.18,
+    hour: 8.2, elev: 24, azim: 62, turbidity: 1.75, rayleigh: 2.00, mie: 0.0028, mieG: 0.81,
+    cloudCov: 0.36, cloudDens: 0.44, cloudElev: 0.56, skyExp: 0.18,
     sunCol: '#ffe4c4', dlInt: 2.45, hemiSky: '#d4e6f6', hemiGnd: '#3b4a34', hemiInt: 0.93,
     fogCol: '#bdd8ee', lowSky: '#74b2e6', fogDensity: 0.0000122, exposure: 1.04,
     skyH: '#b6d5ee', skyZ: '#2c6cb0', waterTint: '#083f52',
   },
   noon: {
-    hour: 13.5, elev: 46, azim: 160, turbidity: 1.6, rayleigh: 1.95, mie: 0.0020, mieG: 0.80,
-    cloudCov: 0.46, cloudDens: 0.62, cloudElev: 0.50, skyExp: 0.17,
+    hour: 13.5, elev: 52, azim: -10, turbidity: 1.6, rayleigh: 1.95, mie: 0.0020, mieG: 0.80,
+    cloudCov: 0.36, cloudDens: 0.44, cloudElev: 0.58, skyExp: 0.17,
     sunCol: '#fff6e8', dlInt: 2.75, hemiSky: '#cce4f8', hemiGnd: '#384b31', hemiInt: 0.96,
     fogCol: '#b8d6ef', lowSky: '#68aae4', fogDensity: 0.00001, exposure: 1.05,
     skyH: '#acd0ec', skyZ: '#2260a6', waterTint: '#074458',
   },
   afternoon: {
-    hour: 17.0, elev: 38.5, azim: 223, turbidity: 1.82, rayleigh: 2.05, mie: 0.0024, mieG: 0.80,
-    cloudCov: 0.45, cloudDens: 0.60, cloudElev: 0.49, skyExp: 0.185,
-    sunCol: '#ffebd0', dlInt: 2.86, hemiSky: '#a9d0f5', hemiGnd: '#34422c', hemiInt: 0.86,
-    fogCol: '#c4dcf0', lowSky: '#6daee5', fogDensity: 0.0000105, exposure: 1.05,
-    skyH: '#b4d4ee', skyZ: '#2664a8', waterTint: '#074256',
+    hour: 16.2, elev: 39.0, azim: -48, turbidity: 1.72, rayleigh: 2.02, mie: 0.0022, mieG: 0.80,
+    cloudCov: 0.38, cloudDens: 0.45, cloudElev: 0.56, skyExp: 0.18,
+    sunCol: '#fff2df', dlInt: 2.86, hemiSky: '#b7daf8', hemiGnd: '#4a5a3c', hemiInt: 0.98,
+    fogCol: '#c6dff2', lowSky: '#6daee5', fogDensity: 0.000018, exposure: 1.05,
+    skyH: '#b6d6f0', skyZ: '#2462a6', waterTint: '#074256',
   },
   sunset: {
-    hour: 19.6, elev: 12.5, azim: 242, turbidity: 3.2, rayleigh: 2.55, mie: 0.0052, mieG: 0.85,
-    cloudCov: 0.48, cloudDens: 0.58, cloudElev: 0.45, skyExp: 0.22,
+    hour: 19.6, elev: 12.5, azim: -78, turbidity: 3.2, rayleigh: 2.55, mie: 0.0052, mieG: 0.85,
+    cloudCov: 0.44, cloudDens: 0.52, cloudElev: 0.52, skyExp: 0.22,
     sunCol: '#ffb56e', dlInt: 2.55, hemiSky: '#efd0bc', hemiGnd: '#303828', hemiInt: 0.84,
     fogCol: '#e2bc98', lowSky: '#c7a49c', fogDensity: 0.0000128, exposure: 1.08,
     skyH: '#e0b998', skyZ: '#2a5086', waterTint: '#072f42',
   },
   // Mode Cinéma « GTA 6 / Vice City Golden Hour » : soleil bas ambré, ombres bleutées profondes, brume dorée & eau émeraude
   cinema: {
-    hour: 18.75, elev: 14.5, azim: 236, turbidity: 3.4, rayleigh: 2.65, mie: 0.0062, mieG: 0.86,
-    cloudCov: 0.56, cloudDens: 0.72, cloudElev: 0.46, skyExp: 0.23,
+    hour: 18.75, elev: 14.5, azim: -72, turbidity: 3.4, rayleigh: 2.65, mie: 0.0062, mieG: 0.86,
+    cloudCov: 0.48, cloudDens: 0.56, cloudElev: 0.52, skyExp: 0.23,
     sunCol: '#ffb86b', dlInt: 3.32, hemiSky: '#8fb8ec', hemiGnd: '#242c22', hemiInt: 0.68,
     fogCol: '#eab892', lowSky: '#c892a4', fogDensity: 0.0000136, exposure: 1.12,
     skyH: '#eab892', skyZ: '#1c3e78', waterTint: '#043c52',
@@ -157,78 +158,233 @@ export function createEnvironment(scene, renderer, waterU, bedUniforms, { integr
     return s;
   };
   const skyObj = makeSky(1, true);
+  skyObj.name = 'LandesAtmosphericSky';
   scene.add(skyObj);
 
-  // Separate sky-only scene for PMREM atmospheric IBL generation (sun disc hidden per Sky.js docs to avoid fireflies)
-  const skyEnvScene = new THREE.Scene();
-  const skyEnvObj = makeSky(0, false);
-  skyEnvScene.add(skyEnvObj);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  let envRT = null;
+  // Environnement IBL dynamique synchronisé sur le ciel (CubeCamera throtlée + PMREM, repli sur landesEnvTex)
+  let landesEnvTex = null;
+  let cubeRT = null;
+  let cubeCamera = null;
+  let pmremGen = null;
+  let probeScene = null;
+  let probeSky = null;
+  let curEnvRT = null;
+  let lastCubeEnvT = -1e9;
+  const ENV_REFRESH_MS = 400;
+
+  const ensureCubeProbe = () => {
+    if (probeScene || !renderer) return;
+    try {
+      const isWebGL2 = Boolean(renderer.capabilities?.isWebGL2);
+      const hasHalf = Boolean(
+        isWebGL2 && (renderer.extensions?.has?.('EXT_color_buffer_half_float') || renderer.extensions?.has?.('EXT_color_buffer_float')),
+      );
+      cubeRT = new THREE.WebGLCubeRenderTarget(128, {
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        type: hasHalf ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      });
+      cubeCamera = new THREE.CubeCamera(1, 500000, cubeRT);
+      pmremGen = new THREE.PMREMGenerator(renderer);
+      pmremGen.compileCubemapShader();
+
+      probeScene = new THREE.Scene();
+      probeSky = new Sky();
+      probeSky.scale.setScalar(200000);
+      probeSky.matrixAutoUpdate = false;
+      probeSky.updateMatrix();
+      probeSky.material.uniforms.showSunDisc.value = 1;
+      calibrateSkyVisuals(probeSky, {
+        exposure: PRESETS.afternoon.skyExp,
+        horizonTint: PRESETS.afternoon.fogCol,
+        lowSkyTint: PRESETS.afternoon.lowSky,
+        colorSpace: getOutCS(),
+        cloudCoverage: PRESETS.afternoon.cloudCov,
+        cloudDensity: PRESETS.afternoon.cloudDens,
+        cloudElevation: PRESETS.afternoon.cloudElev,
+        lowCostClouds: true,
+      });
+      probeScene.add(probeSky);
+
+      // Disque de rebond doux sous l'horizon (sable blond + eau profonde) pour des reflets chauds sous les coques
+      const bounceGeo = new THREE.CircleGeometry(180000, 24);
+      bounceGeo.rotateX(-Math.PI / 2);
+      const bounceMat = new THREE.MeshBasicMaterial({ color: '#3b4a42', side: THREE.DoubleSide });
+      const bounceDisk = new THREE.Mesh(bounceGeo, bounceMat);
+      bounceDisk.position.y = -18000;
+      probeScene.add(bounceDisk);
+    } catch {
+      probeScene = null;
+    }
+  };
 
   const dl = new THREE.DirectionalLight('#fff6e8', 2.75);
+  dl.name = 'SunDirectionalLight';
+  dl.target.name = 'SunLightTarget';
   dl.castShadow = true;
-  const shadowSize = integrated ? 1024 : 2048;
+  const maxTex = renderer?.capabilities?.maxTextureSize || 2048;
+  const shadowSize = integrated ? 1024 : (maxTex >= 4096 ? 4096 : 2048);
   dl.shadow.mapSize.set(shadowSize, shadowSize);
   dl.shadow.camera.near = 180;
   dl.shadow.camera.far = 3800;
   dl.shadow.bias = -0.00028;
-  dl.shadow.normalBias = 0.085;
+  dl.shadow.normalBias = 0.055;
+  dl.shadow.radius = 2.0;
   scene.add(dl, dl.target);
 
+  // Ombres solaires continues (audit éclairage 05/12) :
+  //  - zone d'ombre dont le rayon suit la distance caméra en continu (plus de paliers 48/90/155/270/340 m)
+  //  - fondu progressif de l'intensité d'ombre au loin (plus de coupure nette à 1 050 m / 1 250 m)
+  //  - centre calé sur la grille de texels dans le repère du soleil (ombres stables, qui ne « nagent » pas)
+  //  - normalBias proportionnel à la taille du texel (pas de saut d'épaisseur des ombres)
+  const SHADOW_R_MIN = 40;
+  const SHADOW_R_MAX = integrated ? 650 : 900;
+  const SHADOW_FADE_START = 950;   // m (distance caméra → cible, ou altitude)
+  const SHADOW_FADE_END = 1650;
+  const SUN_DIST = 1650;
   let shadowFocusX = 1e9, shadowFocusZ = 1e9, shadowExtent = 0, shadowSunKey = '', lastShadowT = -1e9;
+  let shadowStrength = 1;          // 0..1, appliqué à dl.shadow.intensity
+  let baseDlIntensity = dl.intensity;
+  const _lsRight = new THREE.Vector3(), _lsUp = new THREE.Vector3(), _lsDir = new THREE.Vector3(), _lsFwd = new THREE.Vector3();
+  const _worldUp = new THREE.Vector3(0, 1, 0);
+
+  const shadowStrengthFor = (camPos, dist) => {
+    const far = Math.max(dist, camPos.y * 1.05);
+    const t = THREE.MathUtils.clamp((far - SHADOW_FADE_START) / (SHADOW_FADE_END - SHADOW_FADE_START), 0, 1);
+    return 1 - t * t * (3 - 2 * t);
+  };
+  // Sans ombres, la scène paraît un peu plus claire : légère compensation du soleil pour garder la même luminosité moyenne
+  const applySunCompensation = () => {
+    dl.intensity = baseDlIntensity * (0.93 + 0.07 * shadowStrength);
+  };
+
   const updateShadowFocus = (camPos, targetPos, force = false) => {
-    // Ne jamais basculer dl.castShadow : changer USE_SHADOWMAP recompile tous les shaders de la scène.
-    // Au-dessus de 4200 m, on saute simplement la mise à jour (shadowMap.autoUpdate === false).
-    if (!force && camPos.y >= 4200) return;
+    const dist = camPos.distanceTo(targetPos);
+    const strength = shadowStrengthFor(camPos, dist);
+    if (Math.abs(strength - shadowStrength) > 1e-3 || force) {
+      shadowStrength = strength;
+      dl.shadow.intensity = strength;
+      applySunCompensation();
+    }
+    if (strength <= 0.001) {
+      // Ombres totalement fondues : on garde la dernière carte (samplers valides) mais on ne la recalcule plus
+      dl.shadow.autoUpdate = false;
+      dl.shadow.needsUpdate = false;
+      if (!dl.shadow.map) {
+        dl.shadow.needsUpdate = true;
+        renderer.shadowMap.needsUpdate = true;
+      }
+      return;
+    }
+    dl.shadow.autoUpdate = true;
+
+    // Rayon continu serré en survol urbain (ombres nettes sur haies, murets & débords de toit)
+    const rawR = THREE.MathUtils.clamp(dist * (camPos.y < 120 ? 0.58 : 0.82), SHADOW_R_MIN, SHADOW_R_MAX);
+    const q = Math.log(1.04);
+    const wantExt = Math.min(SHADOW_R_MAX, Math.exp(Math.round(Math.log(rawR) / q) * q));
     const now = performance.now();
-    if (!force && now - lastShadowT < 240) return;
-    const dist = Math.hypot(camPos.x - targetPos.x, camPos.y, camPos.z - targetPos.z);
-    // Paliers discrets de rayon d'ombre (ultra-net en vue plage/balade/bourg < 260 m, large en panoramique)
-    const wantExt = dist < 110 ? 95 : dist < 260 ? 200 : dist < 560 ? 420 : dist < 1100 ? 760 : 1220;
-    const snap = Math.max(8, Math.round(wantExt * 0.22));
-    const sx = Math.round(targetPos.x / snap) * snap;
-    const sz = Math.round(targetPos.z / snap) * snap;
+    if (!force && now - lastShadowT < 90) return;
+
+    // Centre : décalé vers l'horizon en vue rasante pour couvrir ce qui est réellement à l'écran
+    _lsFwd.set(targetPos.x - camPos.x, 0, targetPos.z - camPos.z);
+    const fwdLen = _lsFwd.length();
+    if (fwdLen > 1e-3) _lsFwd.multiplyScalar(1 / fwdLen);
+    const tilt = THREE.MathUtils.clamp(fwdLen / Math.max(dist, 1), 0, 1); // 0 = vue verticale, 1 = vue rasante
+    const ahead = wantExt * 0.35 * tilt;
+    const cx = targetPos.x + _lsFwd.x * ahead;
+    const cz = targetPos.z + _lsFwd.z * ahead;
+    const focusY = camPos.y < 60 ? THREE.MathUtils.clamp(targetPos.y || 0, -25, 80) : 0;
+
+    // Calage sur la grille de texels dans le repère du soleil
+    _lsDir.copy(sunVec).normalize();
+    _lsRight.crossVectors(_worldUp, _lsDir);
+    if (_lsRight.lengthSq() < 1e-6) _lsRight.set(1, 0, 0);
+    _lsRight.normalize();
+    _lsUp.crossVectors(_lsDir, _lsRight).normalize();
+    const texelWorld = (2 * wantExt) / shadowSize;
+    const pr = Math.round((cx * _lsRight.x + focusY * _lsRight.y + cz * _lsRight.z) / texelWorld) * texelWorld;
+    const pu = Math.round((cx * _lsUp.x + focusY * _lsUp.y + cz * _lsUp.z) / texelWorld) * texelWorld;
+    const pd = cx * _lsDir.x + focusY * _lsDir.y + cz * _lsDir.z;
+    const sx = _lsRight.x * pr + _lsUp.x * pu + _lsDir.x * pd;
+    const sy = _lsRight.y * pr + _lsUp.y * pu + _lsDir.y * pd;
+    const sz = _lsRight.z * pr + _lsUp.z * pu + _lsDir.z * pd;
+
     const sk = `${sunVec.x.toFixed(3)},${sunVec.y.toFixed(3)},${sunVec.z.toFixed(3)}`;
-    if (!force && sx === shadowFocusX && sz === shadowFocusZ && wantExt === shadowExtent && sk === shadowSunKey) return;
+    if (!force && Math.abs(sx - shadowFocusX) < 1e-3 && Math.abs(sz - shadowFocusZ) < 1e-3
+      && Math.abs(wantExt - shadowExtent) < 1e-3 && sk === shadowSunKey) return;
     shadowFocusX = sx; shadowFocusZ = sz; shadowExtent = wantExt; shadowSunKey = sk; lastShadowT = now;
-    dl.target.position.set(sx, 0, sz);
+
+    dl.target.position.set(sx, sy, sz);
     dl.target.updateMatrixWorld();
-    dl.position.set(sx + sunVec.x * 1650, Math.max(240, sunVec.y * 1650), sz + sunVec.z * 1650);
+    dl.position.set(sx + _lsDir.x * SUN_DIST, sy + _lsDir.y * SUN_DIST, sz + _lsDir.z * SUN_DIST);
     const sc = dl.shadow.camera;
     sc.left = -wantExt; sc.right = wantExt;
     sc.top = wantExt; sc.bottom = -wantExt;
+    // Profondeur couvrant ±rayon (+ marge relief / bâtiments) autour du centre, le long de l'axe solaire
+    sc.near = Math.max(1, SUN_DIST - wantExt - 260);
+    sc.far = SUN_DIST + wantExt + 260;
     sc.updateProjectionMatrix();
-    // NormalBias proportionnel à la taille d'un texel d'ombre (+ renfort rasant en golden hour) : supprime l'acné sur toitures sans décoller les ombres
-    const texelWorld = (2 * wantExt) / shadowSize;
     const grazeBoost = 1.0 + Math.max(0, 0.35 - sunVec.y) * 1.1;
-    dl.shadow.normalBias = THREE.MathUtils.clamp(texelWorld * 0.62 * grazeBoost, 0.055, 0.52);
+    dl.shadow.bias = -0.00024;
+    dl.shadow.normalBias = THREE.MathUtils.clamp(texelWorld * 0.65 * grazeBoost, 0.015, 0.38);
+    dl.shadow.needsUpdate = true;
     renderer.shadowMap.needsUpdate = true;
   };
 
   const hemi = new THREE.HemisphereLight('#cce4f8', '#384b31', 0.96);
+  hemi.name = 'SkyHemisphereLight';
   scene.add(hemi);
 
   const sunVec = new THREE.Vector3();
   const cTmpA = new THREE.Color();
   const cTmpB = new THREE.Color();
-  let pmremTimer = null;
 
-  const rebuildEnvMap = () => {
-    // Sur GPU intégré, scene.environmentIntensity valait 0,022 (2 % quasi invisibles) mais imposait 8–12 lectures
-    // CubeUV PMREM + calcul GGX sur 100 % des pixels de tous les MeshStandardMaterial (terrain, horizon, bâti, décors).
-    if (integrated) {
-      scene.environment = null;
-      return;
+  const rebuildEnvMap = (forceImmediate = false) => {
+    const now = performance.now();
+    if (!landesEnvTex) landesEnvTex = createLandesMaquetteEnv(renderer);
+    if (!scene.environment) {
+      scene.environment = landesEnvTex;
+      scene.environmentIntensity = 0.58;
     }
-    const nextRT = pmrem.fromScene(skyEnvScene, 0.04, 0.1, 1000);
-    if (envRT) envRT.dispose();
-    envRT = nextRT;
-    scene.environment = envRT.texture;
-    // Three.js Sky outputs high HDR radiance (~10-50), so keep IBL intensity subtle to preserve deep forest & bathymetry contrast
-    scene.environmentIntensity = 0.022;
-    if (waterU.uEnvMap) waterU.uEnvMap.value = envRT.texture;
+    if (!forceImmediate && now - lastCubeEnvT < ENV_REFRESH_MS) return;
+
+    ensureCubeProbe();
+    if (!probeScene || !cubeCamera || !pmremGen || !probeSky) return;
+
+    const su = skyObj.material.uniforms;
+    const pu = probeSky.material.uniforms;
+    pu.sunPosition.value.copy(su.sunPosition.value);
+    pu.turbidity.value = su.turbidity.value;
+    pu.rayleigh.value = su.rayleigh.value;
+    pu.mieCoefficient.value = su.mieCoefficient.value;
+    pu.mieDirectionalG.value = su.mieDirectionalG.value;
+    if (pu.uSkyExposure && su.uSkyExposure) pu.uSkyExposure.value = su.uSkyExposure.value;
+    if (pu.uHorizonTint && su.uHorizonTint) pu.uHorizonTint.value.copy(su.uHorizonTint.value);
+    if (pu.uHorizonSrgb && su.uHorizonSrgb) pu.uHorizonSrgb.value.copy(su.uHorizonSrgb.value);
+    if (pu.uLowSkySrgb && su.uLowSkySrgb) pu.uLowSkySrgb.value.copy(su.uLowSkySrgb.value);
+    if (pu.cloudCoverage && su.cloudCoverage) pu.cloudCoverage.value = su.cloudCoverage.value;
+    if (pu.cloudDensity && su.cloudDensity) pu.cloudDensity.value = su.cloudDensity.value;
+    if (pu.cloudElevation && su.cloudElevation) pu.cloudElevation.value = su.cloudElevation.value;
+
+    const prevTarget = renderer.getRenderTarget();
+    const prevShadows = renderer.shadowMap.enabled;
+    try {
+      renderer.shadowMap.enabled = false;
+      cubeCamera.update(renderer, probeScene);
+      const nextRT = pmremGen.fromCubemap(cubeRT.texture);
+      if (curEnvRT) curEnvRT.dispose();
+      curEnvRT = nextRT;
+      scene.environment = nextRT.texture;
+      scene.environmentIntensity = 0.58;
+      lastCubeEnvT = now;
+    } catch {
+      scene.environment = landesEnvTex;
+      scene.environmentIntensity = 0.58;
+    } finally {
+      renderer.shadowMap.enabled = prevShadows;
+      renderer.setRenderTarget(prevTarget);
+    }
   };
 
   const syncSkyUniforms = (u, p) => {
@@ -257,15 +413,18 @@ export function createEnvironment(scene, renderer, waterU, bedUniforms, { integr
     if (su.uHorizonTint) su.uHorizonTint.value.set(p.fogCol);
     if (su.uHorizonSrgb) toOutputVec3(p.fogCol, su.uHorizonSrgb.value, getOutCS());
     if (su.uLowSkySrgb) toOutputVec3(p.lowSky ?? deriveLowSkyColor(p.fogCol), su.uLowSkySrgb.value, getOutCS());
-    syncSkyUniforms(skyEnvObj.material.uniforms, p);
 
-    dl.position.set(
-      (shadowFocusX < 1e8 ? shadowFocusX : 0) + sunVec.x * 1650,
-      Math.max(240, sunVec.y * 1650),
-      (shadowFocusZ < 1e8 ? shadowFocusZ : 0) + sunVec.z * 1650
-    );
+    if (shadowFocusX < 1e8) {
+      _lsDir.copy(sunVec).normalize();
+      dl.position.copy(dl.target.position).addScaledVector(_lsDir, SUN_DIST);
+    } else {
+      dl.position.set(sunVec.x * SUN_DIST, Math.max(240, sunVec.y * SUN_DIST), sunVec.z * SUN_DIST);
+    }
+    // Le soleil a bougé : forcer le recalage de la zone d'ombre au prochain updateShadowFocus
+    shadowSunKey = '';
     dl.color.set(p.sunCol);
-    dl.intensity = p.dlInt;
+    baseDlIntensity = p.dlInt;
+    applySunCompensation();
     if (dl.castShadow && !skipShadow) renderer.shadowMap.needsUpdate = true;
 
     hemi.color.set(p.hemiSky);
@@ -287,13 +446,7 @@ export function createEnvironment(scene, renderer, waterU, bedUniforms, { integr
     bedUniforms.uSunDir.value.copy(sunVec);
     bedUniforms.uSunCol.value.set(p.sunCol);
 
-    if (skipEnv) return;
-    if (immediateEnv) {
-      if (pmremTimer) { clearTimeout(pmremTimer); pmremTimer = null; }
-      rebuildEnvMap();
-    } else if (!pmremTimer) {
-      pmremTimer = setTimeout(() => { pmremTimer = null; rebuildEnvMap(); }, 120);
-    }
+    if (!skipEnv) rebuildEnvMap(immediateEnv);
   };
 
   const lerpColor = (a, b, t) => '#' + cTmpA.set(a).lerp(cTmpB.set(b), t).getHexString();
@@ -320,8 +473,8 @@ export function createEnvironment(scene, renderer, waterU, bedUniforms, { integr
     }
     const dayArc = Math.sin(THREE.MathUtils.clamp((h - 6.0) / 15.0, 0, 1) * Math.PI);
     applyParams({
-      elev: 6 + dayArc * 44,
-      azim: 85 + ((h - 6.5) / 14.0) * 185,
+      elev: 6 + dayArc * 46,
+      azim: 82 - ((h - 6.5) / 14.0) * 168,
       turbidity: lerpNum(a.turbidity, b.turbidity, t),
       rayleigh: lerpNum(a.rayleigh, b.rayleigh, t),
       mie: lerpNum(a.mie, b.mie, t),
@@ -358,9 +511,18 @@ export function createEnvironment(scene, renderer, waterU, bedUniforms, { integr
   };
 
   const dispose = () => {
-    if (pmremTimer) clearTimeout(pmremTimer);
-    if (envRT) envRT.dispose();
-    pmrem.dispose();
+    if (curEnvRT) curEnvRT.dispose();
+    if (cubeRT) cubeRT.dispose();
+    if (pmremGen) pmremGen.dispose();
+    if (probeScene) {
+      probeScene.traverse(o => {
+        if (o.isMesh) {
+          o.geometry?.dispose?.();
+          o.material?.dispose?.();
+        }
+      });
+    }
+    if (landesEnvTex) landesEnvTex.dispose();
   };
 
   const setSkyAlpha = a => {
@@ -369,7 +531,15 @@ export function createEnvironment(scene, renderer, waterU, bedUniforms, { integr
 
   const getFogDensity = () => curFogDensity;
 
-  return { skyObj, dl, hemi, sunVec, fogColor: curFogCol, getFogDensity, applyPreset, applyHour, setSkyAlpha, updateClouds, updateShadowFocus, dispose };
+  const updateFogForCamera = ({ camY, isOrtho = false, isLakeOnly = false } = {}) => {
+    if (!scene.fog) return;
+    const targetDensity = computeAdaptiveFogDensity(curFogDensity, { camY, isOrtho, isLakeOnly });
+    if (Math.abs(scene.fog.density - targetDensity) > 1e-8) {
+      scene.fog.density = targetDensity;
+    }
+  };
+
+  return { skyObj, dl, hemi, sunVec, fogColor: curFogCol, getFogDensity, updateFogForCamera, applyPreset, applyHour, setSkyAlpha, updateClouds, updateShadowFocus, dispose };
 }
 
 /**

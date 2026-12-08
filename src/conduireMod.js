@@ -2,11 +2,10 @@ import './uiFont.css';   // IBM Plex Sans + Geist Mono embarquées localement (d
 import './uiTest.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { calibrateSkyVisuals } from './environment.js';
 import { createExplorerMode } from './explorerMode.js';
-import { getSharedDracoLoader } from './landmarks.js';
+import { createSharedGltfLoader } from './landmarks.js';
 import { createShoreFoliage } from './shoreFoliage.js';
 
 /**
@@ -210,9 +209,9 @@ if (sangMeta && Number.isFinite(sangMeta.x0) && Number.isFinite(sangMeta.z0)) {
 // Surface d'eau du lac
 const waterMesh = new THREE.Mesh(
   new THREE.PlaneGeometry((nx - 1) * cell, (nz - 1) * cell).rotateX(-Math.PI * 2 / 4),
-  new THREE.MeshPhysicalMaterial({
+  new THREE.MeshStandardMaterial({
     color: '#116e8a', roughness: 0.14, metalness: 0.08,
-    transparent: true, opacity: 0.72, depthWrite: false,
+    transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 1.5,
   })
 );
 waterMesh.position.set(xmin + (nx - 1) * cell * 0.5, 0, zmin + (nz - 1) * cell * 0.5);
@@ -222,7 +221,7 @@ scene.add(waterMesh);
 const shoreFoliage = createShoreFoliage(scene, { sampleSdfAt, sampleGroundYAt: sampleSurfaceYAt });
 
 // ---------- Monuments HD de Sanguinet (Mairie, 33 bâtiments Av. Grands Lacs, Église, Caton) ----------
-const gltfLoader = new GLTFLoader().setDRACOLoader(getSharedDracoLoader());
+const gltfLoader = createSharedGltfLoader();
 const landmarks = [
   { file: 'mairie_sanguinet.glb',     wx: 4905.4, wz: -328.2,  rotY: 0 },
   { file: 'rue_grands_lacs.glb',      wx: 4800.0, wz: -135.0,  rotY: 0 },
